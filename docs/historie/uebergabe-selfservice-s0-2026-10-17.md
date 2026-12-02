@@ -1,11 +1,13 @@
 # Self-Service S0 „Personalstamm aus DokuBit“ — Übergabe
 
-> **Stand:** 18.10.2026 · `main` `82b58ce` (PR #6, davor `a43aa25` mit S0, PR #5) · Deploy nicht
-> begonnen
+> **Stand:** 02.12.2026 · `main` `5fc31bd` (PR #7, davor `82b58ce` mit PR #6 und `a43aa25` mit S0,
+> PR #5) · **Etappe 1 deployt am 02.12.2026, S0 ruhend**
 > **Herkunft:** Übergabe vom 17.10.2026, abends · **Zweig:** `feat/selfservice-s0-personalstamm` ·
 > **Commit:** `24a8d11` „Self-Service S0: Personalstamm aus DokuBit“, dazu diese Übergabe und der
 > Schreibschutz der Beschäftigtenrouten (Abschnitt 2.6, Nachtrag vom selben Abend).
-> **Nicht deployt.** Der n8n-Ablauf ist nicht eingerichtet. **Nachtrag 18.10.2026:** S0 ist mit
+> **Deployt am 02.12.2026, ruhend** (Etappe 1, Protokoll im Kopf von
+> [`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md)). Der n8n-Ablauf ist nicht
+> eingerichtet, `PERSONALSTAMM_SECRET` nicht gesetzt. **Nachtrag 18.10.2026:** S0 ist mit
 > PR #5 in `main` (`a43aa25`). Der Deploy-Ablaufplan liegt vor:
 > [`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md), in zwei Etappen (Code
 > ruhend ausrollen, Inbetriebnahme erst nach den Freigaben). Vorher kommt noch ein Fix der
@@ -13,7 +15,40 @@
 > **Zweck:** In einer neuen Sitzung ohne Vorwissen weitermachen können: was gebaut ist, was
 > entschieden und geprüft wurde, was vor dem ersten Produktivlauf fehlt und wie es nach Plan weitergeht.
 
-## Stand 18.10.2026 — hier weitermachen
+## Stand 02.12.2026 — hier weitermachen
+
+**Wo die Arbeit steht.**
+
+- **Etappe 1 ist deployt** (02.12.2026, 10:12 UTC, Stillstand rund 1,5 Minuten): Server auf `main`
+  `5fc31bd`, Code-Stand `0e1d8de`, Image `7eb037c5658b…`. Schema-Abgleich mit genau dem erwarteten
+  Warnpunkt, Spalten und Index von S0 da, `mit_schluessel` 0, Webhook antwortet 500
+  „Konfigurationsfehler“. Probe im Browser ohne Befund, HR informiert. Protokoll samt Sicherungen und
+  Ausgangsstand für das nächste Update im Kopf des
+  [Ablaufplans](deploy-selfservice-s0-2026-10.md).
+- **S0 ist ruhend:** kein `PERSONALSTAMM_SECRET`, kein n8n-Ablauf. Der Bestand in `employees` und
+  `employments` ist leer (0 Personen); die Ansicht „Personen“ zeigt „Noch keine Personen“.
+- **Rückfall:** Bis zum ersten Lauf von Etappe 2 bleibt Weg A (Ablaufplan 7.3) mit dem Etikett
+  `hr-portal-app:0974b7f` möglich.
+- **Entschieden am 02.12.2026:** Deploy am selben Tag, HR am Tag selbst statt am Vortag informiert.
+  Der **Lauf „Wartung“ bleibt aus** — das endgültige Löschen (Versandprotokoll nach 90 Tagen,
+  Personalstamm-Protokolle nach 365 Tagen) lässt der Auftraggeber vorerst offen. Vor Etappe 2 ist er
+  Pflicht (Checkliste in Abschnitt 5).
+
+**Nächste Schritte, in dieser Reihenfolge:**
+
+1. Doku-PR mit dem Protokoll von Etappe 1 nach `main` (Merge mit „Create a merge commit“).
+2. UX-Umbau: `main` in `ux-umbau` mergen, den Ablaufplan des UX-Umbaus mit den Werten aus dem
+   Protokoll füllen und PR #8 nach `main` bringen (Einstieg auf dem Zweig:
+   `docs/historie/uebergabe-ux-umbau-2026-10-20.md`).
+3. Jetzt möglich (Ablaufplan Abschnitt 10, Punkte 11–13): n8n-Exporte aus Git, Prüfung früherer
+   Passwörter und Entwicklungswerte in Produktion, Altlasten außerhalb von `docs/` — je über einen
+   Pull Request auf `main`.
+4. Für Etappe 2: Freigaben F1–F11 (Ablaufplan 8.0, Checkliste in Abschnitt 5), darunter F11
+   (Aufbewahrung der n8n-Ausführungen) und die Entscheidung zum Lauf „Wartung“; erst dann Etappe 2.
+
+Parallel möglich bleibt S1 (Abschnitt 7). Der Abschnitt darunter ist der Stand vom 18.10.2026.
+
+## Stand 18.10.2026 (überholt durch den Stand vom 02.12.2026)
 
 **Wo die Arbeit steht.**
 
@@ -107,7 +142,7 @@ Die Dokumente zu S0:
 | `docs/historie/s0-bauvorgabe-2026-10.md` | Archiv der Bauvorgabe vom 17.10.2026 mit Markierung, was später ersetzt wurde. Nicht mehr maßgeblich |
 | `docs/historie/codereview-s0-personalstamm-2026-10.md` | Prüfprotokoll von S0: Befunde je Runde mit Schwere und Ergebnis, Entscheidungen mit Urheber, Restrisiken |
 | `docs/historie/codereview-selfservice-plan-2026-10.md` | Code-Review des Konzeptplans (F1–F83), auf das Plan und Code verweisen |
-| `docs/historie/deploy-selfservice-s0-2026-10.md` | Ablaufplan des Server-Updates mit S0 (Etappe 1 ruhend, Etappe 2 nach den Freigaben F1–F11); noch nicht ausgeführt |
+| `docs/historie/deploy-selfservice-s0-2026-10.md` | Ablaufplan des Server-Updates mit S0 (Etappe 1 ruhend, Etappe 2 nach den Freigaben F1–F11); Etappe 1 ausgeführt am 02.12.2026, Protokoll im Kopf |
 | `docs/historie/codereview-deploy-selfservice-s0-2026-10.md` | Prüfprotokoll des Ablaufplans: zwei Runden, 34 Befunde mit Ergebnis, Restrisiken |
 
 ---
@@ -335,7 +370,7 @@ Stand der lokalen Datenbank danach: 5 Personen aus DokuBit (4 aktiv), 5 verwalte
 - [ ] **Bestand der Portal-Datenbank prüfen** (Anleitung Abschnitt 6, Abfragen 1–4): Herkunft der
       vorhandenen Datensätze, doppelte Adressen. Dubletten vorher bereinigen, nie per DELETE.
 - [ ] **In DokuBit bereinigen:** die 5 Adressen mit fremder Domäne und die 1 Adresse mit zwei Namen.
-- [ ] **Pull Request gemergt und deployt.** PR #5 gemergt am 17.10.2026; Ablaufplan
+- [x] **Pull Request gemergt und deployt.** PR #5 gemergt am 17.10.2026, deployt am 02.12.2026 (Etappe 1, ruhend); Ablaufplan
       [`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md) (Etappe 1 Deploy,
       Etappe 2 Inbetriebnahme mit den Freigaben F1–F11 in Abschnitt 8.0).
 - [ ] **`PERSONALSTAMM_SECRET` setzen** (mind. 24 Zeichen, nicht gleich `CRON_SECRET`) und das
@@ -397,7 +432,7 @@ meisten Voraussetzungen.
 
 | Paket | Inhalt | Umfang | Vorbedingungen | Stand |
 |---|---|---|---|---|
-| S0 | Personalstamm aus DokuBit | 4–6 Tage | Zustimmung DSB und MAV (erteilt 17.10.2026); Checkliste in Abschnitt 5 | gebaut, nicht deployt |
+| S0 | Personalstamm aus DokuBit | 4–6 Tage | Zustimmung DSB und MAV (erteilt 17.10.2026); Checkliste in Abschnitt 5 | deployt am 02.12.2026, ruhend (Etappe 2 offen) |
 | S1 | Keycloak und Anmeldung des HR-Teams | 6–8 Tage | unabhängig von S0, parallel möglich. App-Registrierung durch die IT (E-S5). Vorbedingung aus S0 (Schreibschutz der Beschäftigtenrouten) erledigt, Abschnitt 2.6 | geplant |
 | S3 | Ticketsystem | 12–16 Tage | S0 im Betrieb; Versand auf OAuth2 umgestellt (eigene Aufgabe, fällig bis Ende Dezember 2026); Zweig `ux-umbau` nach `main`; zwei Personen für vertrauliche Anliegen benannt (E-S29); E-S28 entschieden. Außerdem vor S3: Onboarding-Verknüpfung oder Hauptarbeitgeber je Person (E-S11) und Verknüpfung alter Anliegen nach Heirat mit neuer Adresse (E-S10) | geplant |
 | S3b | HR-Postfach als zweiter Eingang | 7–9 Tage | S0 (sonst wird jede Mail „Person nicht zugeordnet“) und das Ticketsystem aus S3; Vorlauf von einem halben Tag an echten Mails; doppelte Berechtigungsprüfung nach Plan 10.1 vor dem Einschalten | geplant |
@@ -408,9 +443,9 @@ meisten Voraussetzungen.
 Für jedes Paket gilt dieselbe Abnahme: `npm run pruefen` grün, bei Schemaänderungen
 `npx prisma validate` und `npx prisma generate` fehlerfrei, die UI-Sperrklinke steigt nicht.
 
-**Unmittelbar als Nächstes** (Stand 18.10.2026): Etappe 1 nach dem Ablaufplan deployen, die Freigaben für Etappe 2 einholen (Abschnitt 5 und
+**Unmittelbar als Nächstes** (Stand 02.12.2026; Etappe 1 deployt): die Freigaben für Etappe 2 einholen (Abschnitt 5 und
 Ablaufplan 8.0). Parallel kann S1 beginnen; seine Vorbedingung aus S0 ist erfüllt. PR #6 mit Kachel-Fix
-und Ablaufplan ist am 18.10.2026 gemergt; Reihenfolge im Einzelnen: Abschnitt „Stand 18.10.2026 — hier weitermachen“ oben.
+und Ablaufplan ist am 18.10.2026 gemergt; Reihenfolge im Einzelnen: Abschnitt „Stand 02.12.2026 — hier weitermachen“ oben.
 
 ## 8 · Wiedereinstieg
 
@@ -418,7 +453,7 @@ und Ablaufplan ist am 18.10.2026 gemergt; Reihenfolge im Einzelnen: Abschnitt �
 
 | Zweig | Stand |
 |---|---|
-| `main` | `82b58ce`, Merge von PR #6 (Kachel-Fix, Ablaufplan, Doku vom 18.10.2026), davor `a43aa25` (PR #5, S0) und `ac3535a` (PR #4, Konzeptplan) |
+| `main` | `5fc31bd`, Merge von PR #7 (Doku nach PR #6), auf dem Server seit 02.12.2026; davor `82b58ce`, Merge von PR #6 (Kachel-Fix, Ablaufplan, Doku vom 18.10.2026), davor `a43aa25` (PR #5, S0) und `ac3535a` (PR #4, Konzeptplan) |
 | `feat/selfservice-s0-personalstamm` | in PR #5 gemergt, nur noch Historie |
 | `fix/verbeamtung-kacheln-deploy-s0` | in PR #6 gemergt (18.10.2026, `82b58ce`), nur noch Historie |
 | `feat/selfservice-portal-plan` | in PR #4 gemergt, nur noch Historie |
@@ -553,8 +588,8 @@ nicht immer „ 2“, und der erste Befehl oben lässt `.next` aus.
 CLAUDE.md des Repos dorthin: Ihr Einstieg nennt die laufende Arbeit und verweist auf diese Übergabe
 (Entscheidung des Auftraggebers vom 18.10.2026). Ändern darf man sie schon vor dem Deploy, weil
 `.dockerignore` `*.md` ausschließt; 3.2 des Ablaufplans nimmt `CLAUDE.md` und `README.md` deshalb
-aus der Prüfung „nach 0e1d8de nur Doku“ aus. Den Stand von S0 führt sie mit Etappe 1 nach
-(Ablaufplan, „Nach dem Update (Claude)“).
+aus der Prüfung „nach 0e1d8de nur Doku“ aus. Den Stand von S0 hat sie mit Etappe 1 nachgeführt
+(02.12.2026; Ablaufplan, „Nach dem Update (Claude)“).
 
 **Holen.** Ein frischer Klon steht auf `main`; seit dem Merge von PR #6 am 18.10.2026 liegt dort
 alles, ein anderer Zweig ist nicht nötig. Weitere Commits bis Etappe 1 nur unter `docs/` sowie in

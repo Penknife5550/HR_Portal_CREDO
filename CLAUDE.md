@@ -6,11 +6,11 @@ Digitales HR-Portal der CREDO Schultraegergruppe (16 Mandanten). Verwaltet Onboa
 
 ## Laufende Arbeit und Einstieg
 
-Stand 18.10.2026 — mit jeder Übergabe nachführen.
+Stand 02.12.2026 — mit jeder Übergabe nachführen.
 
-- **Self-Service (Mitarbeiterportal), Paket S0 „Personalstamm aus DokuBit“:** mit PR #5 in `main`, noch nicht deployt. Einstieg: `docs/historie/uebergabe-selfservice-s0-2026-10-17.md`, Abschnitt „Stand … — hier weitermachen“ (nächste Schritte in Reihenfolge, offene Entscheidungen).
-- **Deploy-Ablaufplan:** `docs/historie/deploy-selfservice-s0-2026-10.md` (Etappe 1 ruhend, Etappe 2 erst nach den Freigaben F1–F11). Er hängt am Code-Stand `0e1d8de` (Kachel-Fix der Verbeamtung, mit PR #6 am 18.10.2026 in `main`, Merge `82b58ce`). Bis Etappe 1 kommt danach nur noch Doku: `docs/`, dazu `CLAUDE.md` und `README.md` (beide nie im Image, `.dockerignore` schließt `*.md` aus). Abschnitt 3.2 des Plans prüft das auf dem Server. Was danach dauerhaft für jeden Deploy gilt: Abschnitt „Docker / Deployment“, „Feste Anker für Deploy und Rückfall“.
-- **UX-Umbau:** Zweig `ux-umbau` (letzter Commit 16.10.2026), nicht in `main`, Vorbedingung für S2 und S3 (Übergabe S0, Abschnitt 7). Einstieg nur auf dem Zweig: `docs/module/ux-ui/projekt-ux-umbau.md`. Die „Bausteine“ und „Muster des UX-Umbaus“, auf die diese Datei verweist, gibt es auf `main` noch nicht. Vor seinem Deploy `main` hineinmergen („Feste Anker für Deploy und Rückfall“).
+- **Self-Service (Mitarbeiterportal), Paket S0 „Personalstamm aus DokuBit“:** mit PR #5 in `main`, **deployt am 02.12.2026, ruhend** (Etappe 1; kein `PERSONALSTAMM_SECRET`, kein n8n-Ablauf, Lauf „Wartung“ aus). Einstieg: `docs/historie/uebergabe-selfservice-s0-2026-10-17.md`, Abschnitt „Stand … — hier weitermachen“ (nächste Schritte in Reihenfolge, offene Entscheidungen).
+- **Deploy-Ablaufplan:** `docs/historie/deploy-selfservice-s0-2026-10.md` — Etappe 1 am 02.12.2026 ausgeführt (Protokoll im Kopf, Server auf `5fc31bd`, Code-Stand `0e1d8de`, Rückfall-Etikett `hr-portal-app:0974b7f`), Etappe 2 erst nach den Freigaben F1–F11. Was danach dauerhaft für jeden Deploy gilt: Abschnitt „Docker / Deployment“, „Feste Anker für Deploy und Rückfall“.
+- **UX-Umbau:** Zweig `ux-umbau`, nicht in `main`, Pull Request #8 als Entwurf; Vorbedingung für S2 und S3 (Übergabe S0, Abschnitt 7). Einstieg nur auf dem Zweig: `docs/historie/uebergabe-ux-umbau-2026-10-20.md`. Die „Bausteine“ und „Muster des UX-Umbaus“, auf die diese Datei verweist, gibt es auf `main` noch nicht. Nächster Schritt nach Etappe 1: `main` hineinmergen, den Ablaufplan des UX-Umbaus mit den Werten aus dem Protokoll von Etappe 1 füllen („Feste Anker für Deploy und Rückfall“).
 - **Übersicht aller Dokumente:** `docs/README.md`.
 - **Neuer Rechner:** `docs/entwicklung/lokale-umgebung.md` (ohne Werte; Geheimnisse und Passwörter erzeugt man auf dem Rechner selbst). Was es außerhalb von Git gibt: Übergabe S0, Abschnitt 8.6.
 
