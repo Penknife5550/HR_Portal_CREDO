@@ -8,7 +8,17 @@ Letzte Änderung: 19.10.2026 (`main` mit Self-Service S0 und Kachel-Fix gemergt,
 
 ## 0. Übergabe (Stand 19.10.2026)
 
-### 0.0 Hier anfangen (20.10.2026)
+### 0.0 Hier anfangen (02.12.2026)
+
+**Deployt am 02.12.2026:** U0, U1, Pilot Vertragsende (hinter dem Vorschau-Schalter) und Mailtext im
+Versandprotokoll — PR #8 gemergt (`94aef59`, Code-Stand `7d595e5`), Protokoll im Kopf von
+[`deploy-ux-umbau-2026-10.md`](../../historie/deploy-ux-umbau-2026-10.md). Das Personalbüro probiert
+die neue Vertragsende-Ansicht bis **16.12.2026**; danach die Entscheidung „neue Ansicht wird Vorgabe,
+Onboarding folgt“ (Feinplan Pilot, Abschnitt 8). Offen aus dem Deploy: Lauf „Wartung“ (6.2) und die
+Probe am Folgetag (6.1). Nächste Schritte: Übergabe UX-Umbau, Abschnitt „Stand 02.12.2026 — hier
+weitermachen“. Der Absatz darunter ist der Stand vom 20.10.2026.
+
+**Stand 20.10.2026:**
 
 **Einstieg für die nächste Sitzung:**
 [`docs/historie/uebergabe-ux-umbau-2026-10-20.md`](../../historie/uebergabe-ux-umbau-2026-10-20.md),
@@ -358,9 +368,9 @@ Interaktionsfarbe. Die Fachlogik bleibt unangetastet.
 |---|---|---|
 | Schritt 0 | Entscheidungen vor U0, Plan committen | **erledigt** 01.10.2026; offen: Paket 3 deployen |
 | V0 | Prototyp-Tag mit dem Personalbüro, Testdaten, Screenshot-Skript | **erledigt** 15.10.2026: „in allen Punkten wie im Plan“ – E9, E11, E13 entschieden, am Code des Pilots nichts nachzuziehen (Abschnitt 4) |
-| **U0** | Tokens und Basis-Bausteine | **gebaut und abgenommen** (02.10.2026): alle neun Bausteine, Musterseite, Build grün, Screenshots in drei Breiten, fünf bestehende Seiten bildgleich mit `main`. Gepusht am 02.10.2026. Offen: Tastaturprobe von Hand durch den Projektverantwortlichen, Deploy (Empfehlung: zusammen mit U1) |
-| U1 | Rahmen: ein Kopf für alle Seiten, neue Adressen | **gebaut und abgenommen** (02.10.2026): neue Adressen mit Weiterleitung, ein Kopf im Layout. Gepusht am 02.10.2026. Offen: Deploy zusammen mit U0, Ankündigung an das Personalbüro |
-| Pilot | U2 + U4 für Vertragsende, Vorschau-Schalter | **Feinplan freigegeben** (02.10.2026, [pilot-feinplan.md](pilot-feinplan.md)); **Tag 1 (Regeln) und Tag 2 (Prozessleiste, Reiter, Musterseite) gebaut, durchgesehen und gepusht** (05.10.2026); **Tag 3, erster Teil (Bausteine Hinweis und Textfeld) gebaut** (06.10.2026, vor V0 vorgezogen); **Tag 3 Rest bis 5 gebaut, durchgesehen und gepusht** (07.10.2026: Seite, Dialoge, Schalter, Testdaten – vor V0 auf Wunsch des Projektverantwortlichen); **Prototyp-Tag vorbereitet** (07.10.2026); **Versandergebnis angeschlossen, Codereview behoben** (08.10.2026, Testumgebung bleibt ohne Mailserver); **V0 gelaufen, nichts nachzuziehen** (15.10.2026); **Tag 6 (Abnahme) ohne Befund am Pilot, Ankündigungstext entworfen** (15.10.2026) → **deploybar**; offen: Deploy U0 + U1 + Pilot + Mailtext |
+| **U0** | Tokens und Basis-Bausteine | **deployt 02.12.2026**; **gebaut und abgenommen** (02.10.2026): alle neun Bausteine, Musterseite, Build grün, Screenshots in drei Breiten, fünf bestehende Seiten bildgleich mit `main`. Gepusht am 02.10.2026. Offen: Tastaturprobe von Hand durch den Projektverantwortlichen, Deploy (Empfehlung: zusammen mit U1) |
+| U1 | Rahmen: ein Kopf für alle Seiten, neue Adressen | **deployt 02.12.2026**; **gebaut und abgenommen** (02.10.2026): neue Adressen mit Weiterleitung, ein Kopf im Layout. Gepusht am 02.10.2026. Offen: Deploy zusammen mit U0, Ankündigung an das Personalbüro |
+| Pilot | U2 + U4 für Vertragsende, Vorschau-Schalter | **deployt 02.12.2026** (Vorgabe bleibt die alte Ansicht; Rückmeldung bis 16.12.2026); **Feinplan freigegeben** (02.10.2026, [pilot-feinplan.md](pilot-feinplan.md)); **Tag 1 (Regeln) und Tag 2 (Prozessleiste, Reiter, Musterseite) gebaut, durchgesehen und gepusht** (05.10.2026); **Tag 3, erster Teil (Bausteine Hinweis und Textfeld) gebaut** (06.10.2026, vor V0 vorgezogen); **Tag 3 Rest bis 5 gebaut, durchgesehen und gepusht** (07.10.2026: Seite, Dialoge, Schalter, Testdaten – vor V0 auf Wunsch des Projektverantwortlichen); **Prototyp-Tag vorbereitet** (07.10.2026); **Versandergebnis angeschlossen, Codereview behoben** (08.10.2026, Testumgebung bleibt ohne Mailserver); **V0 gelaufen, nichts nachzuziehen** (15.10.2026); **Tag 6 (Abnahme) ohne Befund am Pilot, Ankündigungstext entworfen** (15.10.2026) → **deploybar**; offen: Deploy U0 + U1 + Pilot + Mailtext |
 | danach | Reihenfolge laut Plan, Abschnitt 5 | offen |
 
 ## 3. Arbeitsweise
@@ -2005,6 +2015,15 @@ schreibt, tragen ein unsichtbares `\r`; die Shell schneidet es beim Einlesen ab,
 Prisma nicht (Folge hier: Seed-Passwort und Webhook-Geheimnis passten nicht). Und
 `puppeteer-core` steht nicht in `package.json`: für die Abnahme-Skripte mit
 `npm install --no-save puppeteer-core@24`.
+
+### 02.12.2026 – Deploy von U0, U1, Pilot und Mailtext
+
+Nach Etappe 1 von S0 (am Vormittag) `main` mit dem Protokoll von Etappe 1 in `ux-umbau` gemergt, die
+Platzhalter ‹E1› des Ablaufplans gefüllt, PR #8 gemergt (`94aef59`, „Create a merge commit“) und am
+selben Tag deployt: Image `ab4327b364fe`, Schema nur `+ email_log_texte`, Stillstand rund 4,5 Minuten,
+alle Prüfungen von 1 bis 5.3 wie im Plan. Entscheidungen des Auftraggebers: Etappe 2 von S0 nach
+diesem Deploy, Maß „Klicks je Top-Aufgabe“ fällt weg, Lauf „Wartung“ mit dem Deploy einschalten.
+Kurzmail an das Personalbüro, Rückmeldung bis 16.12.2026. Protokoll: Ablaufplan, Kopf.
 
 ## 8. Branches und Commits
 

@@ -27,6 +27,11 @@
   [Ablaufplans](deploy-selfservice-s0-2026-10.md).
 - **S0 ist ruhend:** kein `PERSONALSTAMM_SECRET`, kein n8n-Ablauf. Der Bestand in `employees` und
   `employments` ist leer (0 Personen); die Ansicht „Personen“ zeigt „Noch keine Personen“.
+- **UX-Umbau am selben Tag deployt** (02.12.2026, 11:22 UTC, PR #8, Code-Stand `7d595e5`, Protokoll im
+  Kopf von [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)). Der Server steht damit auf
+  `94aef59`. **Ein Rückfall geht jetzt nur stufenweise:** erst UX-Plan 7.3 auf
+  `hr-portal-app:0e1d8de`, danach erst S0 (Weg A unten). Abschnitt 7 des S0-Plans und 8.1 sind
+  darauf noch nicht im Einzelnen umgeschrieben — Hinweise stehen dort; vor Etappe 2 überarbeiten.
 - **Rückfall:** Bis zum ersten Lauf von Etappe 2 bleibt Weg A (Ablaufplan 7.3) mit dem Etikett
   `hr-portal-app:0974b7f` möglich.
 - **Entschieden am 02.12.2026:** Deploy am selben Tag, HR am Tag selbst statt am Vortag informiert.
@@ -437,9 +442,9 @@ meisten Voraussetzungen.
 |---|---|---|---|---|
 | S0 | Personalstamm aus DokuBit | 4–6 Tage | Zustimmung DSB und MAV (erteilt 17.10.2026); Checkliste in Abschnitt 5 | deployt am 02.12.2026, ruhend (Etappe 2 offen) |
 | S1 | Keycloak und Anmeldung des HR-Teams | 6–8 Tage | unabhängig von S0, parallel möglich. App-Registrierung durch die IT (E-S5). Vorbedingung aus S0 (Schreibschutz der Beschäftigtenrouten) erledigt, Abschnitt 2.6 | geplant |
-| S3 | Ticketsystem | 12–16 Tage | S0 im Betrieb; Versand auf OAuth2 umgestellt (eigene Aufgabe, fällig bis Ende Dezember 2026); Zweig `ux-umbau` nach `main`; zwei Personen für vertrauliche Anliegen benannt (E-S29); E-S28 entschieden. Außerdem vor S3: Onboarding-Verknüpfung oder Hauptarbeitgeber je Person (E-S11) und Verknüpfung alter Anliegen nach Heirat mit neuer Adresse (E-S10) | geplant |
+| S3 | Ticketsystem | 12–16 Tage | S0 im Betrieb; Versand auf OAuth2 umgestellt (eigene Aufgabe, fällig bis Ende Dezember 2026); Zweig `ux-umbau` nach `main` (erledigt 02.12.2026, PR #8); zwei Personen für vertrauliche Anliegen benannt (E-S29); E-S28 entschieden. Außerdem vor S3: Onboarding-Verknüpfung oder Hauptarbeitgeber je Person (E-S11) und Verknüpfung alter Anliegen nach Heirat mit neuer Adresse (E-S10) | geplant |
 | S3b | HR-Postfach als zweiter Eingang | 7–9 Tage | S0 (sonst wird jede Mail „Person nicht zugeordnet“) und das Ticketsystem aus S3; Vorlauf von einem halben Tag an echten Mails; doppelte Berechtigungsprüfung nach Plan 10.1 vor dem Einschalten | geplant |
-| S2 | Mitarbeiterportal | 5–7 Tage | S0, S1, `ux-umbau` in `main`, Formulare aus S3. Vor S2 zu entscheiden: wie die Anmeldung nach einer Heirat mit neuer Adresse auf den neuen Datensatz übergeht (E-S10, Plan 11.1) | geplant |
+| S2 | Mitarbeiterportal | 5–7 Tage | S0, S1, `ux-umbau` in `main` (erledigt 02.12.2026), Formulare aus S3. Vor S2 zu entscheiden: wie die Anmeldung nach einer Heirat mit neuer Adresse auf den neuen Datensatz übergeht (E-S10, Plan 11.1) | geplant |
 | S4 | Welle 1 vollständig | 9–13 Tage | S3; Quelle der Beschäftigungsgruppe | geplant |
 | S5 | Betrieb und Einführung | 3–4 Tage | S3 (die Lastansicht zählt Anliegen), für die Einführung S2 | geplant |
 
@@ -456,11 +461,11 @@ und Ablaufplan ist am 18.10.2026 gemergt; Reihenfolge im Einzelnen: Abschnitt �
 
 | Zweig | Stand |
 |---|---|
-| `main` | `5fc31bd`, Merge von PR #7 (Doku nach PR #6), auf dem Server seit 02.12.2026; davor `82b58ce`, Merge von PR #6 (Kachel-Fix, Ablaufplan, Doku vom 18.10.2026), davor `a43aa25` (PR #5, S0) und `ac3535a` (PR #4, Konzeptplan) |
+| `main` | `94aef59`, Merge von PR #8 (UX-Umbau), auf dem Server seit 02.12.2026 11:22 UTC; davor `8925a4b` (PR #9, Protokoll Etappe 1) und `5fc31bd`, Merge von PR #7 (Doku nach PR #6), auf dem Server von 09:03 bis 11:22 UTC; davor `82b58ce`, Merge von PR #6 (Kachel-Fix, Ablaufplan, Doku vom 18.10.2026), davor `a43aa25` (PR #5, S0) und `ac3535a` (PR #4, Konzeptplan) |
 | `feat/selfservice-s0-personalstamm` | in PR #5 gemergt, nur noch Historie |
 | `fix/verbeamtung-kacheln-deploy-s0` | in PR #6 gemergt (18.10.2026, `82b58ce`), nur noch Historie |
 | `feat/selfservice-portal-plan` | in PR #4 gemergt, nur noch Historie |
-| `ux-umbau` | nicht in `main`; Vorbedingung für S3 und S2; PR #8 (Entwurf), seit 02.12.2026 mit dem Protokoll von Etappe 1, Deploy als Nächstes (Übergabe UX-Umbau) |
+| `ux-umbau` | mit PR #8 in `main` gemergt (`94aef59`, 02.12.2026) und deployt; nur noch Historie bis zum nächsten UX-Paket |
 
 **Die neue Sitzung im Ordner `HR_Portal_CREDO` starten.** Die Sitzung vom 17.10.2026 lief
 versehentlich im Ordner `Finance_portal`. Ihre Notizen für Claude liegen seither im Gedächtnis des

@@ -3,6 +3,11 @@
 > **Stand:** Ablaufplan vom 17.10.2026, am 18.10.2026 auf den Code-Stand `0e1d8de` nachgeführt (Fix
 > der Status-Kacheln vor dem Deploy, Abschnitt 0), **Etappe 1 ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf): S0 ist deployt und
 > ruhend, Etappe 2 steht aus.
+> **Nachtrag 02.12.2026, nachmittags:** Am selben Tag lief der UX-Umbau
+> ([`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md), Code-Stand `7d595e5`, Image
+> `ab4327b364fe…`). **Abschnitt 7 und 8 dieses Plans sind darauf noch nicht umgeschrieben** — vor
+> Etappe 2 nachführen (Code-Stand, Image, Prüfbefehle für drei Anker). Bis dahin gilt für jeden
+> Rückfall: erst UX-Plan 7.3 auf `hr-portal-app:0e1d8de`, erst danach dieser Abschnitt 7.
 > **Nachtrag 18.10.2026 (Sonntag):** kein Zugriff auf den Server, nichts ausgeführt, auch Abschnitt 1
 > nicht. Entschieden: zuerst Abschnitt 1 als eigener Schritt, nur lesend (die drei Ausnahmen aus der
 > Einleitung von Abschnitt 1 bleiben; Befehl A in 1.4 schreibt und läuft in diesem vorgezogenen
@@ -1538,6 +1543,10 @@ Diese Liste gilt für den ganzen Ablauf; andere Stellen verweisen hierher.
 
 ## 7 · Rückfall
 
+> **Seit 02.12.2026 (UX-Deploy):** Der Server läuft auf `7d595e5`, nicht mehr auf dem Stand von
+> Etappe 1. Zuerst den Rückfall des UX-Plans (dort 7.3, auf `hr-portal-app:0e1d8de`), erst danach —
+> und nur mit Claude — diesen Abschnitt. Nie direkt von `7d595e5` auf `hr-portal-app:0974b7f`.
+
 ### 7.1 Was man NICHT tun darf
 
 - **Das alte Image mit normalem Entrypoint starten, ohne vorher 7.3 Schritt 2 und Schritt 5
@@ -1829,6 +1838,10 @@ Jeder Punkt braucht einen Nachweis (wer, wann). Ist einer offen → **STOPP**, E
 | F11 | **Aufbewahrung gescheiterter Ausführungen in n8n festgelegt** und in F4 eingetragen. Erfolgreiche und manuelle Ausführungen speichert der Ablauf nicht (Importvorlage), gescheiterte aber schon — mit Namen und Adressen aus DokuBit. Zwei Wege: (a) nur dieser Ablauf: Settings → „Save failed production executions“ auf „Do not save“ (wirkt nur hier; ein Fehlschlag ist dann in n8n nicht mehr nachzusehen); (b) instanzweit über Umgebungsvariablen der n8n-Instanz, etwa `EXECUTIONS_DATA_PRUNE=true` und `EXECUTIONS_DATA_MAX_AGE` (Stunden, z. B. `168` = 7 Tage; Namen laut n8n-Dokumentation, gegen die Version der Instanz prüfen), mit Neustart von n8n — wirkt auf **alle** Abläufe der Instanz, auch „Email-Vertragsende-Personal 3.0“. Festzuhalten: Weg, Frist, wer eingestellt hat | Projektverantwortlicher, DSB | Anleitung S0, Abschnitt 3.3 |
 
 ### 8.1 Vorher (nur lesen)
+
+> **Vor Etappe 2 nachführen (Stand 02.12.2026):** Seit dem UX-Deploy erwartet dieser Abschnitt den
+> Code-Stand `7d595e5` (zusätzlich zu `a43aa25` und `0e1d8de`) und das Image `ab4327b364fe…`; die
+> Befehle unten nennen noch den Stand nach Etappe 1.
 
 ```bash
 cd /vol/container/HR_Portal_CREDO

@@ -1,5 +1,7 @@
 # Ankündigung an das Personalbüro: neue Oberfläche, erster Schritt
 
+**Verwendet am 02.12.2026:** Zum Deploy ging statt dieses Entwurfs eine Kurzfassung (von Claude, Inhalt gleich: Kopf, Adressen, Vertragsende-Vorschau, „Text ansehen“; Rückmeldung bis 16.12.2026) an das Personalbüro, ohne Bilder (Protokoll im Ablaufplan, 5.5).
+
 **Entwurf zum Versenden am Tag des Deploys** · Stand 19.10.2026 (nach dem Merge von `main`:
 „Personen“ im Kopf, Knopf „Text ansehen“, neutrale Wörter statt Paarformen) · gehört zu
 [`projekt-ux-umbau.md`](projekt-ux-umbau.md), [`pilot-feinplan.md`](pilot-feinplan.md),
