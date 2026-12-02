@@ -17,18 +17,10 @@ import {
   STELLENBEZEICHNUNG_MAX_LAENGE,
   alsEinzeiligeStellenbezeichnung,
 } from "@/lib/stellenbezeichnung";
-
-function CredoLinie() {
-  return (
-    <div className="flex h-1.5 w-full">
-      <div className="flex-1" style={{ background: "#DADADA" }} />
-      <div style={{ flex: "0 0 8%", background: "#FBC900" }} />
-      <div style={{ flex: "0 0 8%", background: "#6BAA24" }} />
-      <div style={{ flex: "0 0 8%", background: "#E2001A" }} />
-      <div style={{ flex: "0 0 8%", background: "#009AC6" }} />
-    </div>
-  );
-}
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { BestaetigungsDialog } from "@/components/ui/dialog";
+import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
 
 interface Betriebsstaette {
   id: string;
@@ -94,17 +86,22 @@ const INPUT =
 const PROBEZEIT_HINT =
   "Hinweis: Bei Verlängerung desselben Arbeitsverhältnisses ist eine erneute Probezeit i.d.R. unzulässig.";
 
+const TITEL = "Vertragsdaten erfassen";
+
 export default function VertragFormularPage() {
   const params = useParams();
   const token = params.token as string;
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [grund, setGrund] = useState<LinkGrund | null>(null);
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Rueckfrage vor dem verbindlichen Absenden (ersetzt window.confirm)
+  const [bestaetigungOffen, setBestaetigungOffen] = useState(false);
+  const [sendeFehler, setSendeFehler] = useState<string | null>(null);
   const [decision, setDecision] = useState<"" | "UEBERNAHME" | "KEINE_UEBERNAHME">("");
   const [declineReason, setDeclineReason] = useState("");
   // Vorstand-/GF-Abstimmung (Pflicht bei Uebernahme, sofern Feld sichtbar)
@@ -142,8 +139,7 @@ export default function VertragFormularPage() {
     try {
       const res = await fetch(`/api/vertrag-formular/${token}`);
       if (!res.ok) {
-        const j = await res.json().catch(() => ({}));
-        setError(j.error || "Der Link ist ungültig oder abgelaufen.");
+        setGrund(await grundAusAntwort(res));
         return;
       }
       const j: PageData = await res.json();
@@ -198,7 +194,7 @@ export default function VertragFormularPage() {
         }));
       }
     } catch {
-      setError("Verbindungsfehler.");
+      setGrund("NETZ");
     } finally {
       setLoading(false);
     }
@@ -207,6 +203,12 @@ export default function VertragFormularPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const erneut = () => {
+    setGrund(null);
+    setLoading(true);
+    loadData();
+  };
 
   function buildPayload(): Record<string, unknown> {
     const num = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
@@ -326,13 +328,15 @@ export default function VertragFormularPage() {
         return;
       }
     }
-    const confirmText =
-      decision === "UEBERNAHME"
-        ? "Vertragsdaten verbindlich absenden? Danach ist keine Änderung mehr möglich."
-        : "Nicht-Übernahme verbindlich melden? Danach ist keine Änderung mehr möglich.";
-    if (!window.confirm(confirmText)) return;
-    setSubmitting(true);
     setMsg(null);
+    setSendeFehler(null);
+    setBestaetigungOffen(true);
+  }
+
+  /** Nach der Rueckfrage: verbindlich absenden. Ein Fehler bleibt im Dialog stehen. */
+  async function verbindlichSenden() {
+    setSubmitting(true);
+    setSendeFehler(null);
     try {
       const res = await fetch(`/api/vertrag-formular/${token}`, {
         method: "POST",
@@ -341,12 +345,13 @@ export default function VertragFormularPage() {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        setMsg(j.error || "Absenden fehlgeschlagen.");
+        setSendeFehler(j.error || "Absenden fehlgeschlagen.");
         return;
       }
+      setBestaetigungOffen(false);
       setSubmitted(true);
     } catch {
-      setMsg("Verbindungsfehler.");
+      setSendeFehler("Verbindungsfehler. Bitte versuchen Sie es gleich noch einmal.");
     } finally {
       setSubmitting(false);
     }
@@ -357,50 +362,27 @@ export default function VertragFormularPage() {
   }
 
   // ----- Zustaende -----
-  if (loading) {
-    return (
-      <Shell>
-        <p className="py-16 text-center text-sm text-muted-foreground">Wird geladen…</p>
-      </Shell>
-    );
-  }
+  const unterzeile = pageData ? `für ${pageData.employeeName} · ${pageData.organization}` : undefined;
 
-  if (error) {
-    return (
-      <Shell>
-        <div className="px-6 py-12 text-center">
-          <h1 className="text-lg font-bold text-foreground">Link nicht gültig</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{error}</p>
-        </div>
-      </Shell>
-    );
-  }
+  if (loading) return <LinkZustand titel={TITEL} art="laedt" />;
+
+  if (grund) return <LinkZustand titel={TITEL} art="grund" grund={grund} onErneut={erneut} />;
 
   if (submitted) {
     return (
-      <Shell subtitle={pageData ? `für ${pageData.employeeName} · ${pageData.organization}` : undefined}>
-        <div className="px-6 py-12 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-credo-gruen/10">
-            <svg className="h-7 w-7 text-credo-gruen" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <h1 className="text-lg font-bold text-foreground">Vielen Dank!</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {decision === "KEINE_UEBERNAHME"
-              ? "Ihre Rückmeldung (keine Weiterbeschäftigung) wurde übermittelt. Die Personalabteilung übernimmt alles Weitere."
-              : "Die Vertragsdaten wurden erfolgreich übermittelt. Die Personalabteilung übernimmt alles Weitere."}
-          </p>
-        </div>
-      </Shell>
+      <LinkZustand titel={TITEL} unterzeile={unterzeile} art="fertig" ueberschrift="Vielen Dank!">
+        {decision === "KEINE_UEBERNAHME"
+          ? "Ihre Rückmeldung (keine Weiterbeschäftigung) wurde übermittelt. Die Personalabteilung übernimmt alles Weitere."
+          : "Die Vertragsdaten wurden erfolgreich übermittelt. Die Personalabteilung übernimmt alles Weitere."}
+      </LinkZustand>
     );
   }
 
   const betriebsstaetten = pageData?.betriebsstaetten ?? [];
 
   return (
-    <Shell subtitle={pageData ? `für ${pageData.employeeName} · ${pageData.organization}` : undefined}>
-      <div className="px-5 py-6 sm:px-8">
+    <FormularRahmen titel={TITEL} unterzeile={unterzeile}>
+      <div className="rounded-xl bg-card px-5 py-6 ring-1 ring-hairline sm:px-8">
         <p className="mb-5 text-sm text-muted-foreground">
           Bisheriges Vertragsende: <strong className="text-foreground">{pageData ? new Date(pageData.contractEndDate).toLocaleDateString("de-DE") : ""}</strong>.
           Bitte entscheiden Sie, ob der Mitarbeiter über das Vertragsende hinaus weiterbeschäftigt wird.
@@ -645,25 +627,22 @@ export default function VertragFormularPage() {
           </div>
         )}
       </div>
-    </Shell>
-  );
-}
-
-function Shell({ children, subtitle }: { children: React.ReactNode; subtitle?: string }) {
-  return (
-    <div className="flex min-h-screen flex-col items-center bg-muted px-4 py-8">
-      <div className="w-full max-w-2xl overflow-hidden rounded-2xl bg-card shadow-lg">
-        <div className="px-6 pt-6 pb-4 text-center sm:px-8">
-          <p className="text-2xl font-extrabold tracking-[0.18em] text-[#575756]">CREDO</p>
-          <p className="text-sm font-semibold text-[#575756]">Vertragsdaten erfassen</p>
-          {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
-        </div>
-        <CredoLinie />
-        {children}
-      </div>
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        CREDO Gruppe – Freie Evangelische Schulen · lebensnah · wegweisend · christlich
-      </p>
-    </div>
+      <BestaetigungsDialog
+        offen={bestaetigungOffen}
+        onAbbrechen={() => setBestaetigungOffen(false)}
+        onBestaetigen={verbindlichSenden}
+        titel={
+          decision === "KEINE_UEBERNAHME"
+            ? "Nicht-Übernahme verbindlich melden?"
+            : "Vertragsdaten verbindlich absenden?"
+        }
+        bestaetigenText="Verbindlich absenden"
+        laeuftText="Wird gesendet …"
+        gesperrt={submitting}
+        fehler={sendeFehler}
+      >
+        Danach ist keine Änderung mehr möglich.
+      </BestaetigungsDialog>
+    </FormularRahmen>
   );
 }

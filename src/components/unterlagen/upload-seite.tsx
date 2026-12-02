@@ -59,6 +59,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import type { LinkGrund } from "@/lib/oeffentliche-links";
 import { formatBytes } from "@/lib/format";
 import { formatKalendertagLang, heuteInBerlin, istKalendertag, tageZwischen } from "@/lib/kalendertag";
 import {
@@ -77,7 +80,6 @@ import {
 // =============================================
 
 export const UPLOAD_SEITE_TEXTE = {
-  LADEN: "Unterlagen werden geladen…",
   FEHLER_LADEN: "Die Unterlagen konnten nicht geladen werden. Bitte versuchen Sie es später erneut.",
   FEHLER_VERBINDUNG: "Verbindungsfehler. Bitte versuchen Sie es später erneut.",
   FEHLER_SERVER: "Das hat leider nicht geklappt. Bitte versuchen Sie es in einem Moment erneut.",
@@ -363,80 +365,38 @@ function uebermittelnAus(body: unknown): UebermittelnAntwort | null {
 // Fehlerseite (404/410, Laden gescheitert)
 // =============================================
 
+/** Titel der Seite im Kopf (U5a); die `h1` gehoert dem Inhalt. */
+const TITEL = "Unterlagen nachreichen";
+
+/**
+ * Die Ganzseite heisst `LinkZustand` (U5a). Titel und Satz bleiben die
+ * abgestimmten Texte von Paket 4 (Titel hier, Satz vom Server aus
+ * `MELDUNGEN`); der `grund` waehlt nur Symbol, Antwortadresse und
+ * „Erneut versuchen".
+ */
 interface Sperre {
   titel: string;
   text: string;
-  /** „info": nichts falsch gemacht (zurueckgezogen, Vorgang beendet). */
-  art: "warnung" | "info";
-  /** Nur wenn ein neuer Versuch helfen kann (Verbindung, Server). */
-  erneutVersuchen: boolean;
+  grund: LinkGrund;
 }
 
-const SPERRE_TITEL: Readonly<Record<string, Pick<Sperre, "titel" | "art">>> = {
-  LINK_UNGUELTIG: { titel: "Link nicht gültig", art: "warnung" },
-  LINK_ERSETZT: { titel: "Link ersetzt", art: "warnung" },
-  LINK_ABGELAUFEN: { titel: "Link abgelaufen", art: "warnung" },
-  ANFORDERUNG_ZURUECKGEZOGEN: { titel: "Anforderung zurückgezogen", art: "info" },
-  VORGANG_EINGESTELLT: { titel: "Vorgang nicht mehr aktiv", art: "info" },
+const SPERRE_TITEL: Readonly<Record<string, Pick<Sperre, "titel" | "grund">>> = {
+  LINK_UNGUELTIG: { titel: "Link nicht gültig", grund: "UNBEKANNT" },
+  LINK_ERSETZT: { titel: "Link ersetzt", grund: "ERSETZT" },
+  LINK_ABGELAUFEN: { titel: "Link abgelaufen", grund: "ABGELAUFEN" },
+  ANFORDERUNG_ZURUECKGEZOGEN: { titel: "Anforderung zurückgezogen", grund: "ZURUECKGEZOGEN" },
+  VORGANG_EINGESTELLT: { titel: "Vorgang nicht mehr aktiv", grund: "VORGANG_BEENDET" },
 };
 
 function sperreAus(status: number, body: unknown): Sperre {
   const f = fehlerAus(body);
   if (istLinkSperre(status, f.grund) || status === 404) {
     const bekannt = (f.grund && SPERRE_TITEL[f.grund]) || SPERRE_TITEL.LINK_UNGUELTIG;
-    return { ...bekannt, text: f.text ?? MELDUNGEN.LINK_UNGUELTIG, erneutVersuchen: false };
+    return { ...bekannt, text: f.text ?? MELDUNGEN.LINK_UNGUELTIG };
   }
   const text = status === 200 ? UPLOAD_SEITE_TEXTE.FEHLER_LADEN : fehlerText(status, f.text);
-  return { titel: "Seite nicht erreichbar", art: "warnung", text, erneutVersuchen: true };
-}
-
-function SperrSeite({ sperre, onErneut }: { sperre: Sperre; onErneut: () => void }) {
-  const info = sperre.art === "info";
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-      <div className="w-full max-w-md overflow-hidden rounded-xl bg-card shadow-lg">
-        <div className="p-6 text-center sm:p-8">
-          <Image src="/credo_logo_claim.svg" alt="CREDO" width={200} height={65} className="mx-auto mb-6" priority />
-          <div
-            className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full ${
-              info ? "bg-muted" : "bg-destructive/10"
-            }`}
-          >
-            <svg
-              className={`h-8 w-8 ${info ? "text-muted-foreground" : "text-destructive"}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d={
-                  info
-                    ? "M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    : "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-                }
-              />
-            </svg>
-          </div>
-          <h1 className="text-lg font-bold text-foreground">{sperre.titel}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{sperre.text}</p>
-          {sperre.erneutVersuchen && (
-            <button
-              type="button"
-              onClick={onErneut}
-              className="mt-5 min-h-11 rounded-lg border border-border bg-card px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-            >
-              Erneut versuchen
-            </button>
-          )}
-        </div>
-        <CredoLinie />
-      </div>
-    </div>
-  );
+  // Beide Gruende bieten „Erneut versuchen" an — ein neuer Versuch kann helfen.
+  return { titel: "Seite nicht erreichbar", grund: status === 429 ? "ZU_VIELE" : "NETZ", text };
 }
 
 // =============================================
@@ -1084,13 +1044,14 @@ export function UploadSeite({ token }: UploadSeiteProps) {
 
   // ---- Laden ----
   if (laedt) {
+    if (!warteHinweis) return <LinkZustand titel={TITEL} art="laedt" />;
+    // 429 beim Oeffnen: die Seite wartet `Retry-After` ab und sagt, wie lange.
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted px-4">
-        <div className="text-center" role="status">
-          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">{warteHinweis ?? UPLOAD_SEITE_TEXTE.LADEN}</p>
-        </div>
-      </div>
+      <FormularRahmen titel={TITEL} breite="schmal">
+        <p role="status" className="rounded-xl bg-card px-6 py-10 text-center text-sm text-ink-2 ring-1 ring-hairline">
+          {warteHinweis}
+        </p>
+      </FormularRahmen>
     );
   }
 
@@ -1098,14 +1059,19 @@ export function UploadSeite({ token }: UploadSeiteProps) {
   if (sperre || !daten) {
     const s = sperre ?? sperreAus(200, null);
     return (
-      <SperrSeite
-        sperre={s}
+      <LinkZustand
+        titel={TITEL}
+        art="grund"
+        grund={s.grund}
+        ueberschrift={s.titel}
         onErneut={() => {
           setSperre(null);
           setLaedt(true);
           void laden(true);
         }}
-      />
+      >
+        {s.text}
+      </LinkZustand>
     );
   }
 

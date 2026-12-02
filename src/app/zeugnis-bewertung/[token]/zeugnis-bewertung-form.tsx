@@ -11,6 +11,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import type {
   ZeugnisBewertungData,
   SnapshotCategory,
@@ -358,90 +359,50 @@ export function ZeugnisBewertungForm({
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-lg overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-8 text-center">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={200}
-              height={65}
-              className="mx-auto mb-6"
-              priority
-            />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-              <svg
-                className="h-8 w-8 text-green-600"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <h1 className="text-xl font-bold text-foreground">
-              Bewertung eingereicht
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Vielen Dank für Ihre Bewertung von{" "}
-              <span className="font-medium text-foreground">
-                {initialData.employee.name}
-              </span>
-              .
-            </p>
+      <LinkZustand
+        titel="Zeugnis-Bewertung"
+        unterzeile={initialData.employee.organizationName}
+        art="fertig"
+        ueberschrift="Bewertung eingereicht"
+      >
+        <p>
+          Vielen Dank für Ihre Bewertung von <span className="font-medium text-ink">{initialData.employee.name}</span>.
+        </p>
 
-            {/* Zusammenfassung */}
-            <div className="mt-6 rounded-xl border bg-muted p-4 text-left">
-              <h3 className="mb-3 text-sm font-semibold text-foreground">
-                Zusammenfassung
-              </h3>
-              <div className="space-y-2">
-                {sortedCategories.map((cat) => {
-                  const avg = getCategoryAverage(cat);
-                  return (
-                    <div
-                      key={cat.id}
-                      className="flex items-center justify-between text-sm"
-                    >
-                      <span className="text-muted-foreground">{cat.name}</span>
-                      <span className="font-medium text-foreground">
-                        {avg !== null ? avg.toFixed(2) : "—"}
-                      </span>
-                    </div>
-                  );
-                })}
-                <div className="mt-2 border-t pt-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-foreground">
-                      Gesamtnote
-                    </span>
-                    <span className="text-lg font-bold text-foreground">
-                      {overallGrade !== null ? overallGrade.toFixed(2) : "—"}
-                      {overallGrade !== null && (
-                        <span className="ml-2 text-sm font-medium text-muted-foreground">
-                          ({GRADE_LABELS[Math.round(overallGrade)]})
-                        </span>
-                      )}
-                    </span>
-                  </div>
+        {/* Zusammenfassung */}
+        <div className="mt-6 rounded-lg bg-surface p-4 text-left ring-1 ring-hairline">
+          <h2 className="mb-3 text-sm font-semibold text-ink">Zusammenfassung</h2>
+          <div className="space-y-2">
+            {sortedCategories.map((cat) => {
+              const avg = getCategoryAverage(cat);
+              return (
+                <div key={cat.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-ink-2">{cat.name}</span>
+                  <span className="font-medium text-ink">{avg !== null ? avg.toFixed(2) : "—"}</span>
                 </div>
+              );
+            })}
+            <div className="mt-2 border-t border-hairline pt-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold text-ink">Gesamtnote</span>
+                <span className="text-lg font-bold text-ink">
+                  {overallGrade !== null ? overallGrade.toFixed(2) : "—"}
+                  {overallGrade !== null && (
+                    <span className="ml-2 text-sm font-medium text-ink-2">
+                      ({GRADE_LABELS[Math.round(overallGrade)]})
+                    </span>
+                  )}
+                </span>
               </div>
             </div>
-
-            <p className="mt-6 text-xs text-muted-foreground">
-              Die Personalabteilung wird die Bewertung prüfen und das
-              Arbeitszeugnis erstellen. Sie können dieses Fenster jetzt
-              schließen.
-            </p>
           </div>
-          <CredoLinie />
         </div>
-      </div>
+
+        <p className="mt-6">
+          Die Personalabteilung wird die Bewertung prüfen und das Arbeitszeugnis erstellen. Sie können dieses Fenster
+          jetzt schließen.
+        </p>
+      </LinkZustand>
     );
   }
 

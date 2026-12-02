@@ -64,6 +64,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { Minus } from "lucide-react";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import {
   KOMMENTAR_MAX,
   MELDUNGEN,
@@ -73,6 +74,7 @@ import {
 } from "@/lib/abteilungsaufgaben";
 import { checklistFortschritt } from "@/lib/ausstattung";
 import { formatDatumDE } from "@/lib/format";
+import { linkGrund, type LinkGrund } from "@/lib/oeffentliche-links";
 import { datumUhrzeitDE } from "@/components/abteilungsaufgaben/abteilungen-karte";
 import {
   AngabenEintraege,
@@ -235,7 +237,8 @@ const ZUSATZ_LABELS_SEITE: Record<ZusatzFeld, string> = {
   ansprechpartner_email: "Ansprechpartner (Führungskraft)",
 };
 
-const FEHLER_LADEN = "Fehler beim Laden der Aufgaben.";
+/** Titel der Seite im Kopf der Ganzseiten-Zustaende (U5a). */
+const TITEL = "Aufgaben für Ihre Abteilung";
 const FEHLER_VERBINDUNG = "Verbindungsfehler. Bitte versuchen Sie es später erneut.";
 const FEHLER_SPEICHERN = "Fehler beim Speichern.";
 
@@ -264,7 +267,8 @@ export function AufgabenSeite({
   jetzt,
 }: AufgabenSeiteProps) {
   const [laedt, setLaedt] = useState(true);
-  const [fehler, setFehler] = useState<string | null>(null);
+  /** Warum der Link nichts (mehr) zeigt — dann steht die ganze Seite als `LinkZustand`. */
+  const [fehler, setFehler] = useState<LinkGrund | null>(null);
   const [daten, setDaten] = useState<AufgabenSeitenDaten | null>(null);
   const [aufgaben, setAufgaben] = useState<OeffentlicheAufgabe[]>([]);
   const [readOnly, setReadOnly] = useState(false);
@@ -285,14 +289,14 @@ export function AufgabenSeite({
         | { data?: AufgabenSeitenDaten; error?: string }
         | null;
       if (!res.ok || !body?.data) {
-        setFehler(body?.error || FEHLER_LADEN);
+        setFehler(res.ok ? "NETZ" : linkGrund(res.status, body?.error));
         return;
       }
       setDaten(body.data);
       setAufgaben(body.data.aufgaben);
       setReadOnly(body.data.readOnly);
     } catch {
-      setFehler(FEHLER_VERBINDUNG);
+      setFehler("NETZ");
     } finally {
       setLaedt(false);
     }
@@ -423,7 +427,7 @@ export function AufgabenSeite({
    */
   const ausgabeFehlerFolgen = (err: SpeicherFehler, aufgabeId: string, grund: string | undefined) => {
     if (err.status === 410 || (err.status === 404 && err.message === MELDUNGEN.LINK_UNGUELTIG)) {
-      setFehler(err.message);
+      setFehler(linkGrund(err.status, err.message));
       return;
     }
     if (err.status === 409 && err.message === MELDUNGEN.VORGANG_ABGESCHLOSSEN_NUR_LESEN) {
@@ -448,7 +452,7 @@ export function AufgabenSeite({
     const text = err instanceof Error ? err.message : FEHLER_SPEICHERN;
     const status = err instanceof SpeicherFehler ? err.status : 0;
     if (status === 410 || (status === 404 && text === MELDUNGEN.LINK_UNGUELTIG)) {
-      setFehler(text);
+      setFehler(linkGrund(status, text));
       return;
     }
     if (status === 409 && text === MELDUNGEN.VORGANG_ABGESCHLOSSEN_NUR_LESEN) setReadOnly(true);
@@ -566,52 +570,18 @@ export function AufgabenSeite({
     setEditorOffen((prev) => new Set(prev).add(id));
   };
 
-  // ---- Laden ----
-  if (laedt) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-muted px-4">
-        <div className="text-center" role="status">
-          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">Aufgaben werden geladen…</p>
-        </div>
-      </div>
-    );
-  }
+  const erneut = () => {
+    setFehler(null);
+    setLaedt(true);
+    void laden();
+  };
 
-  // ---- Fehler (ungueltig, abgelaufen, abgebrochen, zu viele Anfragen) ----
+  // ---- Laden ----
+  if (laedt) return <LinkZustand titel={TITEL} art="laedt" />;
+
+  // ---- Link geht nicht (ungueltig, abgelaufen, abgebrochen, zu viele Anfragen, Netz) ----
   if (fehler || !daten) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-md overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-6 text-center sm:p-8">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={200}
-              height={65}
-              className="mx-auto mb-6"
-              priority
-            />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <svg className="h-8 w-8 text-destructive" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"
-                />
-              </svg>
-            </div>
-            <h1 className="text-lg font-bold text-foreground">Link nicht gültig</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{fehler || FEHLER_LADEN}</p>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Bitte wenden Sie sich an die Personalabteilung, falls Sie einen neuen Link benötigen.
-            </p>
-          </div>
-          <CredoLinie />
-        </div>
-      </div>
-    );
+    return <LinkZustand titel={TITEL} art="grund" grund={fehler ?? "NETZ"} onErneut={erneut} />;
   }
 
   // ---- Aufgaben ----

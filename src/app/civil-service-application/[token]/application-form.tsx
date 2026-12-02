@@ -10,6 +10,7 @@
 import { useState, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import type { ApplicationData } from "./page";
 
 // =============================================
@@ -373,62 +374,21 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-lg overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-8 text-center">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={200}
-              height={65}
-              className="mx-auto mb-6"
-              priority
-            />
-            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-green-50">
-              <svg
-                className="h-10 w-10 text-green-600"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h1 className="text-xl font-bold text-foreground">
-              Antrag erfolgreich eingereicht
-            </h1>
-            <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-              Ihr Antrag auf Uebernahme ins Planstelleninhaberverhaeltnis wurde
-              erfolgreich eingereicht. Die Schulleitung und der Beirat werden
-              über Ihren Antrag informiert.
-            </p>
-            <div className="mt-6 rounded-lg bg-muted/50 p-4 text-left">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
-                Naechste Schritte
-              </p>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li className="flex gap-2">
-                  <span className="shrink-0 text-blue-500">1.</span>
-                  Die Schulleitung prueft Ihre Angaben und erstellt eine Beurteilung
-                </li>
-                <li className="flex gap-2">
-                  <span className="shrink-0 text-blue-500">2.</span>
-                  Der Beirat entscheidet über Ihren Antrag
-                </li>
-                <li className="flex gap-2">
-                  <span className="shrink-0 text-blue-500">3.</span>
-                  Bei positiver Entscheidung folgt die amtsaerztliche Untersuchung
-                </li>
-              </ul>
-            </div>
-            <p className="mt-6 text-xs text-muted-foreground">
-              Sie koennen dieses Fenster jetzt schliessen.
-            </p>
-          </div>
-          <CredoLinie />
+      <LinkZustand titel="Antrag auf Verbeamtung" unterzeile={initialData.organizationName} art="fertig" ueberschrift="Antrag erfolgreich eingereicht">
+        <p className="leading-relaxed">
+          Ihr Antrag auf Übernahme ins Planstelleninhaberverhältnis wurde erfolgreich eingereicht. Die Schulleitung
+          und der Beirat werden über Ihren Antrag informiert.
+        </p>
+        <div className="mt-6 rounded-lg bg-surface p-4 text-left ring-1 ring-hairline">
+          <h2 className="mb-2 text-2xs font-medium tracking-label text-ink-2 uppercase">Nächste Schritte</h2>
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-ink-2">
+            <li>Die Schulleitung prüft Ihre Angaben und erstellt eine Beurteilung</li>
+            <li>Der Beirat entscheidet über Ihren Antrag</li>
+            <li>Bei positiver Entscheidung folgt die amtsärztliche Untersuchung</li>
+          </ol>
         </div>
-      </div>
+        <p className="mt-6">Sie können dieses Fenster jetzt schließen.</p>
+      </LinkZustand>
     );
   }
 
