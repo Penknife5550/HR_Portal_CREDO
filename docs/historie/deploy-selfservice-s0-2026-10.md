@@ -155,9 +155,11 @@ Stände ausrollen, die `a43aa25` **und** `0e1d8de` enthalten; `ux-umbau` erst na
   endgültige Löschen vorerst offen zu lassen; Pflicht vor Etappe 2 (Punkt 3).
 - Die Punkte vom 14.10. (Punkt 5) sind weiter nicht abgefragt; belegt ist nur, dass fünf Läufe
   inzwischen eingeschaltet sind (1.8).
-- Jetzt möglich, weil Etappe 1 gelaufen ist: n8n-Exporte aus Git (Punkt 11), Prüfung früherer
-  Passwörter und Entwicklungswerte in Produktion (Punkt 12), Altlasten außerhalb von `docs/`
-  (Punkt 13).
+- Jetzt möglich: die Prüfung früherer Passwörter und Entwicklungswerte in Produktion (Punkt 12, nur
+  auf dem Server, ändert nichts am Repo). **Punkte 11 und 13 erst nach dem Deploy des UX-Umbaus**:
+  Bis dahin darf auf `main` nur Doku dazukommen (Ablaufplan UX-Umbau, Abschnitt 0, Punkt 1; seine
+  Prüfung 3.2), und bei Punkt 11 löschte schon der Pull dort die n8n-Exporte aus dem Arbeitsbaum des
+  Servers.
 - `ux-umbau`: jetzt `main` hineinmergen und den Ablaufplan des UX-Umbaus mit den Werten dieses
   Protokolls füllen (Punkt 9).
 - Neustart des Servers gegen 08:26 UTC am 02.12.2026 (1.2, 5.1): Ursache nicht erhoben, für das
@@ -2327,7 +2329,7 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
 10. **Claude:** Protokoll eintragen und die Dateien aus „Nach dem Update (Claude)“ nachführen — in
     der CLAUDE.md den Abschnitt „Laufende Arbeit und Einstieg“ (Einstieg, Hausregeln und die festen
     Anker unter „Docker / Deployment“ stehen dort seit dem 18.10.2026 und bleiben).
-11. **Versionierte n8n-Exporte aus Git nehmen, erst nach Etappe 1** (Entscheidung vom 18.10.2026):
+11. **Versionierte n8n-Exporte aus Git nehmen, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (Entscheidung vom 18.10.2026; zweite Bedingung aus dem Ablaufplan des UX-Umbaus, Abschnitt 0, Punkt 1):
     `git ls-files n8n` zeigt drei Dateien (`n8n/CREDO_HR_Portal_Offboarding_Workflow.json`,
     `n8n/CREDO_Offboarding_Reminder_Workflow.json`, `n8n/CREDO_Reminder_Cron_Workflow.json`). Am
     Entwicklerrechner genau diese drei mit `git rm --cached` herausnehmen und über einen Pull Request
@@ -2350,7 +2352,7 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
     jedem Server und jeder Testinstanz; dazu, dass dort keiner der früheren Entwicklungswerte
     (Datenbankpasswort, `JWT_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`) gesetzt ist. Das Ergebnis nur
     als „geprüft, nichts gefunden“ bzw. „geändert“ festhalten, nie mit Werten.
-13. **Altlasten außerhalb von `docs/`, erst nach Etappe 1** (gefunden bei der Gegenprüfung vom
+13. **Altlasten außerhalb von `docs/`, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (wie Punkt 11; gefunden bei der Gegenprüfung vom
     18.10.2026; Entscheidung beim Auftraggeber): `check-server.ps1`, `test-api.ps1`, `test-create.ps1`,
     `test-health.ps1` und `test-runner.mjs` im Projektordner (Stand 24.03.2026, gegen `localhost`)
     melden sich mit der Admin-Adresse und dem älteren Seed-Standardpasswort aus Punkt 12 an;
