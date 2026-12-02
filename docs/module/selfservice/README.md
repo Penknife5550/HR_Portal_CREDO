@@ -6,15 +6,16 @@ sehen. Mails an das HR-Postfach kommen als zweiter Eingang in dasselbe Ticketsys
 zentral über Keycloak mit dem Microsoft-365-Konto. Grundlage für alles ist der Personalstamm aus
 DokuBit, den n8n jede Nacht an das Portal schickt.
 
-**Stand 18.10.2026:** Der Konzeptplan (Fassung 6) ist in `main` (PR #4). Personalabteilung,
+**Stand 02.12.2026:** Der Konzeptplan (Fassung 6) ist in `main` (PR #4). Personalabteilung,
 Datenschutzbeauftragter und MAV haben ihm am 17.10.2026 zugestimmt. Paket S0 ist mit PR #5 in
-`main` (17.10.2026), aber nicht deployt; der Ablaufplan steht in
-[`deploy-selfservice-s0-2026-10.md`](../../historie/deploy-selfservice-s0-2026-10.md) und ist seit
-PR #6 (18.10.2026) in `main`.
+`main` (17.10.2026) und seit dem 02.12.2026 auf dem Server, **ruhend** (Etappe 1 des Ablaufplans
+[`deploy-selfservice-s0-2026-10.md`](../../historie/deploy-selfservice-s0-2026-10.md), Protokoll
+im Kopf): kein `PERSONALSTAMM_SECRET`, kein n8n-Ablauf. In Betrieb geht S0 mit Etappe 2, erst nach
+den Freigaben F1–F11.
 
 **Hier anfangen:** [Übergabe S0 vom 17.10.2026](../../historie/uebergabe-selfservice-s0-2026-10-17.md).
 Sie nennt Stand, Entscheidungen, Prüfung, die Checkliste vor dem ersten Produktivlauf, die offenen
-Punkte und den Wiedereinstieg. Der Stand vom 18.10.2026 (PR #6 gemergt, Deploy nicht begonnen) und die
+Punkte und den Wiedereinstieg. Der Stand vom 02.12.2026 (Etappe 1 deployt, S0 ruhend) und die
 nächsten Schritte stehen dort direkt unter dem Kopf, das Weitermachen auf einem anderen Rechner in
 Abschnitt 8.6.
 
@@ -25,7 +26,7 @@ und S3b, danach S2 und S4, zuletzt S5.
 
 | Paket | Inhalt | Stand |
 |---|---|---|
-| S0 | Personalstamm aus DokuBit: Webhook für n8n, Abgleich je Vertrag, Ansicht „Personen“ mit „Zu prüfen“, Schreibschutz der Beschäftigtenrouten | **in `main`** (PR #5, `a43aa25`), nicht deployt; vor dem ersten Produktivlauf E-S25 und E-S27 mit dem DSB klären |
+| S0 | Personalstamm aus DokuBit: Webhook für n8n, Abgleich je Vertrag, Ansicht „Personen“ mit „Zu prüfen“, Schreibschutz der Beschäftigtenrouten | **deployt, ruhend** (02.12.2026, Etappe 1; PR #5, `a43aa25`); vor dem ersten Produktivlauf E-S25 und E-S27 mit dem DSB klären |
 | S1 | Keycloak und Anmeldung des HR-Teams | geplant; unabhängig von S0, parallel möglich |
 | S2 | Mitarbeiterportal für Beschäftigte | geplant |
 | S3 | Ticketsystem | geplant |
