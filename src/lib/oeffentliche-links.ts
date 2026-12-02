@@ -122,6 +122,9 @@ export function linkGrund(status: number, text?: string | null): LinkGrund {
   const t = normalisieren(text ?? "");
   if (status === 429 || t.includes("zu viele")) return "ZU_VIELE";
   if (status === 0 || status >= 500) return "NETZ";
+  // 404 heisst bei allen oeffentlichen Schnittstellen „Token unbekannt“ — auch wo der Text
+  // „ungültig oder abgelaufen“ sagt (Elternzeit).
+  if (status === 404) return "UNBEKANNT";
   if (t.includes("vorgang") || t.includes("verfahren") || t.includes("abgebrochen")) return "VORGANG_BEENDET";
   if (t.includes("ersetzt")) return "ERSETZT";
   if (t.includes("zurückgezogen")) return "ZURUECKGEZOGEN";

@@ -37,6 +37,7 @@ describe("linkGrund", () => {
     [403, "Token abgelaufen", "ABGELAUFEN"],
     [410, "Link ist abgelaufen", "ABGELAUFEN"],
     [410, "Token ungültig oder abgelaufen", "ABGELAUFEN"],
+    [404, "Token ungültig oder abgelaufen", "UNBEKANNT"],
     [410, "Der Link ist abgelaufen. Bitte fordern Sie einen neuen an.", "ABGELAUFEN"],
     [403, "Vorgang abgelaufen", "VORGANG_BEENDET"],
     [403, "Vorgang bereits abgeschlossen", "VORGANG_BEENDET"],
