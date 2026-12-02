@@ -123,6 +123,13 @@ const leiste = (nr: number, titel: string) =>
 
 const dialog = () => screen.queryByRole("dialog");
 
+/** Koerper der PUT-Sendungen (andere Abrufe zaehlen nicht). */
+const puts = () =>
+  fetchMock.mock.calls
+    .map((c) => c[1] as RequestInit | undefined)
+    .filter((o) => o?.method === "PUT")
+    .map((o) => JSON.parse(o!.body as string) as Record<string, unknown>);
+
 function zeige(
   personalData: Record<string, unknown> | null,
   stepsConfig?: StepFieldConfig[],
@@ -233,43 +240,38 @@ describe("Schrittleiste: ungesehene Schritte bleiben gesperrt", () => {
 // =============================================
 
 describe("Schrittleiste: kein stiller Verlust von Eingaben", () => {
+  // Seit U5b speichern Persönliche Angaben, Adresse, Bank, Steuer und
+  // Ausbildung feldweise (entwurf.ts): Ein Sprung nimmt die Eingabe mit, ohne
+  // Rueckfrage. Schritte mit Zustand neben react-hook-form (Kinder,
+  // Beschaeftigungen, Masern, Rente, Zusammenfassung) fragen weiter — dazu
+  // Abschnitt 5.
+
   /** Die IBAN eintippen — die Bankmaske ist der Einstiegsschritt dieser Tests. */
-  function tippeIban(wert = "DE02120300000000202051") {
+  function tippeIban(wert = "DE02 1203 0000 0000 2020 51") {
     const feld = document.querySelector('input[name="iban"]') as HTMLInputElement;
     expect(feld).not.toBeNull();
     fireEvent.change(feld, { target: { value: wert } });
     return feld;
   }
 
+  const feld = (name: string) => document.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+
+  const sendung = (n: number) => puts()[n];
+
+  const antwort = (status: number, koerper: unknown = {}) =>
+    (async () => ({ ok: status < 300, status, json: async () => koerper })) as unknown as () => Promise<Response>;
+
   it("springt ohne Rueckfrage, wenn nichts geaendert wurde", async () => {
     zeige({ currentStep: 3 });
-
     await act(async () => {
       fireEvent.click(leiste(1, "Persönliche Angaben"));
     });
-
     expect(dialog()).toBeNull();
     expect(stepTitel()).toBe("Persönliche Angaben");
+    expect(puts()).toHaveLength(0);
   });
 
-  it("fragt vor dem Sprung, wenn in der Maske etwas Ungespeichertes steht", async () => {
-    zeige({ currentStep: 3 });
-    await act(async () => {
-      tippeIban();
-    });
-
-    await act(async () => {
-      fireEvent.click(leiste(1, "Persönliche Angaben"));
-    });
-
-    expect(dialog()).not.toBeNull();
-    // Entscheidend: Der Wechsel hat NICHT stattgefunden — die Eingabe steht
-    // noch da, solange die Person nicht zugestimmt hat.
-    expect(stepTitel()).toBe("Bankverbindung");
-    expect((document.querySelector('input[name="iban"]') as HTMLInputElement).value).not.toBe("");
-  });
-
-  it("bleibt auf Wunsch stehen und behaelt die Eingabe", async () => {
+  it("nimmt eine getippte IBAN beim Sprung mit und speichert sie ohne Trennzeichen", async () => {
     zeige({ currentStep: 3 });
     await act(async () => {
       tippeIban();
@@ -278,72 +280,121 @@ describe("Schrittleiste: kein stiller Verlust von Eingaben", () => {
       fireEvent.click(leiste(1, "Persönliche Angaben"));
     });
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Hier bleiben" }));
-    });
-
-    expect(dialog()).toBeNull();
-    expect(stepTitel()).toBe("Bankverbindung");
-    expect((document.querySelector('input[name="iban"]') as HTMLInputElement).value).not.toBe("");
-  });
-
-  it("wechselt erst nach ausdruecklicher Zustimmung — und speichert dabei nichts", async () => {
-    zeige({ currentStep: 3 });
-    await act(async () => {
-      tippeIban();
-    });
-    await act(async () => {
-      fireEvent.click(leiste(1, "Persönliche Angaben"));
-    });
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Ohne Speichern wechseln" }));
-    });
-
     expect(dialog()).toBeNull();
     expect(stepTitel()).toBe("Persönliche Angaben");
-    // Der Dialog verspricht "ohne Speichern" — er darf die ungeprueften Werte
-    // nicht doch noch heimlich an den Server schicken.
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("erkennt auch eine gesetzte Auswahl, nicht nur getippten Text", async () => {
-    // Bei Radioknoepfen und Haken steht die Antwort in `checked`; ihr `value`
-    // ist der feste Wert der Option und aendert sich nie. Wer nur die Werte
-    // vergliche, liesse eine geaenderte Anrede stillschweigend verschwinden.
-    zeige({ currentStep: 3 });
-    await act(async () => {
-      fireEvent.click(leiste(1, "Persönliche Angaben"));
-    });
-    expect(stepTitel()).toBe("Persönliche Angaben");
-
-    const anrede = document.querySelectorAll('input[name="salutation"]');
-    expect(anrede.length).toBe(2);
-    await act(async () => {
-      fireEvent.click(anrede[1]);
-    });
+    expect(puts()).toHaveLength(1);
+    expect(sendung(0).iban).toBe("DE02120300000000202051");
+    // Ein Entwurf ist kein „Weiter": Der Stand des Vorgangs bleibt.
+    expect(sendung(0)).not.toHaveProperty("currentStep");
 
     await act(async () => {
       fireEvent.click(leiste(3, "Bankverbindung"));
     });
-    expect(dialog()).not.toBeNull();
-    expect(stepTitel()).toBe("Persönliche Angaben");
+    expect(feld("iban").value).toBe("DE02 1203 0000 0000 2020 51");
   });
 
-  it("stellt dieselbe Frage beim Zurueck-Knopf des Schritts", async () => {
-    // Die Leiste warnt, der Knopf daneben nicht — das waere niemandem zu
-    // erklaeren. Beide gehen deshalb denselben Weg.
+  it("speichert nach einer Pause von selbst und sammelt mehrere Felder in eine Sendung", async () => {
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      tippeIban();
+      fireEvent.change(feld("bankName"), { target: { value: "Sparkasse" } });
+    });
+    expect(puts()).toHaveLength(0);
+
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(puts()).toHaveLength(1);
+    expect(sendung(0)).toMatchObject({ iban: "DE02120300000000202051", bankName: "Sparkasse" });
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert \d\d:\d\d$/);
+  });
+
+  it("laesst bemaengelte Felder weg und speichert den Rest", async () => {
+    fetchMock
+      .mockImplementationOnce(antwort(400, { error: "Validierungsfehler", details: [{ path: ["iban"] }] }))
+      .mockImplementation(antwort(200));
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      tippeIban("DE0");
+      fireEvent.change(feld("bankName"), { target: { value: "Sparkasse" } });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(puts()).toHaveLength(2);
+    expect(sendung(1)).not.toHaveProperty("iban");
+    expect(sendung(1).bankName).toBe("Sparkasse");
+  });
+
+  it("versucht es nach der Bremse (429) noch einmal und meldet bis dahin „Nicht gespeichert“", async () => {
+    fetchMock.mockImplementationOnce(antwort(429)).mockImplementation(antwort(200));
     zeige({ currentStep: 3 });
     await act(async () => {
       tippeIban();
     });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(screen.getByRole("status").textContent).toBe("Nicht gespeichert");
+    await act(async () => {
+      jest.advanceTimersByTime(10_000);
+    });
+    expect(puts()).toHaveLength(2);
+    expect(sendung(1).iban).toBe("DE02120300000000202051");
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert/);
+  });
 
+  it("„Weiter“ ersetzt den Sammelstand — keine zweite Sendung hinterher", async () => {
+    zeige(ADRESSE_VOLLSTAENDIG);
+    await act(async () => {
+      fireEvent.change(feld("city"), { target: { value: "Porta Westfalica" } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+    const koerper = puts();
+    expect(koerper.filter((k) => "currentStep" in k)).toHaveLength(1);
+    expect(koerper[0].city).toBe("Porta Westfalica");
+    expect(koerper.filter((k) => !("currentStep" in k))).toHaveLength(0);
+  });
+
+  it("nimmt auch beim Zurueck-Knopf die Eingabe mit", async () => {
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      tippeIban();
+    });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Zurück" }));
     });
+    expect(dialog()).toBeNull();
+    expect(stepTitel()).toBe("Adresse & Kontakt");
+    expect(sendung(0).iban).toBe("DE02120300000000202051");
+  });
 
-    expect(dialog()).not.toBeNull();
-    expect(stepTitel()).toBe("Bankverbindung");
+  it("behaelt eine Ja/Nein-Antwort und eine Anrede beim Sprung", async () => {
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      fireEvent.click(leiste(1, "Persönliche Angaben"));
+    });
+    const anrede = document.querySelectorAll<HTMLInputElement>('input[name="salutation"]');
+    await act(async () => {
+      fireEvent.click(anrede[1]);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("radio", { name: "Nein" }));
+    });
+    await act(async () => {
+      fireEvent.click(leiste(3, "Bankverbindung"));
+    });
+    expect(dialog()).toBeNull();
+    await act(async () => {
+      fireEvent.click(leiste(1, "Persönliche Angaben"));
+    });
+    expect(document.querySelectorAll<HTMLInputElement>('input[name="salutation"]')[1].checked).toBe(true);
+    expect(screen.getByRole("radio", { name: "Nein" }).getAttribute("aria-checked")).toBe("true");
   });
 });
 
@@ -368,38 +419,6 @@ describe("Schrittleiste: kein stiller Verlust von Eingaben", () => {
  * Sprung haette also ohne Dialog stattgefunden und die Eingabe verworfen.
  */
 describe("Schrittleiste: erkennt auch Eingaben ohne name-Attribut", () => {
-  it("fragt vor dem Sprung, wenn eine Ja/Nein-Frage beantwortet wurde", async () => {
-    zeige({ currentStep: 3 });
-    await act(async () => {
-      fireEvent.click(leiste(1, "Persönliche Angaben"));
-    });
-    expect(stepTitel()).toBe("Persönliche Angaben");
-
-    // "Brauchen Sie einen Aufenthaltstitel?" — das "Nein" ist die folgenreichste
-    // Antwort des Schritts: Es laesst Aufenthaltstitel UND Arbeitserlaubnis aus
-    // den Pflichtdokumenten fallen.
-    const nein = screen.getByRole("radio", { name: "Nein" });
-    // Der Grund, warum die alte Erkennung hier blind war — festgehalten, damit
-    // niemand den Knopf spaeter "aufraeumt" und den Befund zurueckholt.
-    expect(nein.hasAttribute("name")).toBe(false);
-
-    await act(async () => {
-      fireEvent.click(nein);
-    });
-    expect(nein.getAttribute("aria-checked")).toBe("true");
-
-    await act(async () => {
-      fireEvent.click(leiste(3, "Bankverbindung"));
-    });
-
-    expect(dialog()).not.toBeNull();
-    expect(stepTitel()).toBe("Persönliche Angaben");
-    // Und die Antwort steht noch da, solange niemand zugestimmt hat.
-    expect(
-      screen.getByRole("radio", { name: "Nein" }).getAttribute("aria-checked")
-    ).toBe("true");
-  });
-
   it("fragt vor dem Sprung, wenn eine Kinderzeile eingetragen wurde", async () => {
     await act(async () => {
       // `parentStatus` schaltet die Kinder-Erfassung frei; ohne den Haken gibt
@@ -432,6 +451,21 @@ describe("Schrittleiste: erkennt auch Eingaben ohne name-Attribut", () => {
     expect(
       (document.querySelector('input[type="text"]:not([name])') as HTMLInputElement).value
     ).toBe("Mia");
+
+    // „Hier bleiben" behaelt die Zeile, „Ohne Speichern wechseln" schickt nichts.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Hier bleiben" }));
+    });
+    expect(dialog()).toBeNull();
+    expect(stepTitel()).toBe("Sozialversicherung");
+    await act(async () => {
+      fireEvent.click(leiste(1, "Persönliche Angaben"));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ohne Speichern wechseln" }));
+    });
+    expect(stepTitel()).toBe("Persönliche Angaben");
+    expect(puts()).toHaveLength(0);
   });
 
   it("fragt auch, wenn eine bestehende Kinderzeile entfernt wurde", async () => {

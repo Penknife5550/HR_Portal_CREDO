@@ -18,6 +18,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep2Schema, type Step2Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
+import { useEntwurf } from "../entwurf";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -25,9 +26,11 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (werte: Record<string, unknown>) => void;
 }
 
-export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: StepProps) {
+export function Step2Address({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
   // Der Rueckfall darf nicht bei jedem Tastendruck ein neues Helfer-Objekt
   // bauen — sonst haengt das Schema unten an einer Kennung, die sich staendig
   // aendert, und wird bei jedem Rendern neu gebaut.
@@ -39,6 +42,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: Step
   // Feld leer durch.
   const schema = useMemo(() => createStep2Schema(fc), [fc]);
   const {
+    watch,
     register,
     handleSubmit,
     formState: { errors },
@@ -55,6 +59,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: Step
       emailPrivate: (data.emailPrivate as string) || "",
     },
   });
+  useEntwurf(watch, onEntwurf);
 
   const onSubmit = (values: Step2Data) => {
     onNext(values as unknown as Record<string, unknown>);

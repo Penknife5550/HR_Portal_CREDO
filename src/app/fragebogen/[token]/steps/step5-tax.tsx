@@ -11,6 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep5Schema, type Step5Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { zahlenFeld, zahlOderNull } from "@/lib/formular-zahlen";
+import { useEntwurf } from "../entwurf";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -18,12 +19,15 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (werte: Record<string, unknown>) => void;
 }
 
-export function Step5Tax({ data, onNext, onBack, saving, fieldConfig }: StepProps) {
+export function Step5Tax({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
   const fc = fieldConfig ?? new FieldConfigHelper(5);
   const schema = useMemo(() => createStep5Schema(fc), [fc]);
   const {
+    watch,
     register,
     handleSubmit,
     formState: { errors },
@@ -41,6 +45,7 @@ export function Step5Tax({ data, onNext, onBack, saving, fieldConfig }: StepProp
       religion: (data.religion as Step5Data["religion"]) || undefined,
     },
   });
+  useEntwurf(watch, onEntwurf);
 
   const onSubmit = (values: Step5Data) => {
     onNext(values as unknown as Record<string, unknown>);

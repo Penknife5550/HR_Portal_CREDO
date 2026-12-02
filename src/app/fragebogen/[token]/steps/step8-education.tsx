@@ -10,6 +10,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep8Schema, type Step8Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
+import { useEntwurf } from "../entwurf";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -17,12 +18,15 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (werte: Record<string, unknown>) => void;
 }
 
-export function Step8Education({ data, onNext, onBack, saving, fieldConfig }: StepProps) {
+export function Step8Education({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
   const fc = fieldConfig ?? new FieldConfigHelper(8);
   const schema = useMemo(() => createStep8Schema(fc), [fc]);
   const {
+    watch,
     register,
     handleSubmit,
     formState: { errors },
@@ -37,6 +41,7 @@ export function Step8Education({ data, onNext, onBack, saving, fieldConfig }: St
         undefined,
     },
   });
+  useEntwurf(watch, onEntwurf);
 
   const onSubmit = (values: Step8Data) => {
     onNext(values as unknown as Record<string, unknown>);

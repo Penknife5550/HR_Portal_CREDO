@@ -18,6 +18,14 @@ import {
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
 import { Fortschritt } from "@/components/oeffentlich/fortschritt";
+import {
+  ENTWURF_PAUSE_MS,
+  ENTWURF_SCHRITTE,
+  ENTWURF_WIEDERHOLUNG_MS,
+  bemaengelteFelder,
+  ohneFelder,
+  wiederholbar,
+} from "./entwurf";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { Hinweis } from "@/components/ui/hinweis";
 import {
@@ -189,6 +197,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
         }
 
         setGespeichertUm(new Date());
+        setEntwurfFehler(false);
         return true;
       } catch {
         setFehler(
@@ -203,8 +212,109 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     [token]
   );
 
+  // =============================================
+  // Feldweises Speichern (U5b, nur ENTWURF_SCHRITTE — siehe entwurf.ts)
+  // =============================================
+  /** Noch nicht gesendete Aenderungen des aktuellen Schritts. */
+  const entwurfRef = useRef<Record<string, unknown> | null>(null);
+  const entwurfUhrRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Kette der Sendungen — eine aeltere landet nie nach einer neueren. */
+  const entwurfKetteRef = useRef<Promise<void>>(Promise.resolve());
+  const [entwurfLaeuft, setEntwurfLaeuft] = useState(false);
+  const [entwurfFehler, setEntwurfFehler] = useState(false);
+
+  const entwurfUhrStoppen = () => {
+    if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
+    entwurfUhrRef.current = null;
+  };
+
+  /** Alles Gesammelte jetzt senden. Lokal gilt es sofort (Sprung, Zurueck). */
+  const entwurfSenden = useCallback((): Promise<void> => {
+    if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
+    entwurfUhrRef.current = null;
+    const daten = entwurfRef.current;
+    if (!daten) return entwurfKetteRef.current;
+    entwurfRef.current = null;
+    setFormData((bisher) => ({ ...bisher, ...daten }));
+
+    const senden = async (body: Record<string, unknown>) => {
+      try {
+        const res = await fetch(`/api/fragebogen/${token}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        return { ok: res.ok, status: res.status, koerper: res.ok ? null : await res.json().catch(() => null) };
+      } catch {
+        return { ok: false, status: 0, koerper: null };
+      }
+    };
+
+    const lauf = async () => {
+      setEntwurfLaeuft(true);
+      let antwort = await senden(daten);
+      // Unvollstaendige Felder (etwa ein geleerter Pflichtname) weist der
+      // Server ab — dann der Rest ohne sie; sie prueft „Weiter".
+      if (antwort.status === 400) {
+        const rest = ohneFelder(daten, bemaengelteFelder(antwort.koerper));
+        antwort = Object.keys(rest).length && Object.keys(rest).length < Object.keys(daten).length
+          ? await senden(rest)
+          : antwort;
+      }
+      setEntwurfLaeuft(false);
+      if (antwort.ok) {
+        setGespeichertUm(new Date());
+        setEntwurfFehler(false);
+        return;
+      }
+      setEntwurfFehler(true);
+      if (wiederholbar(antwort.status)) {
+        entwurfRef.current = { ...daten, ...(entwurfRef.current ?? {}) };
+        if (!entwurfUhrRef.current) {
+          entwurfUhrRef.current = setTimeout(() => void entwurfSenden(), ENTWURF_WIEDERHOLUNG_MS);
+        }
+      }
+    };
+    entwurfKetteRef.current = entwurfKetteRef.current.then(lauf);
+    return entwurfKetteRef.current;
+  }, [token]);
+
+  const handleEntwurf = useCallback(
+    (werte: Record<string, unknown>) => {
+      entwurfRef.current = { ...(entwurfRef.current ?? {}), ...werte };
+      if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
+      entwurfUhrRef.current = setTimeout(() => void entwurfSenden(), ENTWURF_PAUSE_MS);
+    },
+    [entwurfSenden]
+  );
+
+  // Wer die Seite schliesst, verliert die letzte Pause nicht.
+  useEffect(() => {
+    const weg = () => {
+      const daten = entwurfRef.current;
+      if (!daten) return;
+      entwurfRef.current = null;
+      void fetch(`/api/fragebogen/${token}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(daten),
+        keepalive: true,
+      }).catch(() => undefined);
+    };
+    window.addEventListener("pagehide", weg);
+    return () => {
+      window.removeEventListener("pagehide", weg);
+      if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
+    };
+  }, [token]);
+
   // Weiter zum naechsten Step
   const handleNext = async (stepData: Record<string, unknown>) => {
+    // „Weiter" schickt die Werte des Schritts vollstaendig — Gesammeltes
+    // entfaellt, eine laufende Sendung wird abgewartet (Reihenfolge).
+    entwurfUhrStoppen();
+    entwurfRef.current = null;
+    await entwurfKetteRef.current;
     const merged = { ...formData, ...stepData };
     setFormData(merged);
 
@@ -398,6 +508,15 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     // Waehrend ein "Weiter" laeuft, wuerde dessen setCurrentStep den Sprung
     // gleich wieder ueberschreiben.
     if (saving) return;
+
+    // Schritte mit feldweisem Speichern verlieren nichts: Gesammeltes geht
+    // jetzt hinaus und gilt sofort lokal.
+    const schluessel = activeSteps[currentStep]?.key;
+    if (schluessel && ENTWURF_SCHRITTE.has(schluessel)) {
+      void entwurfSenden();
+      wechsleZu(index);
+      return;
+    }
 
     // Beide Bedingungen: Ohne Beruehrung gibt es nichts zu verlieren, und ohne
     // Unterschied ist nichts verloren gegangen. Die erste haelt die Rueckfrage
@@ -653,6 +772,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     onNext: handleNext,
     onBack: handleBack,
     saving,
+    onEntwurf: handleEntwurf,
     questionnaireType: initialData.questionnaireType,
     organization: initialData.organization,
   };
@@ -699,7 +819,13 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
       unterzeile={initialData.organization.name}
       kopfKlebt
       speicherstand={
-        saving ? { art: "speichert" } : gespeichertUm ? { art: "gespeichert", um: gespeichertUm } : null
+        saving || entwurfLaeuft
+          ? { art: "speichert" }
+          : entwurfFehler
+            ? { art: "fehler" }
+            : gespeichertUm
+              ? { art: "gespeichert", um: gespeichertUm }
+              : null
       }
     >
       <Fortschritt

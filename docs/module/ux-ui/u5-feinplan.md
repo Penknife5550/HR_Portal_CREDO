@@ -159,6 +159,21 @@ entfällt. Die Schritte arbeiten mit React Hook Form; angeschlossen wird über `
 Gates und Spuren-Abgleich bleiben, die Bremsen der PUT-Routen werden vorher geprüft (ein Feld
 = ein PUT je Sekunde). Frage F4.
 
+**Gebaut (U5b, Abweichung vom Plan):** Feldweise speichern nur die Schritte, deren Eingaben ganz
+in React Hook Form liegen — Persönliche Angaben, Adresse, Bank, Steuer, Ausbildung
+(`ENTWURF_SCHRITTE` in `src/app/fragebogen/[token]/entwurf.ts`, Wächter
+`fragebogen-entwurf.test.ts`: kein `useState` in diesen Dateien). Dort springt die Leiste ohne
+Rückfrage, die Eingabe gilt sofort lokal und geht ohne `currentStep` hinaus. Die übrigen Schritte
+behalten „Weiter“ und die Rückfrage: Sozialversicherung (Kinderzeilen in eigenem Zustand),
+Beschäftigung (die gesendeten Kategorien LÖSCHEN beim Server Zeilen — ein halber Stand dürfte nie
+hinaus), Masern, Rente (`rvEntscheidungAm` und `rvMerkblattGelesenAm` setzt der Server beim
+Speichern als Nachweis) und die Zusammenfassung. Pause 1,5 s statt 1 s: Die PUT-Route teilt sich
+die Bremse `tokenRateLimiter` (20 je Minute und IP); ein 429, ein Netzfehler oder ein 5xx
+behält den Stand und versucht es nach 10 s erneut, der Kopf zeigt bis dahin „Nicht gespeichert“.
+Ein 400 (etwa ein geleerter Pflichtname, eine halbe IBAN) lässt die bemängelten Felder weg und
+schickt den Rest; geprüft werden sie bei „Weiter“. „Weiter“ verwirft Gesammeltes und wartet eine
+laufende Sendung ab, damit nie ein älterer Stand nach einem neueren ankommt. Modalitäten folgen.
+
 ## 5. Betroffene Dateien (U5a)
 
 - neu: `src/components/oeffentlich/formular-rahmen.tsx`, `link-zustand.tsx`, `fortschritt.tsx`;
@@ -223,3 +238,5 @@ es Rückfragen einordnen kann.
 |---|---|
 | 02.12.2026 | Inventur der 17 Seiten, Feinplan; F1–F4 entschieden, Branch `ux-u5` |
 | 02.12.2026 | **U5a gebaut:** Bausteine in `src/components/oeffentlich/` (`FormularRahmen`, `LinkZustand`, `KontaktAnbieter`/`kontakt-layout`), Katalog `oeffentliche-links.ts`, `oeffentlicher-kontakt.ts`; je Route ein `layout.tsx` (16), Zustände aller Seiten außer Verify umgestellt (Verify: `h1` steckt im Kopf mit dem Prüfcode, kommt mit U5d); CREDO-Linie auf Marken-Tokens; Vertragsformular `BestaetigungsDialog`; Kontoeinrichtung und Elternzeit-Leitung im Rahmen; BEM-Einwilligung ohne Hex/Palette. Sperrklinke gesunken (confirm 27, hexKlasse 161, hexStyle 0, palette 1332, svg 126). Wächter `oeffentliche-links-waechter.test.ts`. `npm run pruefen` (274 Suiten, 8671 Tests) und `npm run build` grün. Offen: Browserprobe `scripts/ux-abnahme-u5.js`, Bilder. `Fortschritt` (4.1) kommt mit U5b, nicht schon in U5a. |
+| 02.12.2026 | **U5b, Teil 1:** Baustein `Fortschritt` (Balken, „Schritt x von y · Titel“, aufklappbar „Alle Schritte“ mit Zustand je Zeile in Worten) ersetzt die Schrittpillen in Fragebogen und Modalitäten; beide im `FormularRahmen` mit Speicherstand und Uhrzeit, Schrittitel ist die `h1`, Fehler als angesagter `Hinweis`; Modalitäten mit `BestaetigungsDialog` „Verbindlich absenden“. Sperrklinke gesunken (Überlagerung 28, hexKlasse 159, palette 1320, svg 122). |
+| 02.12.2026 | **U5b, Teil 2:** feldweises Speichern im Fragebogen für fünf Schritte (4.6, Abweichung dort). Tests der Schrittleiste auf das neue Verhalten umgeschrieben (Sprung nimmt mit, Pause, Sammeln, 400 ohne bemängelte Felder, 429 mit Wiederholung, „Weiter“ ersetzt, Zurück); die Rückfrage bleibt in der Sozialversicherung belegt. |

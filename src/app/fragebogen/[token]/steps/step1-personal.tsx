@@ -21,6 +21,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep1Schema, type Step1Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { zahlenFeld, zahlOderNull } from "@/lib/formular-zahlen";
+import { useEntwurf } from "../entwurf";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -28,6 +29,8 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (werte: Record<string, unknown>) => void;
 }
 
 /**
@@ -76,7 +79,7 @@ function JaNein({
   );
 }
 
-export function Step1Personal({ data, onNext, saving, fieldConfig }: StepProps) {
+export function Step1Personal({ data, onNext, saving, fieldConfig, onEntwurf }: StepProps) {
   const fc = fieldConfig ?? new FieldConfigHelper(1);
   const schema = useMemo(() => createStep1Schema(fc), [fc]);
   const {
@@ -118,6 +121,7 @@ export function Step1Personal({ data, onNext, saving, fieldConfig }: StepProps) 
       disabilityDegree: zahlOderNull(data.disabilityDegree),
     },
   });
+  useEntwurf(watch, onEntwurf);
 
   const severelyDisabled = watch("severelyDisabled");
   const aufenthaltstitelErforderlich = watch("aufenthaltstitelErforderlich");
