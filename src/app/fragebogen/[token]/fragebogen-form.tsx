@@ -17,6 +17,9 @@ import {
 } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { Fortschritt } from "@/components/oeffentlich/fortschritt";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Hinweis } from "@/components/ui/hinweis";
 import {
   getActiveSteps,
   resolveResumeStep,
@@ -139,7 +142,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
   // Erfolg und Fehler getrennt halten. Vorher lief beides ueber `saveMessage`
   // und wurde als kleiner gruener Text im Kopf angezeigt — eine Fehlermeldung
   // in der Farbe des Erfolgs, die dazu noch leicht zu uebersehen war.
-  const [saveMessage, setSaveMessage] = useState("");
+  const [gespeichertUm, setGespeichertUm] = useState<Date | null>(null);
   const [fehler, setFehler] = useState("");
   const [submitted, setSubmitted] = useState(false);
   /**
@@ -164,7 +167,6 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
   const saveStepData = useCallback(
     async (stepData: Record<string, unknown>, nextStepNumber: number) => {
       setSaving(true);
-      setSaveMessage("");
       setFehler("");
       try {
         const res = await fetch(`/api/fragebogen/${token}`, {
@@ -186,8 +188,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
           return false;
         }
 
-        setSaveMessage("Gespeichert");
-        setTimeout(() => setSaveMessage(""), 2000);
+        setGespeichertUm(new Date());
         return true;
       } catch {
         setFehler(
@@ -420,7 +421,6 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
   // — was der Browser behauptet, taugt als Nachweis nichts.
   const handleSubmit = async (erklaerung: { ort: string; version: string }) => {
     setSaving(true);
-    setSaveMessage("");
     setFehler("");
     try {
       const res = await fetch(`/api/fragebogen/${token}`, {
@@ -692,177 +692,50 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
   };
 
   const activeStep = activeSteps[currentStep];
-  const progress = ((currentStep + 1) / activeSteps.length) * 100;
 
   return (
-    <div className="min-h-screen bg-muted">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/credo_logo.svg"
-              alt="CREDO"
-              width={100}
-              height={33}
-              priority
-            />
-            <div className="hidden sm:block">
-              <h1 className="text-sm font-bold text-foreground">
-                Personalfragebogen
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                {initialData.organization.name}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {saving && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <span className="h-3 w-3 animate-spin rounded-full border border-primary border-t-transparent" />
-                Speichern...
-              </span>
-            )}
-            {/* Nur Erfolgsmeldungen ("Gespeichert") — Fehler stehen rot im
-                Inhaltsbereich, nicht hier in Gruen. */}
-            {saveMessage && !saving && (
-              <span className="text-xs text-green-600">{saveMessage}</span>
-            )}
-            <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-              Schritt {currentStep + 1} / {activeSteps.length}
-            </span>
-          </div>
+    <FormularRahmen
+      titel="Personalfragebogen"
+      unterzeile={initialData.organization.name}
+      kopfKlebt
+      speicherstand={
+        saving ? { art: "speichert" } : gespeichertUm ? { art: "gespeichert", um: gespeichertUm } : null
+      }
+    >
+      <Fortschritt
+        schritte={activeSteps.map((s) => ({ titel: s.title }))}
+        aktuell={currentStep}
+        erreicht={maxErreicht}
+        onSprung={springeZu}
+        gesperrt={saving}
+      />
+
+      {/* Fehler des letzten Speicher- oder Absendeversuchs: im Inhalt, nicht
+          im Kopf — wer auf "Weiter" klickt und nichts passieren sieht, muss
+          den Grund finden koennen. Angesagt, weil er nach dem Laden erscheint. */}
+      {fehler && (
+        <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mb-4">
+          {fehler}
+        </Hinweis>
+      )}
+
+      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-hairline">
+        <div className="border-b border-hairline px-6 py-4">
+          <h1 className="text-lg font-semibold text-ink wrap-break-word">{activeStep?.title ?? ""}</h1>
+          <p className="mt-0.5 text-sm text-ink-2">{activeStep?.description ?? ""}</p>
         </div>
 
-        {/* Fortschrittsbalken */}
-        <div className="h-1 w-full bg-muted">
-          <div
-            className="h-full bg-primary transition-all duration-500"
-            style={{ width: `${progress}%` }}
-          />
+        {/* Step-Inhalt. Der Ref liest vor einem Sprung die Eingabefelder
+            dieser Maske aus — siehe `leseEingaben`. */}
+        <div className="p-6" ref={inhaltRef}>
+          {activeStep?.key ? stepComponents[activeStep.key] : null}
         </div>
-        <CredoLinie height={2} />
-      </header>
+      </div>
 
-      {/* Step-Navigator (Horizontal) */}
-      <nav className="border-b bg-card">
-        <div className="mx-auto max-w-3xl overflow-x-auto px-4 py-2">
-          <div className="flex gap-1">
-            {activeSteps.map((step, index) => {
-              const isActive = index === currentStep;
-              // Anklickbar ist alles, was schon einmal auf dem Bildschirm
-              // stand — vorwaerts wie rueckwaerts. Der Haken bleibt den
-              // Schritten vorbehalten, die mit "Weiter" abgeschlossen wurden;
-              // `maxErreicht` selbst wurde betreten, aber noch nicht bestaetigt.
-              const erreicht = index <= maxErreicht;
-              const isDone = index < maxErreicht;
-
-              return (
-                <button
-                  key={step.step}
-                  type="button"
-                  onClick={() => springeZu(index)}
-                  disabled={!erreicht || saving}
-                  aria-current={isActive ? "step" : undefined}
-                  title={
-                    erreicht
-                      ? `Schritt ${index + 1}: ${step.title}`
-                      : `Schritt ${index + 1}: ${step.title} — noch nicht erreicht`
-                  }
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : erreicht
-                        ? "bg-green-100 text-green-800 hover:bg-green-200"
-                        : "text-muted-foreground opacity-50"
-                  }`}
-                >
-                  <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
-                      isActive
-                        ? "bg-primary-foreground text-primary"
-                        : erreicht
-                          ? "bg-green-600 text-white"
-                          : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {isDone ? (
-                      <svg
-                        className="h-3 w-3"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={3}
-                          d="M5 13l4 4L19 7"
-                        />
-                      </svg>
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  <span className="hidden lg:inline">{step.title}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
-
-      {/* Formular-Inhalt */}
-      <main className="mx-auto max-w-3xl px-4 py-6">
-        {/* Fehler des letzten Speicher- oder Absendeversuchs. Bewusst hier im
-            Inhalt und in Rot statt als kleiner gruener Text im Kopf: Wer auf
-            "Weiter" klickt und nichts passieren sieht, muss den Grund finden
-            koennen. `role="alert"` liest ihn auch dem Screenreader vor. */}
-        {fehler && (
-          <div
-            role="alert"
-            className="mb-4 flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
-          >
-            <svg
-              className="mt-0.5 h-5 w-5 shrink-0 text-destructive"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v3.75m0 3.75h.008M10.34 3.94l-8.1 14.02A1.5 1.5 0 003.54 20.25h16.92a1.5 1.5 0 001.3-2.29l-8.1-14.02a1.5 1.5 0 00-2.6 0z"
-              />
-            </svg>
-            {/* Ohne eigene Ueberschrift: Die Meldung ist bereits ein
-                vollstaendiger Satz, und eine feste Zeile darueber („nicht
-                gespeichert") waere beim Absenden oder bei einem
-                Verbindungsabbruch schlicht falsch. */}
-            <p className="text-sm font-medium text-destructive">{fehler}</p>
-          </div>
-        )}
-
-        <div className="overflow-hidden rounded-xl bg-card shadow-sm">
-          {/* Step-Header */}
-          <div className="border-b bg-muted/50 px-6 py-4">
-            <h2 className="text-lg font-bold text-foreground">
-              {activeStep?.title ?? ""}
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {activeStep?.description ?? ""}
-            </p>
-          </div>
-
-          {/* Step-Inhalt. Der Ref liest vor einem Sprung ueber die Leiste die
-              Eingabefelder dieser Maske aus — siehe `leseEingaben`. */}
-          <div className="p-6" ref={inhaltRef}>
-            {activeStep?.key ? stepComponents[activeStep.key] : null}
-          </div>
-        </div>
-      </main>
+      <p className="mt-6 text-center text-xs text-ink-2">
+        &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V. &middot; Ihre Daten
+        werden verschlüsselt übertragen.
+      </p>
 
       {/* Rueckfrage vor dem Verwerfen ungespeicherter Eingaben.
           Sie erscheint NUR, wenn sich in der Maske tatsaechlich etwas
@@ -910,13 +783,6 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="mt-auto border-t bg-card py-4 text-center">
-        <p className="text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
-          &middot; Ihre Daten werden verschlüsselt übertragen.
-        </p>
-      </footer>
-    </div>
+    </FormularRahmen>
   );
 }

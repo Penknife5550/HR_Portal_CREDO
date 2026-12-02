@@ -16,6 +16,10 @@ import { useState, useEffect, useCallback, useRef, type ReactNode } from "react"
 import { useParams } from "next/navigation";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { Fortschritt } from "@/components/oeffentlich/fortschritt";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Hinweis } from "@/components/ui/hinweis";
+import { BestaetigungsDialog } from "@/components/ui/dialog";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
 import { useForm } from "react-hook-form";
@@ -381,6 +385,7 @@ export default function ModalitaetenPage() {
   const [formData, setFormData] = useState<Record<string, unknown>>({});
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
+  const [gespeichertUm, setGespeichertUm] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -463,8 +468,7 @@ export default function ModalitaetenPage() {
         zeigeFehler(fehlerMeldung(err));
         return false;
       }
-      setSaveMsg("Gespeichert");
-      setTimeout(() => setSaveMsg(""), 2000);
+      setGespeichertUm(new Date());
       return true;
     } catch {
       zeigeFehler("Fehler beim Speichern. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.");
@@ -564,7 +568,6 @@ export default function ModalitaetenPage() {
   const mitAusstattung = pageData.supervisorData?.mitAusstattung === true;
   const schritte = supSchritte(mitAusstattung);
   const schritt = schritte[Math.min(currentStep, schritte.length - 1)];
-  const progress = ((currentStep + 1) / schritte.length) * 100;
 
   const stepProps = {
     data: formData,
@@ -575,180 +578,99 @@ export default function ModalitaetenPage() {
   };
 
   return (
-    <div className="min-h-screen bg-muted">
-      {/* Header */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Image src="/credo_logo.svg" alt="CREDO" width={100} height={33} priority />
-            <div className="hidden sm:block">
-              <h1 className="text-sm font-bold text-foreground">Einstellungsmodalitäten</h1>
-              <p className="text-xs text-muted-foreground">
-                für {pageData.employeeName} &middot; {pageData.organization.name}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {saving && (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <span className="h-3 w-3 animate-spin rounded-full border border-primary border-t-transparent" />
-                Speichern...
-              </span>
-            )}
-            {/* Nur die kurze Erfolgsmeldung ("Gespeichert") passt in die Kopfzeile.
-                Fehlertexte nennen seit der Auswertung von `details` das betroffene
-                Feld und sind laenger als eine Zeile – die stehen unten im Banner. */}
-            {saveMsg && !saving && !saveError && (
-              <span className="text-xs text-green-600">{saveMsg}</span>
-            )}
-            <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-              Schritt {currentStep + 1} / {schritte.length}
-            </span>
-          </div>
-        </div>
-        <div className="h-1 w-full bg-muted">
-          <div className="h-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
-        </div>
-        <CredoLinie height={2} />
-      </header>
+    <FormularRahmen
+      titel="Einstellungsmodalitäten"
+      unterzeile={`für ${pageData.employeeName} · ${pageData.organization.name}`}
+      kopfKlebt
+      speicherstand={
+        saving ? { art: "speichert" } : gespeichertUm ? { art: "gespeichert", um: gespeichertUm } : null
+      }
+    >
+      {/* Zurueck nur auf schon bestaetigte Schritte (wie bisher: alles vor dem
+          aktuellen). */}
+      <Fortschritt
+        schritte={schritte.map((s) => ({ titel: s.title }))}
+        aktuell={currentStep}
+        erreicht={currentStep}
+        onSprung={(idx) => {
+          if (idx < currentStep) setCurrentStep(idx);
+        }}
+        gesperrt={saving}
+      />
 
-      {/* Step Navigation */}
-      <nav className="border-b bg-card">
-        <div className="mx-auto max-w-3xl px-4 py-2">
-          {/* `flex-wrap`: Mit dem Ausstattungsschritt sind es sechs Knoepfe —
-              mit Titel passen sie nicht mehr in eine Zeile der Spalte, die Seite
-              rollte sonst waagerecht. Fuenf Schritte stehen wie bisher in einer. */}
-          <div className="flex flex-wrap gap-1">
-            {schritte.map((step, idx) => {
-              const isActive = idx === currentStep;
-              const isDone = idx < currentStep;
-              const isFuture = idx > currentStep;
-              return (
-                <button
-                  key={step.key}
-                  onClick={() => isDone && setCurrentStep(idx)}
-                  disabled={isFuture}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isActive ? "bg-primary text-primary-foreground" : isDone ? "bg-green-100 text-green-800 hover:bg-green-200" : "text-muted-foreground opacity-50"
-                  }`}
-                >
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${
-                    isActive ? "bg-primary-foreground text-primary" : isDone ? "bg-green-600 text-white" : "bg-muted text-muted-foreground"
-                  }`}>
-                    {isDone ? (
-                      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
-                    ) : idx + 1}
-                  </span>
-                  <span className="hidden md:inline">{step.title}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </nav>
-
-      {/* Content */}
-      <main className="mx-auto max-w-3xl px-4 py-6">
-        {saveError && saveMsg && !saving && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive"
-          >
-            {saveMsg}
-          </div>
-        )}
-        <div className="overflow-hidden rounded-xl bg-card shadow-sm">
-          <div className="border-b bg-muted/50 px-6 py-4">
-            <h2 className="text-lg font-bold text-foreground">{schritt.title}</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{schritt.description}</p>
-          </div>
-          <div className="p-6">
-            {schritt.key === "stelle" && <SupStep1 {...stepProps} />}
-            {schritt.key === "arbeitszeit" && <SupStep2 {...stepProps} />}
-            {schritt.key === "verguetung" && <SupStep3 {...stepProps} />}
-            {schritt.key === "zusatz" && (
-              <SupStep4
-                {...stepProps}
-                zusatzPlatzhalter={
-                  mitAusstattung ? ZUSATZ_PLATZHALTER.mitAusstattung : ZUSATZ_PLATZHALTER.ohneAusstattung
-                }
-              />
-            )}
-            {schritt.key === "ausstattung" && (
-              <AusstattungSchritt
-                sicht={ausstattung}
-                saving={saving}
-                onBack={handleBack}
-                onNext={handleAusstattungNext}
-              />
-            )}
-            {schritt.key === "zusammenfassung" && (
-              <SupStep5Summary
-                data={formData}
-                onBack={handleBack}
-                saving={saving}
-                onSubmit={() => setShowConfirmDialog(true)}
-                organizations={pageData.organizations}
-                employeeName={pageData.employeeName}
-                ausstattungKarte={
-                  mitAusstattung ? (
-                    <AusstattungZusammenfassung
-                      nummer={schritte.findIndex((s) => s.key === "ausstattung") + 1}
-                      sicht={ausstattung}
-                    />
-                  ) : null
-                }
-              />
-            )}
-          </div>
-        </div>
-      </main>
-
-      {/* Bestätigungs-Dialog */}
-      {showConfirmDialog && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
-          <div className="w-full max-w-md rounded-xl bg-card p-6 shadow-2xl">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100">
-                <svg className="h-5 w-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
-              </div>
-              <h3 className="text-base font-semibold text-foreground">Verbindlich absenden?</h3>
-            </div>
-            <p className="mb-2 text-sm text-muted-foreground">
-              Sie sind dabei, die Einstellungsmodalitäten für <strong>{pageData.employeeName}</strong> verbindlich einzureichen.
-            </p>
-            <p className="mb-5 text-sm text-muted-foreground">
-              Nach dem Absenden können die Daten <strong>nicht mehr geändert</strong> werden. Bitte stellen Sie sicher, dass alle Angaben korrekt sind.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowConfirmDialog(false)}
-                className="flex-1 rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-              >
-                Zurück zur Prüfung
-              </button>
-              <button
-                onClick={() => { setShowConfirmDialog(false); handleSubmit(); }}
-                disabled={saving}
-                className="flex-1 rounded-lg bg-[#6BAA24] px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#5a9420] disabled:opacity-50"
-              >
-                {saving ? "Wird gesendet..." : "Ja, verbindlich absenden"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {saveError && saveMsg && !saving && (
+        <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mb-4">
+          {saveMsg}
+        </Hinweis>
       )}
 
-      <footer className="mt-auto border-t bg-card py-4 text-center">
-        <p className="text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
-        </p>
-      </footer>
-    </div>
+      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-hairline">
+        <div className="border-b border-hairline px-6 py-4">
+          <h1 className="text-lg font-semibold text-ink wrap-break-word">{schritt.title}</h1>
+          <p className="mt-0.5 text-sm text-ink-2">{schritt.description}</p>
+        </div>
+        <div className="p-6">
+          {schritt.key === "stelle" && <SupStep1 {...stepProps} />}
+          {schritt.key === "arbeitszeit" && <SupStep2 {...stepProps} />}
+          {schritt.key === "verguetung" && <SupStep3 {...stepProps} />}
+          {schritt.key === "zusatz" && (
+            <SupStep4
+              {...stepProps}
+              zusatzPlatzhalter={
+                mitAusstattung ? ZUSATZ_PLATZHALTER.mitAusstattung : ZUSATZ_PLATZHALTER.ohneAusstattung
+              }
+            />
+          )}
+          {schritt.key === "ausstattung" && (
+            <AusstattungSchritt
+              sicht={ausstattung}
+              saving={saving}
+              onBack={handleBack}
+              onNext={handleAusstattungNext}
+            />
+          )}
+          {schritt.key === "zusammenfassung" && (
+            <SupStep5Summary
+              data={formData}
+              onBack={handleBack}
+              saving={saving}
+              onSubmit={() => setShowConfirmDialog(true)}
+              organizations={pageData.organizations}
+              employeeName={pageData.employeeName}
+              ausstattungKarte={
+                mitAusstattung ? (
+                  <AusstattungZusammenfassung
+                    nummer={schritte.findIndex((s) => s.key === "ausstattung") + 1}
+                    sicht={ausstattung}
+                  />
+                ) : null
+              }
+            />
+          )}
+        </div>
+      </div>
+
+      <BestaetigungsDialog
+        offen={showConfirmDialog}
+        onAbbrechen={() => setShowConfirmDialog(false)}
+        onBestaetigen={() => {
+          setShowConfirmDialog(false);
+          handleSubmit();
+        }}
+        titel="Verbindlich absenden?"
+        bestaetigenText="Verbindlich absenden"
+        abbrechenText="Zurück zur Prüfung"
+        gesperrt={saving}
+        laeuftText="Wird gesendet …"
+      >
+        Sie reichen die Einstellungsmodalitäten für {pageData.employeeName} verbindlich ein. Danach
+        lassen sich die Angaben nicht mehr ändern.
+      </BestaetigungsDialog>
+
+      <p className="mt-6 text-center text-xs text-ink-2">
+        &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
+      </p>
+    </FormularRahmen>
   );
 }
 

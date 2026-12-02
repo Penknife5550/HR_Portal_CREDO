@@ -115,7 +115,7 @@ afterEach(() => {
 // =============================================
 
 /** Ueberschrift der Maske — sie sagt, auf welchem Schritt wir stehen. */
-const stepTitel = () => document.querySelector("main h2")?.textContent ?? "";
+const stepTitel = () => document.querySelector("main h1")?.textContent ?? "";
 
 /** Die Bezeichnungsfelder der Aufteilung, in der Reihenfolge der Tabelle. */
 const zeilenFelder = () =>

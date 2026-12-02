@@ -13,6 +13,7 @@
  */
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Fortschritt, fortschrittText } from "@/components/oeffentlich/fortschritt";
 import { FormularRahmen, speicherstandText } from "@/components/oeffentlich/formular-rahmen";
 import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
@@ -105,5 +106,46 @@ describe("LinkZustand", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vielen Dank!");
     expect(screen.getByText("Ihre Antworten sind eingegangen.")).toBeInTheDocument();
     expect(await axeVerstoesse(container)).toEqual([]);
+  });
+});
+
+describe("Fortschritt", () => {
+  const schritte = ["Persönliche Angaben", "Adresse", "Bank", "Zusammenfassung"].map((titel) => ({ titel }));
+
+  it("nennt den Stand in Worten; die Liste ist zu, bis man sie aufklappt", async () => {
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <Fortschritt schritte={schritte} aktuell={2} erreicht={2} onSprung={() => {}} />
+      </main>,
+    );
+    expect(screen.getByText(fortschrittText(2, schritte))).toHaveTextContent("Schritt 3 von 4 · Bank");
+    const knopf = screen.getByRole("button", { name: "Alle Schritte" });
+    expect(knopf).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("list")).toBeNull();
+    fireEvent.click(knopf);
+    expect(knopf).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("list")).toBeInTheDocument();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("springt nur auf erreichte Schritte; jede Zeile nennt ihren Zustand", () => {
+    const sprung = jest.fn();
+    render(<Fortschritt schritte={schritte} aktuell={1} erreicht={2} onSprung={sprung} />);
+    fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
+    expect(screen.getByTitle("Schritt 1: Persönliche Angaben")).toHaveTextContent("erledigt");
+    expect(screen.getByTitle("Schritt 2: Adresse")).toHaveTextContent("aktuell");
+    expect(screen.getByTitle("Schritt 3: Bank")).toHaveTextContent("begonnen");
+    const gesperrt = screen.getByTitle("Schritt 4: Zusammenfassung — noch nicht erreicht");
+    expect(gesperrt).toBeDisabled();
+    fireEvent.click(screen.getByTitle("Schritt 3: Bank"));
+    expect(sprung).toHaveBeenCalledWith(2);
+  });
+
+  it("gesperrt: nichts anspringbar", () => {
+    const sprung = jest.fn();
+    render(<Fortschritt schritte={schritte} aktuell={2} erreicht={2} onSprung={sprung} gesperrt />);
+    fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
+    expect(screen.getByTitle("Schritt 1: Persönliche Angaben")).toBeDisabled();
   });
 });

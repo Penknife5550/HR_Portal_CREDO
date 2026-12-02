@@ -111,7 +111,7 @@ afterEach(() => {
 // =============================================
 
 /** Ueberschrift der Maske — sie sagt, auf welchem Schritt wir stehen. */
-const stepTitel = () => document.querySelector("main h2")?.textContent ?? "";
+const stepTitel = () => document.querySelector("main h1")?.textContent ?? "";
 
 /**
  * Ein Knopf der Leiste. Gesucht wird ueber `title`: Der sichtbare Text steht

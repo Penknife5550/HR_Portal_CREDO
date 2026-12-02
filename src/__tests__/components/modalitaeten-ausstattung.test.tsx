@@ -210,13 +210,13 @@ afterEach(() => {
 // Zugriffe auf die Oberflaeche
 // =============================================
 
-const stepTitel = () => document.querySelector("main h2")?.textContent ?? "";
+const stepTitel = () => document.querySelector("main h1")?.textContent ?? "";
 const letzterRumpf = () => gesendet[gesendet.length - 1].body;
 const stelle = (name: string) => screen.getByRole("region", { name });
 const bemerkungFeld = (bezeichnung: string) =>
   screen.queryByLabelText(`${SCHRITT_TEXTE.bemerkung} zu „${bezeichnung}“`) as HTMLTextAreaElement | null;
 const chip = (name: string) => screen.getByRole("button", { name });
-const schrittleiste = () => Array.from(document.querySelectorAll("nav button")).map((b) => b.textContent?.trim());
+const schrittleiste = () => Array.from(document.querySelectorAll("[data-fortschritt] ol button")).map((b) => b.textContent?.trim());
 
 async function zeige(supervisorData: Rumpf, ausstattung: FuehrungskraftSicht | null) {
   gespeichert = supervisorData;
@@ -251,7 +251,7 @@ describe("Schrittliste: mit Merker sechs Schritte, ohne fuenf wie bisher", () =>
   it("nach „Zusätzliche Angaben“ kommt „Ausstattung & Zugänge“ als Schritt 5 von 6", async () => {
     await zeige(schritt4(), sichtVon());
     expect(stepTitel()).toBe("Zusätzliche Angaben");
-    expect(screen.getByText("Schritt 4 / 6")).toBeTruthy();
+    expect(screen.getByText(/^Schritt 4 von 6 ·/)).toBeTruthy();
     expect(schrittleiste()).toHaveLength(6);
     expect(schrittleiste()[4]).toContain("Ausstattung & Zugänge");
     expect(schrittleiste()[5]).toContain("Zusammenfassung");
@@ -263,19 +263,19 @@ describe("Schrittliste: mit Merker sechs Schritte, ohne fuenf wie bisher", () =>
     expect(letzterRumpf().currentStep).toBe(4);
     expect(letzterRumpf()).not.toHaveProperty("ausstattung");
     expect(stepTitel()).toBe("Ausstattung & Zugänge");
-    expect(screen.getByText("Schritt 5 / 6")).toBeTruthy();
+    expect(screen.getByText(/^Schritt 5 von 6 ·/)).toBeTruthy();
     expect(screen.getByText("Was zum Arbeitsbeginn bereitstehen soll")).toBeTruthy();
   });
 
   it.each([false, null, undefined])("ohne Merker (%s) bleibt alles bei fuenf Schritten", async (merker) => {
     await zeige(schritt4({ mitAusstattung: merker }), null);
-    expect(screen.getByText("Schritt 4 / 5")).toBeTruthy();
+    expect(screen.getByText(/^Schritt 4 von 5 ·/)).toBeTruthy();
     expect(schrittleiste()).toHaveLength(5);
 
     await klicke("Weiter");
 
     expect(stepTitel()).toBe("Zusammenfassung");
-    expect(screen.getByText("Schritt 5 / 5")).toBeTruthy();
+    expect(screen.getByText(/^Schritt 5 von 5 ·/)).toBeTruthy();
     expect(screen.queryByText(/Ausstattung & Zugänge/)).toBeNull();
     expect(letzterRumpf()).not.toHaveProperty("ausstattung");
     expect(letzterRumpf()).not.toHaveProperty("hinweise");
@@ -284,13 +284,13 @@ describe("Schrittliste: mit Merker sechs Schritte, ohne fuenf wie bisher", () =>
   it("ein gespeicherter Index jenseits der Liste wird gekappt", async () => {
     await zeige(schritt4({ currentStep: 9, mitAusstattung: false }), null);
     expect(stepTitel()).toBe("Zusammenfassung");
-    expect(screen.getByText("Schritt 5 / 5")).toBeTruthy();
+    expect(screen.getByText(/^Schritt 5 von 5 ·/)).toBeTruthy();
   });
 
   it("mit Merker steht die Zusammenfassung an sechster Stelle, Index 5", async () => {
     await zeige(schritt4({ currentStep: 5 }), sichtVon(NICHTS, true));
     expect(stepTitel()).toBe("Zusammenfassung");
-    expect(screen.getByText("Schritt 6 / 6")).toBeTruthy();
+    expect(screen.getByText(/^Schritt 6 von 6 ·/)).toBeTruthy();
   });
 
   it("der Platzhalter der Zusatzvereinbarungen verweist nur mit dem Schritt auf ihn, „Dienstwagen“ entfällt", async () => {
