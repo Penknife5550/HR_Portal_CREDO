@@ -22,7 +22,7 @@ gepusht, Browserprobe offen. Danach U5b (Fragebogen, Modalitäten, Statusseite, 
 Versandprotokoll — PR #8 gemergt (`94aef59`, Code-Stand `7d595e5`), Protokoll im Kopf von
 [`deploy-ux-umbau-2026-10.md`](../../historie/deploy-ux-umbau-2026-10.md). Das Personalbüro probiert
 die neue Vertragsende-Ansicht bis **16.12.2026**; danach die Entscheidung „neue Ansicht wird Vorgabe,
-Onboarding folgt“ (Feinplan Pilot, Abschnitt 8). Offen aus dem Deploy: Lauf „Wartung“ (6.2) und die
+Onboarding folgt“ (Feinplan Pilot, Abschnitt 8). Lauf „Wartung“ am selben Tag scharf eingeschaltet; offen die
 Probe am Folgetag (6.1). Nächste Schritte: Übergabe UX-Umbau, Abschnitt „Stand 02.12.2026 — hier
 weitermachen“. Der Absatz darunter ist der Stand vom 20.10.2026.
 

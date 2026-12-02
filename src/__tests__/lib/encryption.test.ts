@@ -3,9 +3,10 @@
  * AES-256-GCM Verschluesselung / Entschluesselung
  */
 
-// Encryption Key fuer Tests setzen (64 Hex-Zeichen = 32 Bytes)
+// Encryption Key fuer Tests setzen (64 Hex-Zeichen = 32 Bytes) — ein reiner
+// Testwert, nie ein Schluessel einer Umgebung (S0-Plan 10, Punkt 13)
 process.env.ENCRYPTION_KEY =
-  "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6";
+  "7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de";
 
 import {
   encrypt,
@@ -183,7 +184,7 @@ describe("Schluesselpruefung", () => {
     // Buffer.from(..., "hex") hoert beim ersten ungueltigen Zeichen auf und
     // liefert einen zu kurzen Puffer. Ohne Formatpruefung kaeme ein Tippfehler
     // durch den Start und scheiterte erst beim ersten Speichern.
-    const mitTippfehler = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5dZ";
+    const mitTippfehler = "7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de7e57c0de7e57c0dZ";
     expect(mitTippfehler).toHaveLength(64);
     expect(() => encrypt("x", mitTippfehler)).toThrow(/64 Hex-Zeichen/);
   });

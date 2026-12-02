@@ -48,9 +48,9 @@
    Protokoll füllen und PR #8 nach `main` bringen (Einstieg auf dem Zweig:
    `docs/historie/uebergabe-ux-umbau-2026-10-20.md`).
 3. Jetzt möglich: Prüfung früherer Passwörter und Entwicklungswerte in Produktion (Ablaufplan
-   Abschnitt 10, Punkt 12, nur auf dem Server). **Erst nach dem Deploy des UX-Umbaus** (bis dahin nur
-   Doku auf `main`): n8n-Exporte aus Git und Altlasten außerhalb von `docs/` (Punkte 11 und 13), je
-   über einen Pull Request auf `main`.
+   Abschnitt 10, Punkt 12, nur auf dem Server). n8n-Exporte aus Git und Altlasten außerhalb von
+   `docs/` (Punkte 11 und 13): **erledigt am 02.12.2026** nach dem UX-Deploy (ein Pull Request; 8.1 vor
+   Etappe 2 nachführen, weil sich damit Dateien außerhalb von `docs/` ändern).
 4. Für Etappe 2: Freigaben F1–F11 (Ablaufplan 8.0, Checkliste in Abschnitt 5), darunter F11
    (Aufbewahrung der n8n-Ausführungen) und die Entscheidung zum Lauf „Wartung“; erst dann Etappe 2.
 
