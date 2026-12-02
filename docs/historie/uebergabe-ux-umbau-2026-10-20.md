@@ -31,7 +31,8 @@
    ohne „· Probelauf“.
 3. Offen nach dem Deploy (Plan 10): drei Mailvorlagen mit festem `/dashboard`-Link (Punkt 10),
    308 ohne Sicherheitsköpfe (Punkt 3).
-4. Auf `main`: S0-Plan 10, Punkte 11 und 13 (n8n-Exporte, Altlasten) — jetzt möglich. Den S0-Plan
+4. ~~S0-Plan 10, Punkte 11 und 13~~ **erledigt 02.12.2026** (n8n-Exporte aus Git, Testskripte gelöscht,
+   eigener Testschlüssel). Den S0-Plan
    Abschnitt 7, 8.1 und 8.4 auf den neuen Stand bringen (Rückfall stufenweise, Code-Stand `7d595e5`,
    Image `ab4327…`), dann Etappe 2 von S0 nach den Freigaben F1–F11, nicht am selben Tag wie ein
    anderer Deploy.

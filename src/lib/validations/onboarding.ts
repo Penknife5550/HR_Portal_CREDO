@@ -105,8 +105,7 @@ const namensFeld = (feld: "firstName" | "lastName", wort: "Vorname" | "Nachname"
  * Getrimmt wird hier, weil die Leser mit `||` auf den Namen am Vorgang
  * zurueckfallen — ein Name aus Leerzeichen blockierte diesen Rueckfall.
  *
- * `organizationId` bewusst ohne `.uuid()`: Eine unbekannte ID ist ein 404
- * (so erwarten es auch die Handskripte test-runner.mjs / test-api.ps1), keine
+ * `organizationId` bewusst ohne `.uuid()`: Eine unbekannte ID ist ein 404, keine
  * Formatfrage. Dasselbe gilt fuer `arbeitsortId` (E-A10, optional): die
  * Einrichtung, an der die Person arbeitet, wenn das nicht der Arbeitgeber ist.
  * Leer heisst „wie Einrichtung“; ob es sie gibt und ob die Sitzung sie sehen
