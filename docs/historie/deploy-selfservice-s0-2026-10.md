@@ -2342,7 +2342,8 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
 10. **Claude:** Protokoll eintragen und die Dateien aus „Nach dem Update (Claude)“ nachführen — in
     der CLAUDE.md den Abschnitt „Laufende Arbeit und Einstieg“ (Einstieg, Hausregeln und die festen
     Anker unter „Docker / Deployment“ stehen dort seit dem 18.10.2026 und bleiben).
-11. **Versionierte n8n-Exporte aus Git nehmen, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (Entscheidung vom 18.10.2026; zweite Bedingung aus dem Ablaufplan des UX-Umbaus, Abschnitt 0, Punkt 1):
+11. **Erledigt am 02.12.2026** (Pull Request „Altlasten, Punkte 11 und 13“; Entscheidung des Auftraggebers:
+    die Exporte werden auf Server und zweitem Rechner nicht gebraucht). **Versionierte n8n-Exporte aus Git nehmen, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (Entscheidung vom 18.10.2026; zweite Bedingung aus dem Ablaufplan des UX-Umbaus, Abschnitt 0, Punkt 1):
     `git ls-files n8n` zeigt drei Dateien (`n8n/CREDO_HR_Portal_Offboarding_Workflow.json`,
     `n8n/CREDO_Offboarding_Reminder_Workflow.json`, `n8n/CREDO_Reminder_Cron_Workflow.json`). Am
     Entwicklerrechner genau diese drei mit `git rm --cached` herausnehmen und über einen Pull Request
@@ -2365,7 +2366,9 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
     jedem Server und jeder Testinstanz; dazu, dass dort keiner der früheren Entwicklungswerte
     (Datenbankpasswort, `JWT_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`) gesetzt ist. Das Ergebnis nur
     als „geprüft, nichts gefunden“ bzw. „geändert“ festhalten, nie mit Werten.
-13. **Altlasten außerhalb von `docs/`, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (wie Punkt 11; gefunden bei der Gegenprüfung vom
+13. **Erledigt am 02.12.2026** (derselbe Pull Request; Entscheidung des Auftraggebers: die fünf Skripte
+    löschen, nicht bereinigen; der Test hat einen eigenen Schlüssel). Wie unten beschrieben ändert das
+    Dateien außerhalb von `docs/`: 8.1 vor Etappe 2 nachführen. **Altlasten außerhalb von `docs/`, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (wie Punkt 11; gefunden bei der Gegenprüfung vom
     18.10.2026; Entscheidung beim Auftraggeber): `check-server.ps1`, `test-api.ps1`, `test-create.ps1`,
     `test-health.ps1` und `test-runner.mjs` im Projektordner (Stand 24.03.2026, gegen `localhost`)
     melden sich mit der Admin-Adresse und dem älteren Seed-Standardpasswort aus Punkt 12 an;
