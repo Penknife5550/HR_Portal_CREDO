@@ -1,6 +1,7 @@
 # Server-Update 10/2026 (3) — UX-Umbau: U0, U1, Pilot Vertragsende, Mailtext (Ablaufplan)
 
-> **Stand:** Ablaufplan vom 19.10.2026, **Werte aus Etappe 1 eingetragen am 02.12.2026** — Etappe 1 von
+> **Stand:** **ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf; offen: 6.1 Folgetag,
+> 6.2 Wartung). Ablaufplan vom 19.10.2026, Werte aus Etappe 1 eingetragen am 02.12.2026 — Etappe 1 von
 > Self-Service S0 lief am 02.12.2026 ([`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md),
 > Protokoll im Kopf). Seit `7d595e5` kam nur Doku dazu; die festen Stände gelten unverändert.
 > Ausführbar, sobald Pull Request #8 gemergt ist (Abschnitt 0, Punkt 1). Entscheidungen vom 02.12.2026:
@@ -38,6 +39,82 @@
 > **Muster:** Gliederung, Befehle und Lehren aus dem S0-Plan; dort geprüfte Befehle stehen hier
 > wortgleich, nur Dateinamen und Erwartungen sind angepasst.
 > **Prüfprotokoll dieses Plans:** [`codereview-deploy-ux-umbau-2026-10.md`](codereview-deploy-ux-umbau-2026-10.md).
+
+## Protokoll vom 02.12.2026
+
+Ausgeführt vom Projektverantwortlichen per SSH am selben Tag wie Etappe 1 von S0 (erlaubt; nur
+Etappe 2 nicht am selben Tag), Ausgaben an Claude. Abschnitte 1 bis 5 liefen als Sammelblöcke mit
+denselben Befehlen wie im Plan; die Logs liegen auf dem Server unter `~/deploy-ux-umbau/`
+(`abschnitt1-20261202-1059.txt`, `teilA-20261202-1106.txt`, `build-log.txt`, `teilB-…`,
+`vorschau-delta.sql`, `teilC-…`, `teilD1-…`, `teilD2-…`, `start-log.txt`, `teilE-…`). Uhrzeiten in
+UTC, deutsche Zeit (MEZ, UTC + 1 h) in Klammern. **Abweichungen vom Plan:** Termin außerhalb des
+Zeitfensters (Beginn 11:59 statt 10–12 Uhr) und HR nicht am Vortag, sondern kurz vorher informiert —
+Entscheidung des Projektverantwortlichen („heute machen“). PR #8 wurde erst nach Abschnitt 1 aus dem
+Entwurf geholt und gemergt (`94aef59`, 11:04 UTC).
+
+| Schritt | Uhrzeit | Ergebnis / Ausgabe | Abweichung |
+|---|---|---|---|
+| 1.1 Serverstand, `reflog`, Anker, `status`, Override | 10:59 (11:59) | `5fc31bd Merge pull request #7 …`; Reflog oben `5fc31bd HEAD@{2026-12-02 09:06:44 +0000}: checkout: moving from main to main` (zweiter Lauf von Teil A der Etappe 1), darunter der Pull um 09:03:11; `0e1d8de enthalten`; `Code-Stand 0e1d8de`; `status`: 17 Zeilen `?? backups/…`, dazu `?? temp/` und `?? vorlagen-update.sql`; `kein Override` | — (`temp/`, `vorlagen-update.sql` bekannt) |
+| 1.2 Container, Image | 10:59 (11:59) | drei Container `Up`, app und db `(healthy)`; `2026-12-02T10:12:52.059628211Z sha256:7eb037c5658b048d07c87ef936b453cf167f7a5642b7a8118c1f892098d0f061`; laufend = latest | — |
+| 1.3 Drift | 10:59 (11:59) | `0` | — |
+| 1.4 Sicherungsverzeichnis | 10:59 (11:59) | `2`; `DB_BACKUP_DIR=/backups (Standard)`; `775 1001 n8n backups`; `uid=1001(nextjs) gid=65533(nogroup)` + `OK`; DB `OK` | — |
+| 1.5 Platz, Images, Sicherungen | 10:59 (11:59) | Docker-Laufwerk 57 GB frei (89 GB, 34 %), Projektordner 359 GB; `hr_portal_credo-app:latest 7eb037c5658b`, `hr-portal-app:0974b7f 64e1319792ff`, `:b6e1c8a 5b1a01dd32ef`, `:6124936`/`:ae490ba 99579d69bec0`; 8 × `vor-schema-abgleich-…` | — |
+| 1.6 Uploads-Volume | 10:59 (11:59) | `hr_portal_credo_uploads_data`, 280 MB | — |
+| 1.7 Datenbank | 10:59 (11:59) | `2 / employments_dokubit_vertrag_key / 0 /` (leer); Bestand `0 / 0 / 106 / 552`; System-Vorlagen wie Etappe 1 (vier Zeilen); Merker/Läufe `13 / 11`; Konten BEM_BEAUFTRAGTER 1, HR_LEITUNG 3, HR_SACHBEARBEITER 1, SUPER_ADMIN 2 (alle aktiv); Vorlagen mit `/dashboard`: `offboarding-task-completed`, `offboarding-created`, `offboarding-completed` (alle aktiv); Webhooks auf die sieben Ereignisse: keine; `contract-end-eskalation` SENT 6, zuletzt 2026-11-24 07:00 | drei Vorlagen mit fest eingetipptem `/dashboard`-Link — laut Plan nur notiert, sie gehen über die Weiterleitung (10, Punkt 10) |
+| 1.8 Läufe | 10:59 (11:59) | 11 Zeilen; eingeschaltet um 07:00 `contract-end-reminders`, `dokument-ablauf`, `offboarding-reminders`, `reminders`, `unterlagen-fristen`; `wartung` (03:30) aus | — (6.2 Pflicht, 0 Punkt 6) |
+| 1.9 Umgebung, Adressen vorher | 10:59 (11:59) | `N8N_API_KEY` `0`, `PERSONALSTAMM_SECRET` `0`; `/dashboard` 307 → `/login`, `/vorgaenge` 404, `/bem` 404, `/bem/einwilligung/probe` 200 | — |
+| 2.1 Etikett `hr-portal-app:0e1d8de` | 11:06 (12:06) | `Etikett gesetzt`; `0e1d8de` = `laufend` = `sha256:7eb037c5658b…`; `0974b7f` = `sha256:64e1319792ff…` | — |
+| 2.2 Leseprobe | 11:06 (12:06) | 667 Dateien, 291.371.520 Bytes, `tar OK` (gleich wie Etappe 1) | Fehlermeldungen von `tar` unterdrückt wie in Etappe 1 |
+| 3.1 `git pull` | 11:06 (12:06) | `5fc31bd..94aef59 main -> origin/main`, Fast-forward über 74 Commits | Zeilen `Updating`/`Fast-forward` durch `tail -3` abgeschnitten; Stand in 3.2 belegt |
+| 3.2 Stand | 11:06 (12:06) | oben `94aef59 Merge pull request #8 from Penknife5550/ux-umbau`; `a43aa25`, `0e1d8de`, `7d595e5` enthalten; `nach 7d595e5 nur Doku`; `71` / `14`; Betriebsdateien genau die fünf Zeilen (`120 3 package-lock.json`, `1 0 package.json`, `21 0 prisma/schema.prisma`, `2 0 public/robots.txt`, `22 5 src/middleware.ts`); `package.json` nur `+ "jest-axe": "^11.0.0",`; `status` wie 1.1 | — |
+| 3.3 Build, neues Image | bis 11:12 (12:12) | Exit `0`, Fehlerzeilen `0` (Log `build-log.txt`); neues Image `sha256:ab4327b364fe4944b15501ebc109f9abee3ee1a269cf9ef3c11b5bd6f57e0a62`, erstellt `2026-12-02T11:12:00.336465376Z` | ob `npm ci` neu lief, zeigte der Filter nicht (Docker schreibt `DONE` in eine eigene Zeile); ohne Bedeutung |
+| 3.4 Vorschau | 11:16 (12:16) | `Exit: 0` (nur `npm notice`); `vorschau-delta.sql` 483 Bytes; `0 / 0 / 1 / 0 / 1`; `keine DROP/RENAME/TYPE-Zeile`; genau `CREATE TABLE "email_log_texte"` (fünf Zeilen samt Primärschlüssel) und `ALTER TABLE "email_log_texte" ADD CONSTRAINT "email_log_texte_emailLogId_fkey" … ON DELETE CASCADE ON UPDATE CASCADE;` | — |
+| 4.1 Anhalten, Bestand, Sicherungen | 11:18:35 (12:18) | `Stopped`; Bestand `0 / 0 / 106 / 552`; `pg_dump Exit: 0`, `vor-deploy-ux-umbau-manuell.sql` 2.886.806 Bytes, `dump complete` `1`; `tar OK`, `uploads-vor-deploy-ux-umbau.tar.gz` 264.409.236 Bytes, 1048 Einträge | — |
+| 4.2 Start | 11:22:53 (12:22) | `Recreate`/`Recreated`/`Started`, db und gotenberg liefen weiter; `Ready` nach rund 15 s; genau ein Start im Log | Log ohne `logs -f`: Warteschleife im Sammelblock |
+| 4.3 Log | 11:23 (12:23) | `Sicherung abgelegt: /backups/vor-schema-abgleich-20261202-112256.sql (2886834 Bytes)`; Warnungen `0`; `in sync … Done in 378ms`; dreimal `ist aktuell`; `Datenbank bereits geseeded (7 User vorhanden)`; keine Migrationszeile; `[Zeitplaner] Uhr gestartet (jede Minute).`; `✓ Ready in 190ms` | — |
+| 4.5 Entrypoint-Sicherung kopiert | 11:25 (12:25) | `vor-deploy-ux-umbau-entrypoint.sql` 2.886.834, `…-manuell.sql` 2.886.806, Uploads 264.409.236 Bytes | — |
+| 5.1 Health, Image | 11:25 (12:25) | app `(healthy)`; innen und über Caddy `{"status":"ok",…,"zeitplaner":{"uhrAktiv":true,"letzterTakt":"2026-12-02T11:25:01.320Z"}}`; Container `2026-12-02T11:22:53.754003659Z`, Image `sha256:ab4327b364fe…` = 3.3. Portal nicht erreichbar von 11:18:35 bis etwa 11:23:10, rund 4,5 Minuten | länger als bei Etappe 1 (Sicherungen und Start im selben Block mit Pause dazwischen) |
+| 5.2 Datenbank | 11:25 (12:25) | Drift `0`; `email_log_texte / 0 / c / employments_dokubit_vertrag_key`; Bestand `0 / 0 / 106 / 552` = 4.1; `13 / 11 / 5` | — |
+| 5.3 Adressen | 11:25 (12:25) | `/dashboard` 308 → `/vorgaenge`; `?tab=contract-end` 308 → `/vorgaenge/vertragsende`; `/dashboard/bem` 308 → `/bem`; Vertragsende-Link 308 → `/vorgaenge/vertragsende/0000…?tab=dokumente`; `/vorgaenge` 307 → `/login`; `/bem/einwilligung/probe` 200 — alle Ziele relativ; Kopfzeilen der Weiterleitung nur `HTTP/2 308` und `location` (**kein** HSTS, keine CSP, kein `cache-control` — auch Caddy ergänzt nichts); `robots.txt` `2`; Webhook `{"error":"Konfigurationsfehler"}` `HTTP 500` | Befund zu 10, Punkt 3: die 308-Antwort trägt keine Sicherheitsköpfe |
+| 5.4 Probe im Browser | nach 11:25 | Rückmeldung des Projektverantwortlichen „sehr gut“; Schalter „Neue Ansicht ausprobieren“ in einem Vertragsende-Vorgang gefunden (Punkte 3/4) | Einzelergebnisse der Punkte 1–10 nicht gemeldet; Punkt 9 (Sachbearbeitung) nicht gemeldet |
+| 5.5 HR Bescheid | nach 5.4 | Mail an das Personalbüro, **Kurzfassung von Claude** statt der Ankündigung aus `pilot-ankuendigung.md` (Kopf, Adressen, Vertragsende-Vorschau, „Text ansehen“, Rückmeldung bis **16.12.2026**, Hinweis auf die Berichtsmail der Wartung) | Versandzeit nicht gemeldet; Bilder nicht angehängt |
+| 6.1 Folgetag | — | **offen** (03.12.2026) | |
+| 6.2 Wartung | — | Ausgangslage `wartung` aus (1.8); Anleitung für „Probelauf jetzt“ und Einschalten gegeben — **Ergebnis bei Redaktionsschluss nicht gemeldet, also offen** | 0, Punkt 6: Pflicht |
+
+**Sicherungen auf dem Server:**
+
+| Datei | Größe | Zweck |
+|---|---|---|
+| `backups/vor-deploy-ux-umbau-manuell.sql` | 2.886.806 Bytes | Weg B (`pg_dump` 16) |
+| `backups/vor-deploy-ux-umbau-entrypoint.sql` | 2.886.834 Bytes | Kopie von `vor-schema-abgleich-20261202-112256.sql` (`pg_dump` 18) |
+| `backups/uploads-vor-deploy-ux-umbau.tar.gz` | 264.409.236 Bytes | Uploads vor dem Update (667 Dateien) — bleibt auf dem Server |
+| Image `hr-portal-app:0e1d8de` | `7eb037c5658b` (666 MB) | Image von Etappe 1 für Weg A, B und C |
+
+**Log des Starts** (Filter aus 4.3, wörtlich):
+
+```
+Schema-Unterschied erkannt — Sicherung wird angelegt...
+Sicherung abgelegt: /backups/vor-schema-abgleich-20261202-112256.sql (2886834 Bytes)
+Datenbank-Schema wird synchronisiert...
+🚀  Your database is now in sync with your Prisma schema. Done in 378ms
+Datenbank-Schema synchronisiert.
+Pruefe ob Seed notwendig...
+System-Vorlage (Aufforderung erweitertes Führungszeugnis) ist aktuell.
+System-Vorlage (Übergabeprotokoll Ausstattung) ist aktuell.
+System-Vorlage (Rückgabeprotokoll Ausstattung) ist aktuell.
+Datenbank bereits geseeded (7 User vorhanden). Seed uebersprungen.
+[Zeitplaner] Uhr gestartet (jede Minute).
+ ✓ Ready in 190ms
+```
+
+**Ausgangsstand für das nächste Update:** Repo `94aef59` (Merge von PR #8), Code-Stand `7d595e5`;
+Image `hr_portal_credo-app:latest` =
+`sha256:ab4327b364fe4944b15501ebc109f9abee3ee1a269cf9ef3c11b5bd6f57e0a62` (gebaut
+2026-12-02T11:12:00Z), Container `hr-portal-app` angelegt `2026-12-02T11:22:53Z`; Rückfall-Etiketten
+`hr-portal-app:0e1d8de` (`7eb037c5658b`, Stand Etappe 1) und `hr-portal-app:0974b7f` (`64e1319792ff`,
+nur danach); Merker 13; Läufe: fünf eingeschaltet um 07:00, `wartung` bis 6.2 aus; S0 **ruhend**
+(`mit_schluessel` 0). Ab jetzt fest: nur Stände ausrollen, die `a43aa25`, `0e1d8de` **und** `7d595e5`
+enthalten (CLAUDE.md, „Feste Anker für Deploy und Rückfall“).
 
 ---
 
@@ -1752,7 +1829,15 @@ Das Protokoll hier eintragen (Kopfzeile „Stand“ ergänzen) und nachführen:
 
 ## 10 · Offen nach dem Deploy
 
-Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand bringen.
+**Stand 02.12.2026 (nach dem Deploy):** Punkt 1 läuft (Rückmeldung bis 16.12.2026); Punkt 2 entfällt;
+Punkt 3: gemessen, die 308-Antwort trägt keinerlei Sicherheitsköpfe, auch nicht von Caddy (5.3);
+Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. Dazu offen aus dem Protokoll:
+6.1 am Folgetag und 6.2 „Wartung“ (Probelauf, dann scharf).
+
+10. **Drei Mailvorlagen mit fest eingetipptem `/dashboard`-Link** (1.7): `offboarding-task-completed`,
+    `offboarding-created`, `offboarding-completed` (in der Datenbank gespeichert, aktiv). Sie gehen über
+    die Weiterleitung und funktionieren; bei Gelegenheit in der Vorlagenverwaltung auf `{{portalLink}}`
+    bzw. die neue Adresse umstellen (HR oder Administration, kein Code).
 
 1. **Zwei Wochen Rückmeldung** des Personalbüros zum Pilot, dann die Entscheidung „neue Ansicht wird
    Vorgabe, Onboarding folgt“ (Feinplan Pilot, Abschnitt 8). Mit der Vorgabe entfallen Schalter, Cookie

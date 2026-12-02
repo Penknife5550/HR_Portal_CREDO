@@ -1,16 +1,46 @@
 # UX-Umbau „Klarer Weg“ — Übergabe zur Deploy-Vorbereitung
 
-> **Stand:** 02.12.2026 · Zweig `ux-umbau` mit `main` und dem Protokoll von Etappe 1 (gepusht) · Pull
-> Request [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8) nach `main`, **Entwurf** ·
-> Code-Stand des Deploys `7d595e5` · **nicht gemergt, nicht deployt** · Etappe 1 von S0 lief am
-> 02.12.2026
+> **Stand:** 02.12.2026 · Pull Request [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8)
+> gemergt (`94aef59`) · Code-Stand `7d595e5` · **deployt am 02.12.2026** (Protokoll im Kopf von
+> [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · offen: 6.2 „Wartung“, 6.1 Folgetag
 > **Arbeitsblock:** 19./20.10.2026 auf dem Windows-Rechner (Klon unter
 > `C:\Users\driesen.FES\Projekte\HR_Portal_CREDO`, außerhalb von OneDrive)
 > **Zweck:** In einer neuen Sitzung — auf diesem oder einem anderen Rechner — ohne Vorwissen
 > weitermachen: was steht, was entschieden ist, was in welcher Reihenfolge als Nächstes kommt, und
 > was nur auf diesem Rechner liegt.
 
-## Stand 02.12.2026 — hier weitermachen
+## Stand 02.12.2026 nach dem Deploy — hier weitermachen
+
+**Wo die Arbeit steht.**
+
+- **Deployt am 02.12.2026, 11:22 UTC** (Stillstand rund 4,5 Minuten): Server auf `main` `94aef59`,
+  Code-Stand `7d595e5`, Image `ab4327b364fe…`, Schema nur `+ email_log_texte`. Abschnitte 1 bis 5.3
+  ohne STOPP, Browserprobe ohne Befund (Einzelpunkte nicht gemeldet). Kurzmail an das Personalbüro
+  statt der Ankündigung aus `pilot-ankuendigung.md`; Rückmeldung zum Pilot bis **16.12.2026**.
+  Protokoll, Sicherungen und Ausgangsstand im Kopf des Ablaufplans.
+- **Rückfall:** nur nach UX-Plan 7.3 auf `hr-portal-app:0e1d8de` (verwirft `email_log_texte`), erst
+  danach S0 — CLAUDE.md, „Feste Anker für Deploy und Rückfall“ (neu gefasst).
+
+**Nächste Schritte, in dieser Reihenfolge:**
+
+1. **6.2 Lauf „Wartung“** (Einstellungen → Automatische Läufe): „Probelauf jetzt“, Protokoll an
+   Claude (erwartet: „ohne Befund“, Versandprotokoll eine Zahl, Lauf- und Personalstamm-Protokolle
+   `0`), dann scharf einschalten (03:30, „als Probelauf“ leer). Ergebnis ins Protokoll (Zeile 6.2).
+2. **6.1 am 03.12.2026** (Abfragen im Plan): gespeicherte Mailtexte, `darf_nicht` `0`,
+   `kennung_offen` `0`, „Text ansehen“ an einer Mail von heute; am Folgetag der Wartung „Letzter Lauf“
+   ohne „· Probelauf“.
+3. Offen nach dem Deploy (Plan 10): drei Mailvorlagen mit festem `/dashboard`-Link (Punkt 10),
+   308 ohne Sicherheitsköpfe (Punkt 3).
+4. Auf `main`: S0-Plan 10, Punkte 11 und 13 (n8n-Exporte, Altlasten) — jetzt möglich. Den S0-Plan
+   Abschnitt 7, 8.1 und 8.4 auf den neuen Stand bringen (Rückfall stufenweise, Code-Stand `7d595e5`,
+   Image `ab4327…`), dann Etappe 2 von S0 nach den Freigaben F1–F11, nicht am selben Tag wie ein
+   anderer Deploy.
+5. Nach dem 16.12.2026: Rückmeldungen auswerten, Entscheidung „neue Ansicht wird Vorgabe, Onboarding
+   folgt“ (Feinplan Pilot, Abschnitt 8).
+
+Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
+
+## Stand 02.12.2026 vor dem Deploy (überholt)
 
 **Wo die Arbeit steht.**
 

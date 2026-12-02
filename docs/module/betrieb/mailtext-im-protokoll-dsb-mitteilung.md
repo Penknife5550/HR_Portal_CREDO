@@ -76,4 +76,4 @@ e) Sind **weitere E-Mail-Arten** auszunehmen, bei denen der Text über die Zusag
 
 ## 8. Stand
 
-Umgesetzt auf dem Zweig `ux-umbau` (Commits `466662b` Backend, `da1c62e` Routen und Oberfläche), **nicht deployt**; die Funktion geht gemeinsam mit dem Umbau der Oberfläche live. Bis dahin speichert das Portal keinen Mailtext. Nach dem Deploy haben nur neu versendete E-Mails einen Text.
+Umgesetzt auf dem Zweig `ux-umbau` (Commits `466662b` Backend, `da1c62e` Routen und Oberfläche), **deployt am 02.12.2026** gemeinsam mit dem Umbau der Oberfläche (Protokoll: `docs/historie/deploy-ux-umbau-2026-10.md`). Seither speichert das Portal den Text neu versendeter Mails; ältere E-Mails haben keinen Text. Die Löschung nach 90 Tagen setzt der Lauf „Wartung“ durch — er wird mit dem Deploy eingeschaltet (Stand 02.12.2026: Probelauf und Einschalten noch offen, bis dahin löscht nur das Öffnen des Versandprotokolls). Frage a: laut Auftraggeber am 19.10.2026 mit dem DSB geklärt und freigegeben. Zu den Sicherungen gilt dieselbe Klärung (Ablaufplan, Abschnitt 0, Punkt 8); Abschnitt 5 bleibt unverändert.
