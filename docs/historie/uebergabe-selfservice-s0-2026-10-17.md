@@ -32,7 +32,9 @@
 - **Entschieden am 02.12.2026:** Deploy am selben Tag, HR am Tag selbst statt am Vortag informiert.
   Der **Lauf „Wartung“ bleibt aus** — das endgültige Löschen (Versandprotokoll nach 90 Tagen,
   Personalstamm-Protokolle nach 365 Tagen) lässt der Auftraggeber vorerst offen. Vor Etappe 2 ist er
-  Pflicht (Checkliste in Abschnitt 5).
+  Pflicht (Checkliste in Abschnitt 5). **Nachtrag 02.12.2026:** Er wird mit dem Deploy des UX-Umbaus
+  scharf eingeschaltet (UX-Plan 0, Punkt 6), Etappe 2 folgt erst nach diesem Deploy (UX-Plan 0,
+  Punkt 2).
 
 **Nächste Schritte, in dieser Reihenfolge:**
 
@@ -458,7 +460,7 @@ und Ablaufplan ist am 18.10.2026 gemergt; Reihenfolge im Einzelnen: Abschnitt �
 | `feat/selfservice-s0-personalstamm` | in PR #5 gemergt, nur noch Historie |
 | `fix/verbeamtung-kacheln-deploy-s0` | in PR #6 gemergt (18.10.2026, `82b58ce`), nur noch Historie |
 | `feat/selfservice-portal-plan` | in PR #4 gemergt, nur noch Historie |
-| `ux-umbau` | nicht in `main`; Vorbedingung für S3 und S2 |
+| `ux-umbau` | nicht in `main`; Vorbedingung für S3 und S2; PR #8 (Entwurf), seit 02.12.2026 mit dem Protokoll von Etappe 1, Deploy als Nächstes (Übergabe UX-Umbau) |
 
 **Die neue Sitzung im Ordner `HR_Portal_CREDO` starten.** Die Sitzung vom 17.10.2026 lief
 versehentlich im Ordner `Finance_portal`. Ihre Notizen für Claude liegen seither im Gedächtnis des

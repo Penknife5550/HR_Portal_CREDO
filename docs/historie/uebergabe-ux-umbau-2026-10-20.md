@@ -1,15 +1,50 @@
 # UX-Umbau „Klarer Weg“ — Übergabe zur Deploy-Vorbereitung
 
-> **Stand:** 20.10.2026 · Zweig `ux-umbau` auf `eab3054` (gepusht) · Pull Request
-> [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8) nach `main`, **Entwurf** · Code-Stand des
-> Deploys `7d595e5` · **nicht gemergt, nicht deployt**
+> **Stand:** 02.12.2026 · Zweig `ux-umbau` mit `main` und dem Protokoll von Etappe 1 (gepusht) · Pull
+> Request [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8) nach `main`, **Entwurf** ·
+> Code-Stand des Deploys `7d595e5` · **nicht gemergt, nicht deployt** · Etappe 1 von S0 lief am
+> 02.12.2026
 > **Arbeitsblock:** 19./20.10.2026 auf dem Windows-Rechner (Klon unter
 > `C:\Users\driesen.FES\Projekte\HR_Portal_CREDO`, außerhalb von OneDrive)
 > **Zweck:** In einer neuen Sitzung — auf diesem oder einem anderen Rechner — ohne Vorwissen
 > weitermachen: was steht, was entschieden ist, was in welcher Reihenfolge als Nächstes kommt, und
 > was nur auf diesem Rechner liegt.
 
-## Stand 20.10.2026 — hier weitermachen
+## Stand 02.12.2026 — hier weitermachen
+
+**Wo die Arbeit steht.**
+
+- **Etappe 1 von S0 ist am 02.12.2026 gelaufen** (Protokoll im Kopf von
+  [`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md)): Server auf `main` `5fc31bd`,
+  Code-Stand `0e1d8de`, Image `7eb037c5658b`, S0 ruhend, Lauf `wartung` aus.
+- Die Nachführung von Etappe 1 (Doku-PR #9 nach `main`, Zweig `docs/deploy-s0-etappe1`) ist in
+  `ux-umbau` gemergt; seit `7d595e5` kam nur Doku dazu, die festen Stände (Abschnitt 3) gelten.
+- **Die Platzhalter `‹E1: …›` des UX-Plans sind gefüllt** (Kopf, 1.1, 1.2, 1.5, 2.1, 3.1, 4.1, dazu 1.1
+  `temp/` und `vorlagen-update.sql` als bekannte Reste, 1.8 Stand der Läufe).
+
+**Entscheidungen des Auftraggebers vom 02.12.2026** (UX-Plan 0):
+
+- **Punkt 2:** Etappe 2 von S0 kommt **nach** diesem Deploy (rechte Spalte in Abschnitt 8).
+- **Punkt 5:** Das Maß „Klicks je Top-Aufgabe“ **fällt weg** (10, Punkt 2 entfällt).
+- **Punkt 6:** Der Lauf „Wartung“ wird **mit diesem Deploy scharf eingeschaltet** (6.2 ist Pflicht) —
+  er trägt die 90-Tage-Zusage an den DSB für die Mailtexte.
+
+**Nächste Schritte, in dieser Reihenfolge:**
+
+1. Doku-PR #9 auf GitHub mit „Create a merge commit“ mergen (Auftraggeber).
+2. Termin festlegen: Dienstag bis Freitag, 10–12 Uhr; HR am Vortag informieren (Textvorschlag im
+   Plan, „Zeitfenster“).
+3. Am Deploy-Tag: PR #8 aus dem Entwurf holen, auf dem Entwicklerrechner die Prüfzeile aus UX-Plan 0,
+   Punkt 1 laufen lassen, mit „Create a merge commit“ mergen.
+4. Deploy nach dem UX-Plan (Abschnitte 1 bis 6, mit 6.2 „Wartung“), danach trägt Claude das Protokoll
+   ein (Plan, Abschnitt 9).
+5. Erst danach auf `main`: S0-Plan 10, Punkte 11 und 13 (n8n-Exporte, Altlasten); dann Etappe 2 von S0
+   nach den Freigaben F1–F11.
+6. Zwei Wochen Rückmeldung zum Pilot.
+
+Der Abschnitt darunter ist der Stand vom 20.10.2026.
+
+## Stand 20.10.2026 (überholt durch den Stand vom 02.12.2026)
 
 **Wo die Arbeit steht.**
 
@@ -176,7 +211,7 @@ Images belegen zusammen rund 1,8 GB.
 | Zweig | Stand |
 |---|---|
 | `main` | `5fc31bd` (PR #7, Doku nach PR #6), davor `82b58ce` (PR #6, Kachel-Fix `0e1d8de`) |
-| `ux-umbau` | `eab3054`, gepusht; PR #8 (Entwurf) nach `main` |
+| `ux-umbau` | seit 02.12.2026 mit `main` und dem Protokoll von Etappe 1 (Merge von `docs/deploy-s0-etappe1`), gepusht; PR #8 (Entwurf) nach `main`; Code-Stand weiter `7d595e5` |
 
 - Auf dem Windows-Rechner ist `gh` angemeldet (`Penknife5550`); PR #8 ist an die Sitzung gebunden.
   Es gibt **keine CI** — `npm run pruefen` vor jedem Push ist die Prüfung. Auto-fix ist aus (den

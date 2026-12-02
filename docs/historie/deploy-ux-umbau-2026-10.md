@@ -1,14 +1,16 @@
 # Server-Update 10/2026 (3) — UX-Umbau: U0, U1, Pilot Vertragsende, Mailtext (Ablaufplan)
 
-> **Stand:** Ablaufplan vom 19.10.2026, **noch nicht ausführbar** — er setzt Etappe 1 von Self-Service
-> S0 voraus ([`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md), Abschnitte 1–6),
-> und deren Protokoll gibt es noch nicht. Solange unten ein Platzhalter **‹E1: …›** steht, wird nichts
-> ausgeführt: Claude trägt die Werte aus dem Protokoll von Etappe 1 ein, bevor ein Termin feststeht
-> (Abschnitt 0, „Vor dem Termin zu entscheiden“, Punkt 1).
+> **Stand:** Ablaufplan vom 19.10.2026, **Werte aus Etappe 1 eingetragen am 02.12.2026** — Etappe 1 von
+> Self-Service S0 lief am 02.12.2026 ([`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md),
+> Protokoll im Kopf). Seit `7d595e5` kam nur Doku dazu; die festen Stände gelten unverändert.
+> Ausführbar, sobald Pull Request #8 gemergt ist (Abschnitt 0, Punkt 1). Entscheidungen vom 02.12.2026:
+> Abschnitt 0, Punkte 2, 5 und 6.
 > **Server:** `fes-vm-ubuntudocker`, `/vol/container/HR_Portal_CREDO`, `https://hr.fes-credo.de`
 > **Ausgangsstand (nach Etappe 1):** Repo `main` mit Code-Stand `0e1d8de` (darüber nur Doku), Image
-> `hr_portal_credo-app:latest` = **‹E1: volle ID aus 3.3/5.1›**, Container angelegt am **‹E1: 5.1›**,
-> `system_migrations` 13, S0 ruhend (oder, falls Etappe 2 vorher lief: in Betrieb bzw. zurückgenommen, Abschnitt 8),
+> `hr_portal_credo-app:latest` = `sha256:7eb037c5658b048d07c87ef936b453cf167f7a5642b7a8118c1f892098d0f061`
+> (gebaut 2026-12-02T09:13:55Z), Container angelegt am `2026-12-02T10:12:52.059628211Z`,
+> `system_migrations` 13, S0 ruhend (Etappe 2 folgt erst nach diesem Deploy, Abschnitt 8), Lauf
+> `wartung` aus (6.2),
 > Rückfall-Etikett bisher nur `hr-portal-app:0974b7f` (taugt für diesen Deploy nicht, 7.1).
 > **Ziel:** `main` nach dem Merge des Pull Requests `ux-umbau` → `main` (GitHub, **„Create a merge
 > commit“**), Code-Stand **`7d595e5`** (`7d595e551b1edb6acbe5509165ce43ebcd4a15ae`, „fix(ux): Abnahme
@@ -194,7 +196,9 @@ Portals etwas anders aus — Einzelheiten schicken wir mit dem Bescheid.“
 1. **Platzhalter füllen und Pull Request erst nach Etappe 1 mergen** (entschieden 19.10.2026). Nach
    dem Protokoll von Etappe 1 trägt Claude die Werte **‹E1: …›** ein (Kopf, 1.1, 1.2, 1.5, 2.1, 3.1, 4.1), prüft,
    ob seit `7d595e5` Code dazukam (dann alle festen Stände neu rechnen), und schreibt das ins
-   Prüfprotokoll. Gemergt wird auf GitHub mit **„Create a merge commit“**. Meldet GitHub einen Konflikt
+   Prüfprotokoll. **Erledigt am 02.12.2026:** Werte eingetragen; `main` samt Protokoll von Etappe 1
+   in `ux-umbau` gemergt, seit `7d595e5` nur Doku (lokal mit `git diff --quiet 7d595e5 HEAD -- . ':!docs'
+   ':!CLAUDE.md' ':!README.md'` geprüft) — die festen Stände bleiben. Gemergt wird auf GitHub mit **„Create a merge commit“**. Meldet GitHub einen Konflikt
    (wahrscheinlich in `CLAUDE.md`, sobald die Nachführung von Etappe 1 die Zeile zum Deploy-Ablaufplan
    direkt über „UX-Umbau“ ändert), wird er **nur** durch einen Merge von `main` in `ux-umbau` gelöst
    (lokal `git merge origin/main` auf `ux-umbau`, dann pushen, oder „Resolve conflicts“ auf GitHub, das
@@ -213,6 +217,8 @@ Portals etwas anders aus — Einzelheiten schicken wir mit dem Bescheid.“
    Plans hängen davon ab (1.2, 1.7, 1.9, 5.3; Abschnitt 8). Nach diesem Deploy führt Claude den
    S0-Plan in Abschnitt 7 nach (Rückfall nur stufenweise über `0e1d8de`), und läuft dieser Deploy
    **vor** Etappe 2, zusätzlich in 8.1 (er erwartet dort „Code-Stand 0e1d8de“ und hielte zu Recht an).
+   **Entschieden am 02.12.2026 (Auftraggeber): Etappe 2 kommt nach diesem Deploy** — es gilt die rechte
+   Spalte in Abschnitt 8.
 3. **Dauerhafte Weiterleitung und Rückfall.** Die Weiterleitung `/dashboard…` → `/vorgaenge…` ist ein
    308 ohne `Cache-Control` (gemessen, 5.3); Browser merken sich so etwas in der Regel dauerhaft
    (nicht gemessen). Gemerkt wird jede alte Adresse, die ein Browser seit dem Deploy einmal **ganz**
@@ -238,10 +244,13 @@ Portals etwas anders aus — Einzelheiten schicken wir mit dem Bescheid.“
    wird sie erst nach der Browserprobe (5.5).
 5. **Ausgangswerte des Prototyp-Tags:** Das Erfolgsmaß „Klicks je Top-Aufgabe“ braucht die Werte vom
    15.10.2026 — sie stehen nicht im Repo. Vor dem Deploy nachtragen oder das Maß fallen lassen (10,
-   Punkt 2). Kein Hindernis für den Deploy.
+   Punkt 2). Kein Hindernis für den Deploy. **Entschieden am 02.12.2026 (Auftraggeber): Das Maß fällt
+   weg**; Rückmeldung kommt aus den zwei Wochen des Pilots (10, Punkt 1).
 6. **Lauf „Wartung“:** Er trägt die 90-Tage-Zusage an den DSB für die Mailtexte. Zeigt 1.8 ihn nach
    Etappe 1 nicht mit `aktiv` = `t` und `probelauf` = `f` (also aus oder nur als Probelauf), **mit
-   diesem Deploy scharf einschalten** (6.2, Ablauf wie im S0-Plan 6.2).
+   diesem Deploy scharf einschalten** (6.2, Ablauf wie im S0-Plan 6.2). **Stand nach Etappe 1:
+   `wartung` aus** (S0-Protokoll 1.8 und 6.2: das Löschen blieb am 02.12.2026 zunächst offen).
+   **Entschieden am 02.12.2026 (Auftraggeber): mit diesem Deploy einschalten** — 6.2 ist Pflicht.
 7. **DSB-Mitteilung, Frage a** (Verzeichnis der Verarbeitungstätigkeiten, Datenschutzhinweise): Die
    Zustimmung liegt vor; ob das Verzeichnis um die Textspeicherung ergänzt wird, klärt der
    Projektverantwortliche mit dem DSB. **Geklärt (Auftraggeber, 19.10.2026): „mit dem DSB ist alles
@@ -281,7 +290,7 @@ mkdir -p ~/deploy-ux-umbau
 sudo git log -1 --oneline
 ```
 
-**Erwartet:** **‹E1: oberster Commit aus dem Protokoll von Etappe 1, 3.2›** — oder ein späterer
+**Erwartet:** `5fc31bd Merge pull request #7 …` (Protokoll von Etappe 1, 3.2) — oder ein späterer
 Commit auf `main`, der nur Doku bringt (etwa das eingetragene Protokoll). Die nächsten Befehle prüfen
 das gegen feste Stände.
 
@@ -289,8 +298,8 @@ das gegen feste Stände.
 sudo git reflog -3 --date=iso
 ```
 
-**Erwartet:** oben der Pull von Etappe 1 (`pull: Fast-forward`, Datum von Etappe 1) bzw. ein
-späterer Doku-Pull. Nur notieren.
+**Erwartet:** oben der Pull von Etappe 1 (`5fc31bd HEAD@{2026-12-02 09:03…}: pull: Fast-forward`) bzw.
+ein späterer Doku-Pull. Nur notieren.
 
 ```bash
 sudo git merge-base --is-ancestor 0e1d8de8cf0d5b714c059140b9f2f09552eb00d1 HEAD && echo "0e1d8de enthalten"
@@ -312,7 +321,8 @@ sudo git status --short
 **Erwartet:** nur Zeilen `?? backups/<datei>` — darunter die Sicherungen von Etappe 1
 (`vor-deploy-selfservice-s0-manuell.sql`, `vor-deploy-selfservice-s0-entrypoint.sql`,
 `uploads-vor-deploy-selfservice-s0.tar.gz`, eine `vor-schema-abgleich-…`) und älter, nach Etappe 2
-zusätzlich `vor-s0-erster-lauf-manuell.sql`. Zeilen mit `M` oder `??` außerhalb von `backups/` →
+zusätzlich `vor-s0-erster-lauf-manuell.sql`, dazu genau `?? temp/` und `?? vorlagen-update.sql` (Reste
+vom 24.09.2026, in Etappe 1, 1.1 geklärt). Andere Zeilen mit `M` oder `??` außerhalb von `backups/` →
 **STOPP, Ausgabe an Claude.** Nie `git add -A`, `git stash -u` oder `git clean`.
 
 ```bash
@@ -335,7 +345,8 @@ sudo docker compose ps
 sudo docker inspect --format '{{.Created}} {{.Image}}' hr-portal-app
 ```
 
-**Erwartet:** Image = **‹E1: volle ID aus 3.3/5.1›**, Erstelldatum **‹E1: 5.1›** (lief Etappe 2:
+**Erwartet:** Image = `sha256:7eb037c5658b048d07c87ef936b453cf167f7a5642b7a8118c1f892098d0f061`,
+Erstelldatum `2026-12-02T10:12:52.059628211Z` (lief Etappe 2:
 das Datum des letzten Neuanlegens, S0-Plan 8.2 bzw. nach einer Rücknahme Stufe 2 dessen 8.8, bei
 derselben Image-ID). **Die volle ID notieren** — 2.1 und
 7.3 vergleichen mit ihr. Andere ID → **STOPP, Ausgabe an Claude.**
@@ -419,8 +430,9 @@ mindestens 1 GB. Weniger → **STOPP, Ausgabe an Claude** — nicht selbst aufr�
 sudo docker image ls
 ```
 
-**Erwartet:** darin `hr_portal_credo-app   latest   ‹E1: ID kurz›`, `hr-portal-app   0974b7f
-64e1319792ff`, `hr-portal-app   b6e1c8a` und — falls noch da — `6124936`, `ae490ba`. Ein Etikett
+**Erwartet:** darin `hr_portal_credo-app   latest   7eb037c5658b`, `hr-portal-app   0974b7f
+64e1319792ff`, `hr-portal-app   b6e1c8a   5b1a01dd32ef` und — falls noch da — `6124936`, `ae490ba`
+(`99579d69bec0`). Ein Etikett
 `hr-portal-app   0e1d8de` gibt es noch nicht (2.1). Nur notieren.
 
 ```bash
@@ -531,7 +543,9 @@ sudo docker exec -e PGOPTIONS='-c default_transaction_read_only=on' hr-portal-db
 
 **Erwartet:** `(11 rows)`. **Kein STOPP** — notieren, welche Läufe `aktiv` = `t` haben und um welche
 Uhrzeit. Liegt einer davon innerhalb einer halben Stunde um das Zeitfenster, den Termin verschieben.
-Die Zeile `wartung` entscheidet über 6.2 (0, Punkt 6).
+Die Zeile `wartung` entscheidet über 6.2 (0, Punkt 6). Stand nach Etappe 1: eingeschaltet um 07:00
+`contract-end-reminders`, `dokument-ablauf`, `offboarding-reminders`, `reminders`,
+`unterlagen-fristen`; `wartung` (03:30) aus — 6.2 ist damit auszuführen.
 
 ### 1.9 Umgebung und Adressen vorher (nur lesen)
 
@@ -580,7 +594,7 @@ Das Etikett geht auf genau die ID aus 1.2, nicht auf „das, was gerade läuft�
 Zeile auch nach 4.2 gefahrlos wiederholen (schreibt):
 
 ```bash
-sudo docker tag ‹E1: ID kurz, 12 Zeichen› hr-portal-app:0e1d8de
+sudo docker tag 7eb037c5658b hr-portal-app:0e1d8de
 ```
 
 **Erwartet:** keine Ausgabe. `No such image` → **STOPP, Ausgabe an Claude.**
@@ -631,7 +645,7 @@ aus 4.1.
 sudo git fetch origin && sudo git checkout main && sudo git pull
 ```
 
-**Erwartet:** `Already on 'main'`, dann `Updating ‹E1: Stand aus 1.1›..…` und `Fast-forward` mit einer langen
+**Erwartet:** `Already on 'main'`, dann `Updating 5fc31bd..…` (bzw. der Stand aus 1.1) und `Fast-forward` mit einer langen
 Dateiliste. Konflikt, `error`, `fatal` oder eine Frage nach Zugangsdaten → **STOPP, Ausgabe an
 Claude.** Das Portal läuft weiter.
 
@@ -865,7 +879,7 @@ sudo ls -l backups/vor-deploy-ux-umbau-manuell.sql
 ```
 
 **Erwartet:** etwa so groß wie `vor-deploy-selfservice-s0-manuell.sql` oder größer (Etappe 1:
-‹E1: Bytes›).
+2.886.479 Bytes).
 
 ```bash
 sudo grep -c 'PostgreSQL database dump complete' backups/vor-deploy-ux-umbau-manuell.sql
@@ -1743,8 +1757,8 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
 1. **Zwei Wochen Rückmeldung** des Personalbüros zum Pilot, dann die Entscheidung „neue Ansicht wird
    Vorgabe, Onboarding folgt“ (Feinplan Pilot, Abschnitt 8). Mit der Vorgabe entfallen Schalter, Cookie
    und alte Ansicht in einem Commit.
-2. **Ausgangswerte des Prototyp-Tags** nachtragen (0, Punkt 5) und festlegen, wie nach zwei Wochen
-   gemessen wird (Strichliste „Wo finde ich …“, kurze Wiederholung der Aufgaben).
+2. ~~**Ausgangswerte des Prototyp-Tags** nachtragen~~ — entfällt (0, Punkt 5, Entscheidung vom
+   02.12.2026: das Maß „Klicks je Top-Aufgabe“ fällt weg).
 3. **Dauerhafte Weiterleitung** (0, Punkt 3, entschieden: hinnehmen): wenn später doch gewünscht, `Cache-Control` an der Weiterleitung als
    eigener kleiner Auftrag; die 308-Antwort trägt außerdem keine Sicherheitsköpfe (CSP, HSTS) — prüfen,
    ob Caddy sie ergänzt (das `Caddyfile.hr-portal` im Repo belegt den Serverstand nicht).
