@@ -1,0 +1,103 @@
+/**
+ * Rahmen der oeffentlichen Link-Seiten (UX-Umbau U5a, Feinplan 4.1)
+ *
+ * Eine Fassung fuer alle 17 Seiten, die man ueber einen Link aus einer E-Mail
+ * oeffnet (Fragebogen, Modalitaeten, Abteilungslinks, Unterlagen, Verbeamtung,
+ * Elternzeit, BEM, Vertrag …). Frueher baute jede Seite ihren Kopf selbst —
+ * drei davon sogar ihre eigene CREDO-Linie.
+ *
+ *   <FormularRahmen titel="Personalfragebogen" unterzeile="Berufskolleg"
+ *     speicherstand={{ art: "gespeichert", um: letzterStand }}>
+ *     …
+ *   </FormularRahmen>
+ *
+ * Regeln:
+ *   - Der Titel des Formulars steht im Kopf als Text, NICHT als `h1`: Die
+ *     Ueberschrift der Seite gehoert dem Inhalt (dem Schritt, dem Zustand) —
+ *     genau eine `h1` je Seite.
+ *   - Der Speicherstand ist eine Statusmeldung (`role="status"`); er nennt die
+ *     Uhrzeit in deutscher Zeit, nie nur einen Haken.
+ *   - Keine Anrede, keine Fachbegriffe des Portals im Kopf.
+ *   - Farben nur aus Tokens; das Logo ist eines (`credo_logo.svg`).
+ */
+import type { ReactNode } from "react";
+import Image from "next/image";
+import { CredoLinie } from "@/components/credo-linie";
+import { formatZeitpunktDE } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+export type Speicherstand =
+  | { art: "speichert" }
+  | { art: "gespeichert"; um?: Date | string | null }
+  | { art: "fehler"; text?: string };
+
+/** „Gespeichert 14:02" — nur die Uhrzeit, in deutscher Zeit. */
+export function speicherstandText(stand: Speicherstand): string {
+  if (stand.art === "speichert") return "Wird gespeichert …";
+  if (stand.art === "fehler") return stand.text || "Nicht gespeichert";
+  const zeitpunkt = formatZeitpunktDE(stand.um ?? null);
+  const uhrzeit = zeitpunkt.split(", ")[1] ?? "";
+  return uhrzeit ? `Gespeichert ${uhrzeit}` : "Gespeichert";
+}
+
+export interface FormularRahmenProps {
+  /** Was das ist: „Personalfragebogen", „Aufgaben für Ihre Abteilung" … */
+  titel: string;
+  /** Fuer wen bzw. welche Einrichtung — eine kurze Zeile. */
+  unterzeile?: ReactNode;
+  /** Rechts im Kopf; ohne Wert steht dort nichts (oder `kopfZusatz`). */
+  speicherstand?: Speicherstand | null;
+  /** Etwas Kleines rechts im Kopf statt des Speicherstands (Zaehler o. Ae.). */
+  kopfZusatz?: ReactNode;
+  /** Breite des Inhalts: `schmal` fuer Zustandsseiten, sonst Formularbreite. */
+  breite?: "schmal" | "normal" | "breit";
+  /** Klebt der Kopf beim Rollen oben? Fuer lange Formulare. */
+  kopfKlebt?: boolean;
+  children: ReactNode;
+}
+
+const BREITE = {
+  schmal: "max-w-lg",
+  normal: "max-w-3xl",
+  breit: "max-w-5xl",
+} as const;
+
+export function FormularRahmen({
+  titel,
+  unterzeile,
+  speicherstand,
+  kopfZusatz,
+  breite = "normal",
+  kopfKlebt = false,
+  children,
+}: FormularRahmenProps) {
+  return (
+    <div className="flex min-h-screen flex-col bg-surface">
+      <header className={cn("bg-card", kopfKlebt && "sticky top-0 z-20")}>
+        <div className={cn("mx-auto flex w-full items-center gap-3 px-4 py-3", BREITE[breite])}>
+          <Image src="/credo_logo.svg" alt="CREDO" width={96} height={32} priority className="h-8 w-auto shrink-0" />
+          <div className="min-w-0 flex-1 border-l border-hairline pl-3">
+            <p className="text-sm font-semibold text-ink wrap-break-word">{titel}</p>
+            {unterzeile && <p className="text-xs text-ink-2 wrap-break-word">{unterzeile}</p>}
+          </div>
+          {speicherstand ? (
+            <p
+              role="status"
+              data-speicherstand={speicherstand.art}
+              className={cn(
+                "shrink-0 text-xs",
+                speicherstand.art === "fehler" ? "font-medium text-critical" : "text-ink-2",
+              )}
+            >
+              {speicherstandText(speicherstand)}
+            </p>
+          ) : (
+            kopfZusatz && <div className="shrink-0">{kopfZusatz}</div>
+          )}
+        </div>
+        <CredoLinie height={3} />
+      </header>
+      <main className={cn("mx-auto w-full flex-1 px-4 py-6 sm:py-10", BREITE[breite])}>{children}</main>
+    </div>
+  );
+}
