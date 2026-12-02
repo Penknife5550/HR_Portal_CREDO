@@ -57,6 +57,8 @@ import {
 
 jest.mock("next/navigation", () => ({ useParams: () => ({ token: "2f1c9d2e-8a4b-4c3d-9e1f-0a1b2c3d4e5f" }) }));
 jest.mock("next/image", () => ({ __esModule: true, default: () => null }));
+// Das Layout liest die Antwortadresse auf dem Server (U5a) — hier ohne Datenbank.
+jest.mock("@/lib/oeffentlicher-kontakt", () => ({ oeffentlicherKontakt: async () => "" }));
 
 const TOKEN = "2f1c9d2e-8a4b-4c3d-9e1f-0a1b2c3d4e5f";
 const BASIS = `/api/unterlagen/${TOKEN}`;
@@ -397,7 +399,8 @@ describe("Laden", () => {
     await act(async () => {
       render(<UnterlagenPage />);
     });
-    expect(screen.getByRole("status").textContent).toBe("Unterlagen werden geladen…");
+    // U5a: Ladezustand ist das Skelett im Rahmen (`LinkZustand`).
+    expect(screen.getByRole("status").textContent).toBe("Seite wird geladen.");
     await act(async () => freigeben());
     await ruhe();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Unterlagen nachreichen");
@@ -1356,12 +1359,8 @@ describe("Kopfdaten der Seite", () => {
     expect(metadata.referrer).toBe("no-referrer");
   });
 
-  it("das Layout gibt die Seite unverändert aus", () => {
-    render(
-      <UnterlagenLayout>
-        <p data-kind>Inhalt</p>
-      </UnterlagenLayout>,
-    );
+  it("das Layout gibt die Seite unverändert aus", async () => {
+    render(await UnterlagenLayout({ children: <p data-kind>Inhalt</p> }));
     expect(document.querySelector("[data-kind]")?.textContent).toBe("Inhalt");
   });
 });

@@ -13,6 +13,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import type {
   ExitInterviewData,
   ExitInterviewResponse,
@@ -227,45 +228,13 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
   // -- Success screen
   if (submitted) {
     return (
-      <div className="min-h-screen bg-muted">
-        <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-          <div className="mx-auto flex max-w-2xl items-center justify-center px-4 py-3">
-            <Image
-              src="/credo_logo.svg"
-              alt="CREDO"
-              width={100}
-              height={33}
-              priority
-            />
-          </div>
-          <CredoLinie height={2} />
-        </header>
-        <main className="mx-auto max-w-2xl px-4 py-12">
-          <div className="rounded-xl border border-green-200 bg-green-50 p-8 text-center shadow-sm">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-              <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h1 className="text-2xl font-bold text-green-800">Vielen Dank!</h1>
-            <p className="mt-3 text-sm text-green-700">
-              Ihre Antworten wurden erfolgreich übermittelt.
-            </p>
-            <p className="mt-2 text-sm text-green-700">
-              Vielen Dank, {employeeFirstName}, dass Sie sich die Zeit genommen haben.
-              Ihre Rückmeldung hilft uns, {organizationName} weiterzuentwickeln.
-            </p>
-            <p className="mt-6 text-xs text-green-600">
-              Sie können dieses Fenster jetzt schließen.
-            </p>
-          </div>
-        </main>
-        <footer className="mt-auto border-t bg-card py-6 text-center">
-          <p className="text-xs text-muted-foreground">
-            &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
-          </p>
-        </footer>
-      </div>
+      <LinkZustand titel="Exit-Interview" unterzeile={organizationName} art="fertig" ueberschrift="Vielen Dank!">
+        <p>Ihre Antworten wurden erfolgreich übermittelt.</p>
+        <p className="mt-2">
+          Vielen Dank, {employeeFirstName}, dass Sie sich die Zeit genommen haben. Ihre Rückmeldung hilft uns,{" "}
+          {organizationName} weiterzuentwickeln. Sie können dieses Fenster jetzt schließen.
+        </p>
+      </LinkZustand>
     );
   }
 

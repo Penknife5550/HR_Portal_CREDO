@@ -10,6 +10,14 @@ Letzte Änderung: 19.10.2026 (`main` mit Self-Service S0 und Kachel-Fix gemergt,
 
 ### 0.0 Hier anfangen (02.12.2026)
 
+**U5 begonnen (02.12.2026, Branch `ux-u5`):** Feinplan [u5-feinplan.md](u5-feinplan.md) mit
+17 statt 12 öffentlichen Seiten, vier Stufen (F1–F4 entschieden). **U5a gebaut:** `FormularRahmen`,
+`LinkZustand` (Laden, Fehler, Fertig) und Antwortadresse der Personalabteilung
+(`src/components/oeffentlich/`), Fehlerkatalog `src/lib/oeffentliche-links.ts`; Lade-, Fehler- und
+Fertigseiten aller Link-Seiten umgestellt (Verify-Seite ausgelassen, Feinplan Abschnitt 11),
+Vertragsformular mit Bestätigungsdialog statt `confirm`. Prüfung und Build grün; noch nicht
+gepusht, Browserprobe offen. Danach U5b (Fragebogen, Modalitäten, Statusseite, feldweises Speichern).
+
 **Deployt am 02.12.2026:** U0, U1, Pilot Vertragsende (hinter dem Vorschau-Schalter) und Mailtext im
 Versandprotokoll — PR #8 gemergt (`94aef59`, Code-Stand `7d595e5`), Protokoll im Kopf von
 [`deploy-ux-umbau-2026-10.md`](../../historie/deploy-ux-umbau-2026-10.md). Das Personalbüro probiert

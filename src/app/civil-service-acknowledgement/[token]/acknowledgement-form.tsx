@@ -16,6 +16,7 @@
 import { useState, useMemo } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { BeurteilungStatusStepper } from "@/components/beurteilung-status-stepper";
 import { deriveBeurteilungStatus } from "@/lib/beurteilung-status";
 import { LegalBox } from "../../civil-service-assessment/[token]/steps/legal-box";
@@ -144,53 +145,24 @@ export function AcknowledgementForm({ token, initialData }: Props) {
   // =============================================
   if (submitted) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-lg overflow-hidden rounded-xl bg-card shadow-2xl">
-          <div className="p-8 text-center">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={200}
-              height={65}
-              className="mx-auto mb-6"
-              priority
-            />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-credo-gruen/15">
-              <svg
-                className="h-8 w-8 text-credo-gruen"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <h1 className="text-xl font-bold text-foreground">
-              Bekanntgabe quittiert
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Vielen Dank, <strong>{initialData.employee.name}</strong>. Ihre
-              Quittierung wurde gespeichert
-              {rebuttalText.trim().length > 0
-                ? " — Ihre Gegenäußerung ist Teil der Personalakte."
-                : "."}
-            </p>
-            <div className="mt-6">
-              <BeurteilungStatusStepper status={status} variant="full" />
-            </div>
-            <p className="mt-6 text-xs text-muted-foreground">
-              Die Beurteilung wird nun zu Ihrer Personalakte genommen. Sie
-              können dieses Fenster schließen.
-            </p>
-          </div>
-          <CredoLinie />
+      <LinkZustand
+        titel="Kenntnisnahme der Beurteilung"
+        unterzeile={initialData.employee.organizationName}
+        art="fertig"
+        ueberschrift="Bekanntgabe quittiert"
+      >
+        <p>
+          Vielen Dank, <strong className="font-medium text-ink">{initialData.employee.name}</strong>. Ihre Quittierung
+          wurde gespeichert
+          {rebuttalText.trim().length > 0 ? " — Ihre Gegenäußerung ist Teil der Personalakte." : "."}
+        </p>
+        <div className="mt-6 text-left">
+          <BeurteilungStatusStepper status={status} variant="full" />
         </div>
-      </div>
+        <p className="mt-6">
+          Die Beurteilung wird nun zu Ihrer Personalakte genommen. Sie können dieses Fenster schließen.
+        </p>
+      </LinkZustand>
     );
   }
 

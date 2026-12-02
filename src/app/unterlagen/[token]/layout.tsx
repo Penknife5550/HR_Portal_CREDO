@@ -19,9 +19,18 @@
  *
  * CSP, X-Frame-Options und nosniff kommen weiter von der Middleware: Die
  * SEITE bleibt im Matcher, nur `/api/unterlagen/*` ist ausgenommen.
+ *
+ * Seit U5a liest das Layout ausserdem die Antwortadresse der
+ * Personalabteilung fuer die Fehlerseite (`oeffentlicherKontakt`, wie
+ * `kontakt-layout.tsx` der uebrigen oeffentlichen Seiten).
  */
 
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
+import { oeffentlicherKontakt } from "@/lib/oeffentlicher-kontakt";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Unterlagen nachreichen – CREDO HR-Portal",
@@ -34,6 +43,7 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
 };
 
-export default function UnterlagenLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default async function UnterlagenLayout({ children }: { children: ReactNode }) {
+  const kontakt = await oeffentlicherKontakt();
+  return <KontaktAnbieter kontakt={kontakt}>{children}</KontaktAnbieter>;
 }

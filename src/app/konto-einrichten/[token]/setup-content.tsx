@@ -2,11 +2,20 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { Button } from "@/components/ui/button";
+import { Textverweis } from "@/components/ui/textverweis";
+import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
 
 type Phase = "pruefen" | "formular" | "ungueltig" | "fertig";
 
+const TITEL = "Portal-Zugang einrichten";
+
 export function SetupContent({ token }: { token: string }) {
   const [phase, setPhase] = useState<Phase>("pruefen");
+  const [grund, setGrund] = useState<LinkGrund>("UNBEKANNT");
+  const [versuch, setVersuch] = useState(0);
   const [email, setEmail] = useState<string>("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -15,24 +24,35 @@ export function SetupContent({ token }: { token: string }) {
 
   useEffect(() => {
     let abort = false;
-    fetch(`/api/auth/setup?token=${encodeURIComponent(token)}`)
-      .then((r) => r.json())
-      .then((j) => {
+    (async () => {
+      try {
+        const r = await fetch(`/api/auth/setup?token=${encodeURIComponent(token)}`);
+        if (!r.ok) {
+          const g = await grundAusAntwort(r);
+          if (abort) return;
+          setGrund(g);
+          setPhase("ungueltig");
+          return;
+        }
+        const j = await r.json();
         if (abort) return;
         if (j.valid) {
           setEmail(j.email || "");
           setPhase("formular");
         } else {
+          setGrund("UNBEKANNT");
           setPhase("ungueltig");
         }
-      })
-      .catch(() => {
-        if (!abort) setPhase("ungueltig");
-      });
+      } catch {
+        if (abort) return;
+        setGrund("NETZ");
+        setPhase("ungueltig");
+      }
+    })();
     return () => {
       abort = true;
     };
-  }, [token]);
+  }, [token, versuch]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,7 +62,7 @@ export function SetupContent({ token }: { token: string }) {
       return;
     }
     if (!/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/[0-9]/.test(pw)) {
-      setErr("Das Passwort muss Gross-/Kleinbuchstaben und Ziffern enthalten.");
+      setErr("Das Passwort muss Groß- und Kleinbuchstaben und Ziffern enthalten.");
       return;
     }
     if (pw !== pw2) {
@@ -69,46 +89,46 @@ export function SetupContent({ token }: { token: string }) {
     }
   }
 
+  const erneut = () => {
+    setPhase("pruefen");
+    setVersuch((v) => v + 1);
+  };
+
+  if (phase === "pruefen") return <LinkZustand titel={TITEL} art="laedt" />;
+
+  if (phase === "ungueltig") {
+    // Ein ungueltiger oder abgelaufener Einrichtungs-Link (`valid: false`) hat
+    // einen eigenen Satz: Konten richtet die Ansprechperson ein, nicht nur HR.
+    if (grund === "UNBEKANNT") {
+      return (
+        <LinkZustand titel={TITEL} art="grund" grund={grund} ueberschrift="Dieser Link ist ungültig oder abgelaufen">
+          <p>Bitte wenden Sie sich an Ihre Ansprechperson, um einen neuen Link zu erhalten.</p>
+          <p className="mt-4">
+            <Textverweis href="/login">Zur Anmeldung</Textverweis>
+          </p>
+        </LinkZustand>
+      );
+    }
+    return <LinkZustand titel={TITEL} art="grund" grund={grund} onErneut={erneut} />;
+  }
+
+  if (phase === "fertig") {
+    return (
+      <LinkZustand titel={TITEL} art="fertig" ueberschrift="Ihr Passwort wurde gesetzt">
+        <p>Sie können sich jetzt mit Ihrer E-Mail-Adresse und dem gewählten Passwort anmelden.</p>
+        <div className="mt-6">
+          <Button asChild>
+            <Link href="/login">Zur Anmeldung</Link>
+          </Button>
+        </div>
+      </LinkZustand>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted px-4">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 shadow-sm">
-        <h1 className="text-xl font-bold text-foreground">CREDO HR-Portal</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Zugang einrichten</p>
-
-        {phase === "pruefen" && (
-          <p className="mt-6 text-sm text-muted-foreground">Link wird geprüft…</p>
-        )}
-
-        {phase === "ungueltig" && (
-          <div className="mt-6">
-            <div className="rounded-lg border border-credo-rot/30 bg-credo-rot/10 px-4 py-3 text-sm text-credo-rot">
-              Dieser Einrichtungs-Link ist ungültig oder abgelaufen. Bitte wenden
-              Sie sich an Ihre Ansprechperson, um einen neuen Link zu erhalten.
-            </div>
-            <Link
-              href="/login"
-              className="mt-4 inline-block text-sm text-credo-blau hover:underline"
-            >
-              Zur Anmeldung
-            </Link>
-          </div>
-        )}
-
-        {phase === "fertig" && (
-          <div className="mt-6">
-            <div className="rounded-lg border border-credo-gruen/30 bg-credo-gruen/10 px-4 py-3 text-sm text-credo-gruen">
-              Ihr Passwort wurde gesetzt. Sie können sich jetzt mit Ihrer
-              E-Mail-Adresse und dem gewählten Passwort anmelden.
-            </div>
-            <Link
-              href="/login"
-              className="mt-4 inline-block rounded-lg bg-credo-blau px-5 py-2 text-sm font-semibold text-white hover:bg-credo-blau/90"
-            >
-              Zur Anmeldung
-            </Link>
-          </div>
-        )}
-
+    <FormularRahmen titel={TITEL} breite="schmal">
+      <div className="rounded-xl bg-card p-8 ring-1 ring-hairline">
+        <h1 className="text-xl font-bold text-foreground">Passwort festlegen</h1>
         {phase === "formular" && (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             {email && (
@@ -144,7 +164,7 @@ export function SetupContent({ token }: { token: string }) {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Mindestens 12 Zeichen, mit Gross-/Kleinbuchstaben und einer Ziffer.
+              Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben und einer Ziffer.
             </p>
             <button
               type="submit"
@@ -156,6 +176,6 @@ export function SetupContent({ token }: { token: string }) {
           </form>
         )}
       </div>
-    </div>
+    </FormularRahmen>
   );
 }

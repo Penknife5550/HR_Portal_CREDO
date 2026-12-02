@@ -15,6 +15,7 @@
 import { useState, useMemo } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import type { ElternzeitAntragData } from "./page";
 
 interface AbschnittInput {
@@ -220,42 +221,10 @@ export function ElternzeitAntragForm({
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-md overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-8 text-center">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={200}
-              height={65}
-              className="mx-auto mb-6"
-              priority
-            />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-credo-gruen/10">
-              <svg
-                className="h-8 w-8 text-credo-gruen"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <h1 className="text-lg font-bold">Antrag eingereicht</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Vielen Dank! Ihr vorläufiger Elternzeit-Antrag wurde an die
-              Personalabteilung uebermittelt. Sie erhalten in Kuerze die
-              vorläufige Genehmigung.
-            </p>
-          </div>
-          <CredoLinie />
-        </div>
-      </div>
+      <LinkZustand titel="Antrag auf Elternzeit" unterzeile={initialData.organizationName} art="fertig" ueberschrift="Antrag eingereicht">
+        Vielen Dank! Ihr vorläufiger Elternzeit-Antrag ist bei der Personalabteilung eingegangen. Sie
+        erhalten in Kürze die vorläufige Genehmigung.
+      </LinkZustand>
     );
   }
 

@@ -22,6 +22,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { BeurteilungStatusStepper } from "@/components/beurteilung-status-stepper";
 import {
   deriveBeurteilungStatus,
@@ -75,6 +76,8 @@ function ReferenceFormWrapper({
   if (submitted) {
     return (
       <SubmittedScreen
+        formTitel="Referenz"
+        unterzeile={initialData.employee.organizationName}
         title="Referenz eingereicht"
         employeeName={initialData.employee.name}
         verifyToken={initialData.verifyToken}
@@ -298,6 +301,8 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
   if (submitted) {
     return (
       <SubmittedScreen
+        formTitel="Dienstliche Beurteilung"
+        unterzeile={initialData.employee.organizationName}
         title="Beurteilung eingereicht"
         employeeName={initialData.employee.name}
         verifyToken={initialData.verifyToken}
@@ -491,10 +496,14 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
 // Erfolgsbildschirm (Zertifikat-Layout)
 // =============================================
 function SubmittedScreen({
+  formTitel,
+  unterzeile,
   title,
   employeeName,
   verifyToken,
 }: {
+  formTitel: string;
+  unterzeile: string;
   title: string;
   employeeName: string;
   verifyToken: string | null;
@@ -506,60 +515,26 @@ function SubmittedScreen({
   }, [verifyToken]);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-xl bg-card shadow-2xl">
-        <div className="p-8 text-center">
-          <Image
-            src="/credo_logo_claim.svg"
-            alt="CREDO"
-            width={200}
-            height={65}
-            className="mx-auto mb-6"
-            priority
-          />
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-credo-gruen/15">
-            <svg
-              className="h-8 w-8 text-credo-gruen"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
-          </div>
-          <h1 className="text-xl font-bold text-foreground">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Vielen Dank für Ihre Beurteilung von{" "}
-            <span className="font-medium text-foreground">{employeeName}</span>.
-          </p>
+    <LinkZustand titel={formTitel} unterzeile={unterzeile} art="fertig" ueberschrift={title}>
+      <p>
+        Vielen Dank für Ihre Beurteilung von <span className="font-medium text-ink">{employeeName}</span>.
+      </p>
 
-          {verifyHash && (
-            <div className="mt-6 rounded-xl border border-credo-gruen/30 bg-credo-gruen/5 p-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-credo-gruen mb-1">
-                Verifikations-Code
-              </p>
-              <p className="font-mono text-base font-bold text-foreground">
-                {verifyHash}
-              </p>
-              <p className="mt-2 text-[10px] text-muted-foreground">
-                Über diesen Code kann die Beurteilung später durch unabhängige
-                Dritte (z. B. Bezirksregierung) verifiziert werden.
-              </p>
-            </div>
-          )}
-
-          <p className="mt-6 text-xs text-muted-foreground">
-            Die Personalabteilung wird die Beurteilung prüfen und der Lehrkraft
-            zur Bekanntgabe vorlegen. Sie können dieses Fenster jetzt schließen.
+      {verifyHash && (
+        <div className="mt-6 rounded-lg bg-surface p-4 ring-1 ring-hairline">
+          <h2 className="mb-1 text-2xs font-semibold tracking-label text-ink-2 uppercase">Verifikations-Code</h2>
+          <p className="font-mono text-base font-bold text-ink">{verifyHash}</p>
+          <p className="mt-2 text-xs">
+            Über diesen Code kann die Beurteilung später durch unabhängige Dritte (z. B. Bezirksregierung) verifiziert
+            werden.
           </p>
         </div>
-        <CredoLinie />
-      </div>
-    </div>
+      )}
+
+      <p className="mt-6">
+        Die Personalabteilung wird die Beurteilung prüfen und der Lehrkraft zur Bekanntgabe vorlegen. Sie können
+        dieses Fenster jetzt schließen.
+      </p>
+    </LinkZustand>
   );
 }

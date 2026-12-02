@@ -1,0 +1,109 @@
+/**
+ * @jest-environment jsdom
+ */
+
+/**
+ * Rahmen und Ganzseiten-Zustaende der oeffentlichen Link-Seiten (U5a).
+ *
+ * Geprueft werden die Regeln der Kopfkommentare: genau eine `h1` (die des
+ * Zustands, nie der Formulartitel im Kopf), Haken statt Warnzeichen fuer
+ * „bereits abgesendet", Antwortadresse nur unter Fehlern und nur, wenn eine
+ * gepflegt ist, „Erneut versuchen" nur wo es hilft, Speicherstand mit Uhrzeit
+ * in deutscher Zeit. Dazu axe ueber jede Zusammenstellung.
+ */
+import "@testing-library/jest-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { FormularRahmen, speicherstandText } from "@/components/oeffentlich/formular-rahmen";
+import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { LINK_GRUENDE, LINK_TEXTE } from "@/lib/oeffentliche-links";
+import { axeVerstoesse } from "../hilfen/axe";
+
+jest.mock("next/image", () => ({
+  __esModule: true,
+  // eslint-disable-next-line @next/next/no-img-element
+  default: (p: { alt: string }) => <img alt={p.alt} />,
+}));
+
+describe("FormularRahmen", () => {
+  it("Formulartitel steht im Kopf, aber nicht als Ueberschrift", async () => {
+    const { container } = render(
+      <FormularRahmen titel="Personalfragebogen" unterzeile="Berufskolleg">
+        <h1>Schritt 1</h1>
+      </FormularRahmen>,
+    );
+    expect(screen.getByText("Personalfragebogen")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Schritt 1");
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("Speicherstand ist eine Statusmeldung mit Uhrzeit in deutscher Zeit", () => {
+    render(
+      <FormularRahmen titel="T" speicherstand={{ art: "gespeichert", um: "2026-12-02T13:02:00Z" }}>
+        <h1>x</h1>
+      </FormularRahmen>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Gespeichert 14:02");
+  });
+
+  it("speicherstandText", () => {
+    expect(speicherstandText({ art: "speichert" })).toBe("Wird gespeichert …");
+    expect(speicherstandText({ art: "gespeichert" })).toBe("Gespeichert");
+    expect(speicherstandText({ art: "fehler" })).toBe("Nicht gespeichert");
+    expect(speicherstandText({ art: "gespeichert", um: "2026-07-01T06:30:00Z" })).toBe("Gespeichert 08:30");
+  });
+});
+
+describe("LinkZustand", () => {
+  it("laedt: Skelett mit Ansage, keine Ueberschrift", () => {
+    render(<LinkZustand titel="Fragebogen" art="laedt" />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
+  it.each(LINK_GRUENDE)("%s: Titel als h1, Satz, axe sauber", async (grund) => {
+    const { container } = render(
+      <KontaktAnbieter kontakt="personal@beispiel.de">
+        <LinkZustand titel="Fragebogen" art="grund" grund={grund} onErneut={() => {}} />
+      </KontaktAnbieter>,
+    );
+    const text = LINK_TEXTE[grund];
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(text.titel);
+    expect(screen.getByText(text.satz)).toBeInTheDocument();
+    const kontakt = screen.queryByRole("link", { name: "personal@beispiel.de" });
+    if (text.kontakt) expect(kontakt).toHaveAttribute("href", "mailto:personal@beispiel.de");
+    else expect(kontakt).toBeNull();
+    const knopf = screen.queryByRole("button", { name: "Erneut versuchen" });
+    if (text.erneut) expect(knopf).toBeInTheDocument();
+    else expect(knopf).toBeNull();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("ohne gepflegte Adresse steht nur der Satz", () => {
+    render(<LinkZustand titel="Fragebogen" art="grund" grund="ABGELAUFEN" />);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(LINK_TEXTE.ABGELAUFEN.satz)).toBeInTheDocument();
+  });
+
+  it("Erneut versuchen ruft die Seite", () => {
+    const erneut = jest.fn();
+    render(<LinkZustand titel="Fragebogen" art="grund" grund="NETZ" onErneut={erneut} />);
+    fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    expect(erneut).toHaveBeenCalledTimes(1);
+  });
+
+  it("bereits abgegeben ist eine Erfolgsmeldung, fertig mit eigenem Text", async () => {
+    const { container, rerender } = render(<LinkZustand titel="Exit-Interview" art="grund" grund="BEREITS_ABGEGEBEN" />);
+    expect(container.querySelector("[data-link-zustand]")?.querySelector("span.bg-ok-soft")).not.toBeNull();
+    rerender(
+      <LinkZustand titel="Exit-Interview" art="fertig" ueberschrift="Vielen Dank!">
+        Ihre Antworten sind eingegangen.
+      </LinkZustand>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Vielen Dank!");
+    expect(screen.getByText("Ihre Antworten sind eingegangen.")).toBeInTheDocument();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+});

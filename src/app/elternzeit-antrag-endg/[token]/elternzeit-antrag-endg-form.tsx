@@ -13,6 +13,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import type { ElternzeitAntragEndgData } from "./page";
 
 const STEP_LABELS = ["Kind-Daten", "Geburtsurkunde", "Abschluss"];
@@ -133,44 +134,10 @@ export function ElternzeitAntragEndgForm({
 
   if (submitted) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-md overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-8 text-center">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={200}
-              height={65}
-              className="mx-auto mb-6"
-              priority
-            />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-credo-gruen/10">
-              <svg
-                className="h-8 w-8 text-credo-gruen"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-            </div>
-            <h1 className="text-lg font-bold text-foreground">
-              Antrag erfolgreich abgesendet
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Vielen Dank! Wir haben Ihren endgültigen Elternzeit-Antrag und
-              die Geburtsurkunde erhalten. Sie erhalten in Kuerze eine
-              Bestaetigung der Personalabteilung.
-            </p>
-          </div>
-          <CredoLinie />
-        </div>
-      </div>
+      <LinkZustand titel="Elternzeit: endgültiger Antrag" unterzeile={initialData.organizationName} art="fertig" ueberschrift="Antrag erfolgreich abgesendet">
+        Vielen Dank! Wir haben Ihren endgültigen Elternzeit-Antrag und die Geburtsurkunde erhalten. Sie
+        erhalten in Kürze eine Bestätigung der Personalabteilung.
+      </LinkZustand>
     );
   }
 

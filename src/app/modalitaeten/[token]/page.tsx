@@ -16,6 +16,8 @@ import { useState, useEffect, useCallback, useRef, type ReactNode } from "react"
 import { useParams } from "next/navigation";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
 import { useForm } from "react-hook-form";
 import type {
   FieldValues,
@@ -366,12 +368,14 @@ function kostenstellenMeldungen(
   return [...new Set(saetze)];
 }
 
+const TITEL = "Einstellungsmodalitäten";
+
 export default function ModalitaetenPage() {
   const params = useParams();
   const token = params.token as string;
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [grund, setGrund] = useState<LinkGrund | null>(null);
   const [pageData, setPageData] = useState<ModalitaetenData | null>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<Record<string, unknown>>({});
@@ -389,8 +393,7 @@ export default function ModalitaetenPage() {
     try {
       const res = await fetch(`/api/modalitaeten/${token}`);
       if (!res.ok) {
-        const err = await res.json();
-        setError(err.error || "Fehler beim Laden.");
+        setGrund(await grundAusAntwort(res));
         return;
       }
       const result = await res.json();
@@ -408,7 +411,7 @@ export default function ModalitaetenPage() {
         );
       }
     } catch {
-      setError("Verbindungsfehler.");
+      setGrund("NETZ");
     } finally {
       setLoading(false);
     }
@@ -417,6 +420,12 @@ export default function ModalitaetenPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const erneut = () => {
+    setGrund(null);
+    setLoading(true);
+    loadData();
+  };
 
   /**
    * Fehler der Serverantwort anzeigen.
@@ -524,38 +533,9 @@ export default function ModalitaetenPage() {
     }
   };
 
-  // Loading
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-muted">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">Wird geladen...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <LinkZustand titel={TITEL} art="laedt" />;
 
-  // Error
-  if (error) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-md overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-8 text-center">
-            <Image src="/credo_logo_claim.svg" alt="CREDO" width={200} height={65} className="mx-auto mb-6" priority />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-              <svg className="h-8 w-8 text-destructive" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <h1 className="text-lg font-bold text-foreground">Link nicht gültig</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{error}</p>
-          </div>
-          <CredoLinie />
-        </div>
-      </div>
-    );
-  }
+  if (grund) return <LinkZustand titel={TITEL} art="grund" grund={grund} onErneut={erneut} />;
 
   // Bereits eingereicht: an der EIGENEN Spur, nicht am Status. Sendet die
   // Fuehrungskraft vor der Person ab, bleibt der Status INVITED/IN_PROGRESS —
@@ -569,23 +549,9 @@ export default function ModalitaetenPage() {
     pageData?.status === "COMPLETED"
   ) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted px-4">
-        <div className="w-full max-w-md overflow-hidden rounded-xl bg-card shadow-lg">
-          <div className="p-8 text-center">
-            <Image src="/credo_logo_claim.svg" alt="CREDO" width={200} height={65} className="mx-auto mb-6" priority />
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-              <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h1 className="text-lg font-bold text-foreground">Vielen Dank!</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Die Einstellungsmodalitäten wurden erfolgreich eingereicht.
-            </p>
-          </div>
-          <CredoLinie />
-        </div>
-      </div>
+      <LinkZustand titel={TITEL} unterzeile={pageData?.organization.name} art="fertig" ueberschrift="Vielen Dank!">
+        Die Einstellungsmodalitäten sind bei der Personalabteilung eingegangen. Sie müssen nichts mehr tun.
+      </LinkZustand>
     );
   }
 

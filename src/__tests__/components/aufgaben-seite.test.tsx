@@ -39,6 +39,7 @@ import OffboardingTasksPage from "@/app/offboarding-tasks/[token]/page";
 import OnboardingTasksPage from "@/app/onboarding-tasks/[token]/page";
 import type { AufgabenSeitenDaten, OeffentlicheAufgabe } from "@/components/abteilungsaufgaben/aufgaben-seite";
 import { MELDUNGEN as MELDUNGEN_ABT } from "@/lib/abteilungsaufgaben";
+import { LINK_TEXTE } from "@/lib/oeffentliche-links";
 import {
   MELDUNGEN_AUSGABEN,
   RUECKNAHME_AUSWAHL,
@@ -501,25 +502,25 @@ describe("Nur lesen (Vorgang abgeschlossen)", () => {
 // =============================================
 
 describe("Fehlerseite", () => {
+  // U5a: Titel und Satz kommen aus dem Katalog `LINK_TEXTE`, nicht mehr der
+  // Wortlaut der Schnittstelle.
   it.each([
-    [404, "Ungültiger Link"],
-    [410, "Dieser Link ist abgelaufen."],
-    [410, "Dieser Vorgang wurde abgebrochen. Bitte keine weiteren Schritte unternehmen."],
-    [429, "Zu viele Anfragen. Bitte warten Sie einen Moment."],
-  ])("%s: „%s“ mit Hinweis auf die Personalabteilung", async (status, text) => {
+    [404, "Ungültiger Link", "UNBEKANNT"],
+    [410, "Dieser Link ist abgelaufen.", "ABGELAUFEN"],
+    [410, "Dieser Vorgang wurde abgebrochen. Bitte keine weiteren Schritte unternehmen.", "VORGANG_BEENDET"],
+    [429, "Zu viele Anfragen. Bitte warten Sie einen Moment.", "ZU_VIELE"],
+  ] as const)("%s: „%s“ → %s", async (status, text, grund) => {
     getAntwort = { status, body: { error: text } };
     await zeigeSeite();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Link nicht gültig");
-    expect(seitentext()).toContain(text);
-    expect(seitentext()).toContain(
-      "Bitte wenden Sie sich an die Personalabteilung, falls Sie einen neuen Link benötigen.",
-    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE[grund].titel);
+    expect(seitentext()).toContain(LINK_TEXTE[grund].satz);
   });
 
-  it("Netzfehler: Verbindungsfehler", async () => {
+  it("Netzfehler: „Seite nicht erreichbar“ mit „Erneut versuchen“", async () => {
     global.fetch = jest.fn(() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
     await zeigeSeite();
-    expect(seitentext()).toContain("Verbindungsfehler. Bitte versuchen Sie es später erneut.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.NETZ.titel);
+    expect(screen.getByRole("button", { name: "Erneut versuchen" })).toBeTruthy();
   });
 });
 
@@ -690,16 +691,13 @@ describe("Onboarding-Seite", () => {
     ]);
   });
 
-  it("410 „nicht mehr aktiv“: Fehlerseite mit dem Text des Servers", async () => {
+  it("410 „nicht mehr aktiv“: Fehlerseite „Vorgang beendet“", async () => {
     getAntwort = {
       status: 410,
       body: { error: "Dieser Vorgang ist nicht mehr aktiv. Bitte keine weiteren Schritte unternehmen." },
     };
     await zeigeOnboarding();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Link nicht gültig");
-    expect(seitentext()).toContain(
-      "Dieser Vorgang ist nicht mehr aktiv. Bitte keine weiteren Schritte unternehmen.",
-    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.VORGANG_BEENDET.titel);
   });
 
   // ---- Paket A3 (S14): Ausstattung & Zugaenge (Mockup 6.5) ----
@@ -1171,8 +1169,7 @@ describe("Onboarding-Seite", () => {
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Übergabe speichern" }));
       });
-      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Link nicht gültig");
-      expect(seitentext()).toContain(MELDUNGEN_ABT.VORGANG_NICHT_MEHR_AKTIV);
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.VORGANG_BEENDET.titel);
     });
   });
 });

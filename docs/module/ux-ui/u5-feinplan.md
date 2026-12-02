@@ -222,3 +222,4 @@ es Rückfragen einordnen kann.
 | Datum | Stand |
 |---|---|
 | 02.12.2026 | Inventur der 17 Seiten, Feinplan; F1–F4 entschieden, Branch `ux-u5` |
+| 02.12.2026 | **U5a gebaut:** Bausteine in `src/components/oeffentlich/` (`FormularRahmen`, `LinkZustand`, `KontaktAnbieter`/`kontakt-layout`), Katalog `oeffentliche-links.ts`, `oeffentlicher-kontakt.ts`; je Route ein `layout.tsx` (16), Zustände aller Seiten außer Verify umgestellt (Verify: `h1` steckt im Kopf mit dem Prüfcode, kommt mit U5d); CREDO-Linie auf Marken-Tokens; Vertragsformular `BestaetigungsDialog`; Kontoeinrichtung und Elternzeit-Leitung im Rahmen; BEM-Einwilligung ohne Hex/Palette. Sperrklinke gesunken (confirm 27, hexKlasse 161, hexStyle 0, palette 1332, svg 126). Wächter `oeffentliche-links-waechter.test.ts`. `npm run pruefen` (274 Suiten, 8671 Tests) und `npm run build` grün. Offen: Browserprobe `scripts/ux-abnahme-u5.js`, Bilder. `Fortschritt` (4.1) kommt mit U5b, nicht schon in U5a. |

@@ -164,7 +164,8 @@ const MUSTER: Muster[] = [
     zaehle: perRegex(/\bconfirm\(/g),
     // 28 seit Paket A4 (S32): auch „Vorgang abschließen“ im Offboarding nutzt den Abschluss-Dialog,
     // die Rückgabe-Bestätigung (`confirmReturn`) gibt es nicht mehr.
-    gesamt: 28,
+    // 27 seit U5a: Vertragsformular mit BestaetigungsDialog.
+    gesamt: 27,
     stattdessen: "eigener Bestaetigungsdialog (ui/dialog, bis dahin unterlagen/dialog-rahmen.tsx)",
   },
   {
@@ -193,7 +194,8 @@ const MUSTER: Muster[] = [
     name: "Hex-Farbe in einer Klasse ([…#…])",
     zaehle: perRegex(/\[[^\][\s"'`]*#[0-9A-Fa-f]{3,8}(?![0-9A-Fa-f])[^\][\s"'`]*\]/g),
     // 178 seit Paket A4 (S32): Reiter „Rückgaben“ ohne Hex-Klassen (tab-returns.tsx).
-    gesamt: 178,
+    // 161 seit U5a: oeffentliche Seiten (BEM-Einwilligung, Vertragsformular) auf Tokens.
+    gesamt: 161,
     stattdessen: "Farb-Token aus globals.css (z. B. shadow-[0_3px_0_0] shadow-primary)",
   },
   {
@@ -207,7 +209,8 @@ const MUSTER: Muster[] = [
     schluessel: "hexStyle",
     name: "Hex-Farbe in einem style-Objekt",
     zaehle: hexInStyleObjekten,
-    gesamt: 10,
+    // 0 seit U5a: CREDO-Linie und Vertragsformular auf Marken-Tokens.
+    gesamt: 0,
     stattdessen: "Token-Klasse statt style",
   },
   {
@@ -215,7 +218,8 @@ const MUSTER: Muster[] = [
     name: "Tailwind-Palettenfarbe (bg-green-100, text-red-500 …)",
     zaehle: perRegex(new RegExp(`\\b(?:${FARB_PRAEFIXE})-(?:${PALETTE})-(?:50|[1-9]00|950)\\b`, "g")),
     // 1371 seit Paket A4 (S32): Schritt „Rückgaben einsammeln“ ohne Palettenfarben (tab-overview.tsx).
-    gesamt: 1371,
+    // 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
+    gesamt: 1332,
     stattdessen: "Farb-Token aus globals.css; Zustaende ueber die Statuspille (Branch ux-umbau)",
   },
   {
@@ -234,7 +238,8 @@ const MUSTER: Muster[] = [
     // brachte eine Leeranzeige mit lucide-react dazu (auf `main` 149), der Umbau
     // hat an anderen Stellen Inline-SVG ersetzt. Die Staende je Datei sind
     // unveraendert — nur die Summe sinkt.
-    gesamt: 147,
+    // 126 seit U5a: Zustandsseiten der oeffentlichen Links ohne Inline-SVG.
+    gesamt: 126,
     stattdessen: "Symbol aus lucide-react",
   },
   {
