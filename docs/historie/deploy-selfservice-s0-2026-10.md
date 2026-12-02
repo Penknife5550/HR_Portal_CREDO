@@ -1,8 +1,8 @@
 # Server-Update 10/2026 (2) — `main` ab `ea2d41d` mit Self-Service S0 (Ablaufplan)
 
 > **Stand:** Ablaufplan vom 17.10.2026, am 18.10.2026 auf den Code-Stand `0e1d8de` nachgeführt (Fix
-> der Status-Kacheln vor dem Deploy, Abschnitt 0), **noch nicht ausgeführt**. Nach dem Deploy trägt
-> Claude das Protokoll direkt unter diesem Kopf ein (Vorlage in Abschnitt 9).
+> der Status-Kacheln vor dem Deploy, Abschnitt 0), **Etappe 1 ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf): S0 ist deployt und
+> ruhend, Etappe 2 steht aus.
 > **Nachtrag 18.10.2026 (Sonntag):** kein Zugriff auf den Server, nichts ausgeführt, auch Abschnitt 1
 > nicht. Entschieden: zuerst Abschnitt 1 als eigener Schritt, nur lesend (die drei Ausnahmen aus der
 > Einleitung von Abschnitt 1 bleiben; Befehl A in 1.4 schreibt und läuft in diesem vorgezogenen
@@ -10,7 +10,7 @@
 > 12 Uhr mit HR, HR wird am Vortag informiert (Abschnitt 0, „Zeitfenster“). Läuft Abschnitt 1 nicht am
 > Tag des Deploys, wird er am Deploy-Tag wiederholt, denn der Serverstand kann sich bis dahin ändern.
 > Stand und nächste Schritte: [Übergabe S0](uebergabe-selfservice-s0-2026-10-17.md), Abschnitt
-> „Stand 18.10.2026 — hier weitermachen“.
+> „Stand … — hier weitermachen“.
 > **Prüfprotokoll dieses Plans:**
 > [`codereview-deploy-selfservice-s0-2026-10.md`](codereview-deploy-selfservice-s0-2026-10.md) (zwei
 > Runden, 34 Befunde, keiner offen; Nachtrag vom 18.10.2026 zur Ausnahme in 3.2).
@@ -68,6 +68,102 @@
 > Erwartungen angepasst. S0-Teile aus [`s0-personalstamm-n8n.md`](../module/selfservice/s0-personalstamm-n8n.md)
 > (Abschnitte 3, 5, 6, 7) und [`uebergabe-selfservice-s0-2026-10-17.md`](uebergabe-selfservice-s0-2026-10-17.md)
 > (Abschnitte 2, 5, 6, 8); die Abfragen der Anleitung stehen hier als einzeilige Befehle.
+
+---
+
+## Protokoll vom 02.12.2026 — Etappe 1
+
+Ausgeführt vom Projektverantwortlichen per SSH, Ausgaben an Claude. Uhrzeiten in UTC, deutsche Zeit
+(MEZ, UTC + 1 h) in Klammern. Abschnitt 1 lief als Sammelblock mit denselben Befehlen wie im Plan,
+die Ausgabe liegt auf dem Server unter `~/deploy-selfservice-s0/abschnitt1-20261202-0851.txt`.
+**Entscheidung des Projektverantwortlichen am 02.12.2026:** Deploy noch am selben Tag. HR wurde
+deshalb nicht am Vortag, sondern am Tag selbst informiert.
+
+| Schritt | Uhrzeit | Ergebnis / Ausgabe | Abweichung |
+|---|---|---|---|
+| 1.1 Serverstand; `reflog`; `status`; kein Override | 08:51 (09:51) | `ea2d41d docs(deploy): gemeinsamer Deploy f6d3daf -> main mit Ausstattung & Zugaenge`; oberste Reflog-Zeile `ea2d41d HEAD@{2026-10-14 10:57:54 +0000}: pull: Fast-forward`; `status`: 13 Zeilen `?? backups/…` (darunter die vier Sicherungen vom 14.10.), dazu `?? temp/` und `?? vorlagen-update.sql`; `kein Override` | **`?? temp/` und `?? vorlagen-update.sql`** (STOPP nach Plan, mit Claude geklärt, harmlos): `vorlagen-update.sql` ist das Skript vom Deploy am 24.09.2026 (md5 `6a7a4236621baf52cbd264fc0f11ddc3`, gleich wie im [Protokoll vom 24.09.](deploy-onboarding-pakete-2026-09.md), 158.397 Bytes, 2026-09-24 11:21); `temp/` enthält genau eine `.sql`-Datei (160 KB, Ordner angelegt 2026-09-24 11:21 von `fes-linux-adm`). Beide sind im Repo nicht vorhanden (kein Konflikt beim Pull), und keine von beiden ist eine Quelldatei, die `next build` prüft. Bleiben liegen; auch 3.2 zeigt sie |
+| 1.2 Container, Erstelldatum, Image | 08:51 (09:51) | drei Container `Up 25 minutes`, app und db `(healthy)`; `2026-10-14T11:16:49.812589262Z sha256:64e1319792ff4cb923422af32b0a25dbfed15c9a995aba1869047efbcea8d3bc` | alle drei seit etwa 08:26 UTC neu gestartet (vermutlich Neustart des Servers; `uptime -s` nicht erhoben). Container selbst unverändert (Erstelldatum 14.10.) |
+| 1.3 Drift | 08:51 (09:51) | `0` | — |
+| 1.4 Sicherungsverzeichnis, Schreibtests | 08:51 (09:51) | `2`; `DB_BACKUP_DIR=/backups (Standard)`; `775 1001 n8n backups`; `uid=1001(nextjs) gid=65533(nogroup)` + `OK`; DB `OK` | — (Befehl A nicht nötig) |
+| 1.5 Platz, Images, `backups` | 08:51 (09:51) | Projektordner 359 GB frei, Docker-Laufwerk 60 GB frei (89 GB, 30 %); `hr_portal_credo-app:latest 64e1319792ff`, `hr-portal-app:b6e1c8a 5b1a01dd32ef`, dazu `:6124936`/`:ae490ba` (`99579d69bec0`); `backups` 181 MB; 7 Sicherungen `vor-schema-abgleich-…` | — |
+| 1.6 Uploads-Volume | 08:51 (09:51) | `hr_portal_credo_uploads_data`, 280 MB | 14.10.: 167 MB (laufender Betrieb) |
+| 1.7 Datenbank | 08:51 (09:51) | `neue_spalten` 0, `neuer_index` leer; Bestand `0 / 0 / 0 / 0`; Merker `13`; Konten BEM_BEAUFTRAGTER 1, HR_LEITUNG 3, HR_SACHBEARBEITER 1, SUPER_ADMIN 2 (7, alle aktiv); System-Vorlagen vier Zeilen wie erwartet (Rückgabeprotokoll `t`, Führungszeugnis zweimal `f` mit Hash `20d18c1463f6`, Übergabeprotokoll `t`) | — |
+| 1.8 Läufe | 08:51 (09:51) | 11 Zeilen; eingeschaltet (`t`, kein Probelauf) um 07:00: `contract-end-reminders`, `dokument-ablauf`, `offboarding-reminders`, `reminders`, `unterlagen-fristen`; alle übrigen aus, `wartung` aus (03:30, kein Probelauf) | am 14.10. waren alle aus; die fünf wurden seither im Betrieb eingeschaltet |
+| 1.9 Umgebung | 08:51 (09:51) | `N8N_API_KEY` `0`; `PERSONALSTAMM_SECRET` `0`; Webhook-Route `404` | — |
+| 2.1 Etikett `hr-portal-app:0974b7f` | 09:03 (10:03) | `Etikett gesetzt`; `0974b7f` = `laufend` = `sha256:64e1319792ff4cb923422af32b0a25dbfed15c9a995aba1869047efbcea8d3bc`; `b6e1c8a` = `sha256:5b1a01dd…`; `image ls`: `0974b7f`, `6124936`, `ae490ba`, `b6e1c8a` | — |
+| 2.2 Leseprobe | 09:03 (10:03) | 667 Dateien, 291.371.520 Bytes, `tar OK` (14.10.: 535 / 181.861.888) | Fehlermeldungen von `tar` unterdrückt (`2>/dev/null`), damit keine Dateinamen in die Ausgabe kommen; maßgeblich ist `tar OK` |
+| 3.1 `git pull` | 09:03 (10:03) | `Already on 'main'`, `Updating ea2d41d..5fc31bd`, `Fast-forward`, 79 Dateien | Teil A (2.1 bis 3.2) lief um 09:06 (10:06) ein zweites Mal, harmlos: Etikett unverändert, `Already up to date`, alle Prüfungen gleich (Log `teilA-20261202-0906.txt`) |
+| 3.2 Prüfungen des Stands | 09:03 (10:03) | oben `5fc31bd Merge pull request #7 …`, darunter `82b58ce`, `0e1d8de`, `a43aa25`; `a43aa25 enthalten`; `a43aa25cdb6bae53f5ddda3c9a8b303ac422d13c`; `0e1d8de enthalten`; `20` / `6`; `Merge gleich S0-Zweig`; `nach 0e1d8de nur Doku` (14 Dateien: `CLAUDE.md`, `README.md`, zwölf unter `docs/`); Betriebsdateien genau drei Zeilen (`8 0 .env.production.example`, `10 2 prisma/schema.prisma`, `2 1 src/middleware.ts`); `package.json und package-lock unveraendert`; `status` wie in 1.1 | wie 1.1 (`temp/`, `vorlagen-update.sql`, geklärt) |
+| 3.3 Build, neues Image | bis 09:13 (10:13) | Build ohne Fehlerzeile (`grep` auf `npm error`, `ERROR`, Netzwerk und `next/font`: `0`; Log `~/deploy-selfservice-s0/build-log.txt`); `npm ci` und die Schritte davor `CACHED`; neues Image `sha256:7eb037c5658b048d07c87ef936b453cf167f7a5642b7a8118c1f892098d0f061`, erstellt `2026-12-02T09:13:55.766737215Z` | — |
+| 3.4 Vorschau | 10:04 (11:04) | `Exit: 0` (nur `npm notice`); `vorschau-delta.sql` 262 Bytes; Zähler `2 / 0 / 0 / 1 / 0`; `keine DROP/RENAME/TYPE-Zeile`; genau die drei erwarteten Zeilen (`ALTER TABLE "employments" ADD COLUMN "abrechnungskreis" TEXT,` / `ADD COLUMN "personalNumber" TEXT;` / `CREATE UNIQUE INDEX "employments_dokubit_vertrag_key" …`) | Zähler und DROP-Prüfung beim ersten Versuch ohne Datei gelaufen (Tilde beim Kopieren verloren), mit `$HOME` wiederholt |
+| 4.1 Anhalten, Bestand, Sicherungen | 10:11:22 (11:11) bis 10:11:37 | `Container hr-portal-app Stopped`; Bestand `0 / 0 / 0 / 0`; `pg_dump Exit: 0`, `vor-deploy-selfservice-s0-manuell.sql` 2.886.479 Bytes, `grep` `1`; Volume `hr_portal_credo_uploads_data`, `tar OK`, `uploads-vor-deploy-selfservice-s0.tar.gz` 264.409.236 Bytes, 1048 Einträge | Fehlermeldungen von `tar` unterdrückt wie in 2.2; Befehle als Sammelblock (Log `teilD1-1011.txt`) |
+| 4.2 Start | 10:12 (11:12) | `up -d`; Container neu angelegt `2026-12-02T10:12:52.059628211Z`; `CREDO HR-Portal startet...` genau einmal | — |
+| 4.3 Log | 10:12 (11:12) | `Sicherung abgelegt: /backups/vor-schema-abgleich-20261202-101254.sql (2886507 Bytes)`; Warnung mit genau einem Punkt (Unique-Index `[mandantNumber,abrechnungskreis,personalNumber]`); `Your database is now in sync … Done in 360ms`; dreimal `ist aktuell`; `Datenbank bereits geseeded (7 User vorhanden)`; keine Migrationszeile, keine Zeile `[Pp]ersonalstamm`; `[Zeitplaner] Uhr gestartet (jede Minute).`; `✓ Ready in 174ms`. Filter genau wie im Plan | — |
+| 4.5 Entrypoint-Sicherung kopiert | 10:15 (11:15) | drei Dateien: `vor-deploy-selfservice-s0-entrypoint.sql` 2.886.507, `…-manuell.sql` 2.886.479, `uploads-vor-deploy-selfservice-s0.tar.gz` 264.409.236 Bytes | — |
+| 5.1 Health, Image | 10:15 (11:15) | `hr-portal-app` `(healthy)`; innen und über Caddy `{"status":"ok",…,"zeitplaner":{"uhrAktiv":true,"letzterTakt":"2026-12-02T10:14:59.110Z"}}`; Container `2026-12-02T10:12:52.059628211Z`, Image `sha256:7eb037c5658b048d07c87ef936b453cf167f7a5642b7a8118c1f892098d0f061` = ID aus 3.3. Portal ab 10:12 (11:12) wieder erreichbar, Stillstand rund 1,5 Minuten | db und gotenberg `Up 2 hours` — bestätigt den Neustart des Servers gegen 08:26 UTC (1.2) |
+| 5.2 Datenbank | 10:15 (11:15) | Drift `0`; `2 / employments_dokubit_vertrag_key / 0`; `CREATE UNIQUE INDEX employments_dokubit_vertrag_key ON public.employments USING btree ("mandantNumber", abrechnungskreis, "personalNumber")`; Bestand `0 / 0 / 0 / 0` = 4.1; `13 / 11 / 5` | — |
+| 5.3 Webhook | 10:15 (11:15) | `{"error":"Konfigurationsfehler"}`, `HTTP 500`; Logzeile `[personalstamm] PERSONALSTAMM_SECRET fehlt oder ist zu kurz`; Probe des n8n-Schlüssels entfällt (`N8N_API_KEY` `0`) | — |
+| 5.4 Probe im Browser | nach 10:15 (11:15) | ohne Befund — Rückmeldung des Projektverantwortlichen „sieht gut aus, läuft alles“ (Punkte 1–7; Einzelergebnisse je Punkt, auch die gewählte Kachel der Verbeamtung, nicht gemeldet) | — |
+| 5.5 HR Bescheid | nach 5.4 | Mail des Projektverantwortlichen an das Personalbüro (Text von Claude, Grundlage 5.5) | — |
+| 6.1 Bestandsprüfung | — | nicht auf dem Server ausgeführt: Der Bestand ist leer (`employees` und `employments` je `0` in 1.7, 4.1 und 5.2), Abfragen 1 bis 3 lieferten nur `(0 rows)`; Abfrage 2 ist damit leer, keine Dubletten | vor Etappe 2 in 8.1 ohnehin wiederholt |
+| 6.2 Wartung | 09:10 (10:10) | **verschoben** — Entscheidung des Projektverantwortlichen: das endgültige Löschen (Versandprotokoll nach 90 Tagen, Personalstamm-Protokolle nach 365 Tagen) bleibt vorerst offen; `wartung` bleibt aus | Pflicht vor Etappe 2 (Abschnitt 10, Punkt 3) |
+| 6.2 Folgetag | — | entfällt, solange `wartung` aus ist | |
+
+**Sicherungen auf dem Server:**
+
+| Datei | Größe | Zweck |
+|---|---|---|
+| `backups/vor-deploy-selfservice-s0-manuell.sql` | 2.886.479 Bytes | maßgeblich für Weg B direkt nach Etappe 1 (`pg_dump` 16 aus dem DB-Container) |
+| `backups/vor-deploy-selfservice-s0-entrypoint.sql` | 2.886.507 Bytes | Kopie von `vor-schema-abgleich-20261202-101254.sql` (`pg_dump` 18), aus der Rotation genommen |
+| `backups/uploads-vor-deploy-selfservice-s0.tar.gz` | 264.409.236 Bytes | Uploads vor dem Update (667 Dateien) — enthält Personalunterlagen, bleibt auf dem Server |
+| Image `hr-portal-app:0974b7f` | 664 MB, `64e1319792ff` | altes Image (Deploy vom 14.10.) für Weg A, Weg B direkt nach Etappe 1 und Weg C |
+
+**Log des Starts** (Filter aus 4.3, wörtlich):
+
+```
+Schema-Unterschied erkannt — Sicherung wird angelegt...
+Sicherung abgelegt: /backups/vor-schema-abgleich-20261202-101254.sql (2886507 Bytes)
+Datenbank-Schema wird synchronisiert...
+⚠️ There might be data loss when applying the changes:
+🚀 Your database is now in sync with your Prisma schema. Done in 360ms
+Datenbank-Schema synchronisiert.
+Pruefe ob Seed notwendig...
+System-Vorlage (Aufforderung erweitertes Führungszeugnis) ist aktuell.
+System-Vorlage (Übergabeprotokoll Ausstattung) ist aktuell.
+System-Vorlage (Rückgabeprotokoll Ausstattung) ist aktuell.
+Datenbank bereits geseeded (7 User vorhanden). Seed uebersprungen.
+[Zeitplaner] Uhr gestartet (jede Minute).
+✓ Ready in 174ms
+```
+
+**Ausgangsstand für das nächste Update:** Repo `5fc31bd` (Merge von PR #7, nur Doku über
+`0e1d8de`), Code-Stand `0e1d8de`; Image `hr_portal_credo-app:latest` =
+`sha256:7eb037c5658b048d07c87ef936b453cf167f7a5642b7a8118c1f892098d0f061` (gebaut
+2026-12-02T09:13:55Z), Container `hr-portal-app` angelegt `2026-12-02T10:12:52Z`; Rückfall-Etikett
+`hr-portal-app:0974b7f` (`64e1319792ff`); Merker 13; Läufe: fünf eingeschaltet (07:00:
+`contract-end-reminders`, `dokument-ablauf`, `offboarding-reminders`, `reminders`,
+`unterlagen-fristen`), `wartung` aus; S0 **ruhend** (kein `PERSONALSTAMM_SECRET`, kein n8n-Ablauf,
+Webhook 500), `mit_schluessel` 0 — Weg A (7.3) bleibt bis zum ersten Lauf möglich. Untracked im
+Projektordner neben `backups/`: `temp/` und `vorlagen-update.sql` (1.1). Ab jetzt gilt fest: nur
+Stände ausrollen, die `a43aa25` **und** `0e1d8de` enthalten; `ux-umbau` erst nach dem Merge von
+`main` (CLAUDE.md, „Feste Anker für Deploy und Rückfall“).
+
+**Offen nach Etappe 1 (Stand 02.12.2026)** — Einzelheiten in Abschnitt 10:
+
+- Etappe 2 erst nach den Freigaben F1–F11 (Punkt 1).
+- Lauf „Wartung“ bleibt aus — Entscheidung des Projektverantwortlichen am 02.12.2026, das
+  endgültige Löschen vorerst offen zu lassen; Pflicht vor Etappe 2 (Punkt 3).
+- Die Punkte vom 14.10. (Punkt 5) sind weiter nicht abgefragt; belegt ist nur, dass fünf Läufe
+  inzwischen eingeschaltet sind (1.8).
+- Jetzt möglich: die Prüfung früherer Passwörter und Entwicklungswerte in Produktion (Punkt 12, nur
+  auf dem Server, ändert nichts am Repo). **Punkte 11 und 13 erst nach dem Deploy des UX-Umbaus**:
+  Bis dahin darf auf `main` nur Doku dazukommen (Ablaufplan UX-Umbau, Abschnitt 0, Punkt 1; seine
+  Prüfung 3.2), und bei Punkt 11 löschte schon der Pull dort die n8n-Exporte aus dem Arbeitsbaum des
+  Servers.
+- `ux-umbau`: jetzt `main` hineinmergen und den Ablaufplan des UX-Umbaus mit den Werten dieses
+  Protokolls füllen (Punkt 9).
+- Neustart des Servers gegen 08:26 UTC am 02.12.2026 (1.2, 5.1): Ursache nicht erhoben, für das
+  Portal folgenlos.
 
 ---
 
@@ -2233,7 +2329,7 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
 10. **Claude:** Protokoll eintragen und die Dateien aus „Nach dem Update (Claude)“ nachführen — in
     der CLAUDE.md den Abschnitt „Laufende Arbeit und Einstieg“ (Einstieg, Hausregeln und die festen
     Anker unter „Docker / Deployment“ stehen dort seit dem 18.10.2026 und bleiben).
-11. **Versionierte n8n-Exporte aus Git nehmen, erst nach Etappe 1** (Entscheidung vom 18.10.2026):
+11. **Versionierte n8n-Exporte aus Git nehmen, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (Entscheidung vom 18.10.2026; zweite Bedingung aus dem Ablaufplan des UX-Umbaus, Abschnitt 0, Punkt 1):
     `git ls-files n8n` zeigt drei Dateien (`n8n/CREDO_HR_Portal_Offboarding_Workflow.json`,
     `n8n/CREDO_Offboarding_Reminder_Workflow.json`, `n8n/CREDO_Reminder_Cron_Workflow.json`). Am
     Entwicklerrechner genau diese drei mit `git rm --cached` herausnehmen und über einen Pull Request
@@ -2256,7 +2352,7 @@ Vorläufige Liste — beim Eintragen des Protokolls auf den tatsächlichen Stand
     jedem Server und jeder Testinstanz; dazu, dass dort keiner der früheren Entwicklungswerte
     (Datenbankpasswort, `JWT_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`) gesetzt ist. Das Ergebnis nur
     als „geprüft, nichts gefunden“ bzw. „geändert“ festhalten, nie mit Werten.
-13. **Altlasten außerhalb von `docs/`, erst nach Etappe 1** (gefunden bei der Gegenprüfung vom
+13. **Altlasten außerhalb von `docs/`, erst nach Etappe 1 und nach dem Deploy des UX-Umbaus** (wie Punkt 11; gefunden bei der Gegenprüfung vom
     18.10.2026; Entscheidung beim Auftraggeber): `check-server.ps1`, `test-api.ps1`, `test-create.ps1`,
     `test-health.ps1` und `test-runner.mjs` im Projektordner (Stand 24.03.2026, gegen `localhost`)
     melden sich mit der Admin-Adresse und dem älteren Seed-Standardpasswort aus Punkt 12 an;
