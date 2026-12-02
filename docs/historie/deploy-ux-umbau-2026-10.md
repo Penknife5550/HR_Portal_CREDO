@@ -1,7 +1,7 @@
 # Server-Update 10/2026 (3) — UX-Umbau: U0, U1, Pilot Vertragsende, Mailtext (Ablaufplan)
 
-> **Stand:** **ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf; offen: 6.1 Folgetag,
-> 6.2 Wartung). Ablaufplan vom 19.10.2026, Werte aus Etappe 1 eingetragen am 02.12.2026 — Etappe 1 von
+> **Stand:** **ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf; offen: 6.1 Folgetag
+> samt erstem scharfem Lauf der Wartung). Ablaufplan vom 19.10.2026, Werte aus Etappe 1 eingetragen am 02.12.2026 — Etappe 1 von
 > Self-Service S0 lief am 02.12.2026 ([`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md),
 > Protokoll im Kopf). Seit `7d595e5` kam nur Doku dazu; die festen Stände gelten unverändert.
 > Ausführbar, sobald Pull Request #8 gemergt ist (Abschnitt 0, Punkt 1). Entscheidungen vom 02.12.2026:
@@ -79,7 +79,7 @@ Entwurf geholt und gemergt (`94aef59`, 11:04 UTC).
 | 5.4 Probe im Browser | nach 11:25 | Rückmeldung des Projektverantwortlichen „sehr gut“; Schalter „Neue Ansicht ausprobieren“ in einem Vertragsende-Vorgang gefunden (Punkte 3/4) | Einzelergebnisse der Punkte 1–10 nicht gemeldet; Punkt 9 (Sachbearbeitung) nicht gemeldet |
 | 5.5 HR Bescheid | nach 5.4 | Mail an das Personalbüro, **Kurzfassung von Claude** statt der Ankündigung aus `pilot-ankuendigung.md` (Kopf, Adressen, Vertragsende-Vorschau, „Text ansehen“, Rückmeldung bis **16.12.2026**, Hinweis auf die Berichtsmail der Wartung) | Versandzeit nicht gemeldet; Bilder nicht angehängt |
 | 6.1 Folgetag | — | **offen** (03.12.2026) | |
-| 6.2 Wartung | — | Ausgangslage `wartung` aus (1.8); Anleitung für „Probelauf jetzt“ und Einschalten gegeben — **Ergebnis bei Redaktionsschluss nicht gemeldet, also offen** | 0, Punkt 6: Pflicht |
+| 6.2 Wartung | 12:33 (13:33) | Ausgangslage `wartung` aus (1.8). „Probelauf jetzt“: „ohne Befund · von Hand · Probelauf · Bericht versendet“; Würde löschen: Versandprotokoll **13**, Lauf-Protokolle **0**, Personalstamm-Protokolle **0** — wie erwartet. Danach **scharf eingeschaltet** (03:30, ohne Probelauf; vom Projektverantwortlichen gemeldet) | Prüfung des ersten Laufs am 03.12.2026 |
 
 **Sicherungen auf dem Server:**
 
@@ -107,12 +107,36 @@ Datenbank bereits geseeded (7 User vorhanden). Seed uebersprungen.
  ✓ Ready in 190ms
 ```
 
+### Nachtrag 02.12.2026: Testfälle im Onboarding und Offboarding gelöscht
+
+Auf Wunsch des Projektverantwortlichen nach dem Deploy: **43 Onboarding-Vorgänge aus der Testphase**
+(Nummernliste beim Projektverantwortlichen und im Log auf dem Server, keine Namen im Repo) samt allem,
+was an ihnen hing, endgültig gelöscht. Vorab nur lesend geprüft: 43 von 43 gefunden, keine Ausgabe,
+kein Austritt und keine Person verknüpft.
+
+| Schritt | Uhrzeit (UTC) | Ergebnis |
+|---|---|---|
+| Sicherung | 12:50 | `backups/vor-testfaelle-loeschen-20261202-1250.sql`, 2.892.656 Bytes, vollständig (eine erste Sicherung von 12:48 liegt daneben; die Prüfung „dump complete“ in den letzten drei Zeilen schlug an, weil `pg_dump` danach noch `\unrestrict` schreibt — nichts gelöscht) |
+| Datenbank, EINE Transaktion | 12:50 | `email_logs` 40 (Mailtexte per Kaskade), `audit_logs` 238, `generated_documents` 55, `individuelle_mails` 1, `dokumenten_versand` 7, `onboarding_processes` 43 (Fragebogen, Modalitäten, Checkliste, Dokumente, Nachforderungen, Abteilungslinks, Ausstattung, Notizen per Kaskade); danach 26 Onboarding-Vorgänge |
+| Dateien im Uploads-Volume | 13:00 | als `nextjs` im Container, nur unter `/app/uploads/<Vorgang>`, `unterlagen/<Nachforderung>`, `individuelle-mails/<Mail>` und Einzeldateien unter `brief-vorlagen-generiert/<Kennung>/`: 14 Ordner und 86 Dateien gelöscht, 34 Einträge ohne Ordner, nichts abgelehnt; Kontrolle danach 0/0; Dateiliste (mit Namen) gelöscht |
+
+Danach ebenso **4 Offboarding-Vorgänge aus der Testphase** (13:07 UTC): Vorschau ohne Dokumente, Mails,
+Vertragsende-, Ausgabe-, Einstellungs- oder Personenbezug; Sicherung
+`backups/vor-testfaelle-offboarding-20261202-1307.sql` (2.499.565 Bytes, vollständig); in EINER Transaktion
+`audit_logs` 25 und `offboarding_processes` 4 (Austrittsdaten, Checkliste, Rückgaben, Abteilungslinks,
+Exit-Interview, Zeugnis-Bewertung per Kaskade), sonst 0; danach 9 Offboarding-Vorgänge. Dateien: keine
+Vorgangsordner vorhanden (13:10 UTC, Probe und Kontrolle: 0 Ordner, 0 Dateien, 4 nicht vorhanden; Dateiliste gelöscht).
+
+Rückweg nur über die Sicherungen von 12:50 bzw. 13:07 und das Uploads-Archiv `uploads-vor-deploy-ux-umbau.tar.gz` (11:18).
+Stolperstein für Sammelblöcke: Sternchen in Shell-Ausdrücken (`${x%% *}`) gingen beim Einfügen verloren —
+Blöcke für den Server ohne `*` in Parameter-Ausdrücken schreiben.
+
 **Ausgangsstand für das nächste Update:** Repo `94aef59` (Merge von PR #8), Code-Stand `7d595e5`;
 Image `hr_portal_credo-app:latest` =
 `sha256:ab4327b364fe4944b15501ebc109f9abee3ee1a269cf9ef3c11b5bd6f57e0a62` (gebaut
 2026-12-02T11:12:00Z), Container `hr-portal-app` angelegt `2026-12-02T11:22:53Z`; Rückfall-Etiketten
 `hr-portal-app:0e1d8de` (`7eb037c5658b`, Stand Etappe 1) und `hr-portal-app:0974b7f` (`64e1319792ff`,
-nur danach); Merker 13; Läufe: fünf eingeschaltet um 07:00, `wartung` bis 6.2 aus; S0 **ruhend**
+nur danach); Merker 13; Läufe: fünf eingeschaltet um 07:00, `wartung` seit 02.12.2026 scharf um 03:30; S0 **ruhend**
 (`mit_schluessel` 0). Ab jetzt fest: nur Stände ausrollen, die `a43aa25`, `0e1d8de` **und** `7d595e5`
 enthalten (CLAUDE.md, „Feste Anker für Deploy und Rückfall“).
 
@@ -1832,7 +1856,7 @@ Das Protokoll hier eintragen (Kopfzeile „Stand“ ergänzen) und nachführen:
 **Stand 02.12.2026 (nach dem Deploy):** Punkt 1 läuft (Rückmeldung bis 16.12.2026); Punkt 2 entfällt;
 Punkt 3: gemessen, die 308-Antwort trägt keinerlei Sicherheitsköpfe, auch nicht von Caddy (5.3);
 Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. Dazu offen aus dem Protokoll:
-6.1 am Folgetag und 6.2 „Wartung“ (Probelauf, dann scharf).
+6.1 am Folgetag (6.2 „Wartung“ am 02.12.2026 erledigt).
 
 10. **Drei Mailvorlagen mit fest eingetipptem `/dashboard`-Link** (1.7): `offboarding-task-completed`,
     `offboarding-created`, `offboarding-completed` (in der Datenbank gespeichert, aktiv). Sie gehen über
