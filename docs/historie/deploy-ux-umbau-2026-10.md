@@ -107,7 +107,7 @@ Datenbank bereits geseeded (7 User vorhanden). Seed uebersprungen.
  ✓ Ready in 190ms
 ```
 
-### Nachtrag 02.12.2026: Testfälle im Onboarding und Offboarding gelöscht
+### Nachtrag 02.12.2026: Testfälle im Onboarding, Offboarding und Vertragsende gelöscht
 
 Auf Wunsch des Projektverantwortlichen nach dem Deploy: **43 Onboarding-Vorgänge aus der Testphase**
 (Nummernliste beim Projektverantwortlichen und im Log auf dem Server, keine Namen im Repo) samt allem,
@@ -127,7 +127,17 @@ Vertragsende-, Ausgabe-, Einstellungs- oder Personenbezug; Sicherung
 Exit-Interview, Zeugnis-Bewertung per Kaskade), sonst 0; danach 9 Offboarding-Vorgänge. Dateien: keine
 Vorgangsordner vorhanden (13:10 UTC, Probe und Kontrolle: 0 Ordner, 0 Dateien, 4 nicht vorhanden; Dateiliste gelöscht).
 
-Rückweg nur über die Sicherungen von 12:50 bzw. 13:07 und das Uploads-Archiv `uploads-vor-deploy-ux-umbau.tar.gz` (11:18).
+Zuletzt **7 Vertragsende-Vorgänge aus der Testphase** samt den **2 Offboardings**, die beim Testen über
+„keine Übernahme“ an zweien davon entstanden waren (beide CANCELLED, ohne Dokumente, Einstellung, Person
+oder Ausgabe). Ein erster Versuch um 13:21 UTC brach am Wächter „Offboarding hängt an einem Vorgang“ ab —
+nichts gelöscht; nach Rückfrage beide Offboardings mitgenommen. Sicherung
+`backups/vor-testfaelle-vertragsende-20261202-1325.sql` (2.409.868 Bytes, vollständig; die gleich große
+von 13:21 liegt daneben); in EINER Transaktion `email_logs` 3, `audit_logs` 33, `generated_documents` 9,
+`dokumenten_versand` 1, `contract_end_processes` 7 (Verlängerungsdaten per Kaskade), `offboarding_processes`
+2; danach 99 Vertragsende- und 7 Offboarding-Vorgänge. Dateien (13:27 UTC): 10 erzeugte Dokumente gelöscht,
+keine Offboarding-Ordner vorhanden, nichts abgelehnt, Kontrolle 0/0, Dateiliste gelöscht.
+
+Rückweg nur über die Sicherungen von 12:50, 13:07 bzw. 13:25 und das Uploads-Archiv `uploads-vor-deploy-ux-umbau.tar.gz` (11:18).
 Stolperstein für Sammelblöcke: Sternchen in Shell-Ausdrücken (`${x%% *}`) gingen beim Einfügen verloren —
 Blöcke für den Server ohne `*` in Parameter-Ausdrücken schreiben.
 

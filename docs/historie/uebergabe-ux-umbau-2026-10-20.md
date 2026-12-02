@@ -24,7 +24,7 @@
 **Nächste Schritte, in dieser Reihenfolge:**
 
 1. ~~6.2 Lauf „Wartung“~~ **erledigt 02.12.2026** (Probelauf wie erwartet, scharf um 03:30). Am selben
-   Tag 43 Onboarding- und 4 Offboarding-Testfälle gelöscht (Nachtrag im Protokoll des Ablaufplans).
+   Tag 43 Onboarding-, 6 Offboarding- und 7 Vertragsende-Testfälle gelöscht (Nachtrag im Protokoll des Ablaufplans).
 2. **6.1 am 03.12.2026** (Abfragen im Plan): gespeicherte Mailtexte, `darf_nicht` `0`,
    `kennung_offen` `0`, „Text ansehen“ an einer Mail von heute; am Folgetag der Wartung „Letzter Lauf“
    ohne „· Probelauf“.
