@@ -32,6 +32,7 @@
  * Palettenklassen, kein Inline-SVG. Anrede „Sie“ (Link-Seite ohne Anmeldung).
  */
 
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 import { useId, useState, type FormEvent } from "react";
 import {
   GRENZEN,
@@ -472,23 +473,8 @@ export function AusstattungSchritt({ sicht, saving, onBack, onNext }: Ausstattun
           />
         ))}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        {/* Nie aus inhaltlichen Gruenden gesperrt (R3) — nur waehrend des Speicherns, wie in jedem Schritt. */}
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      {/* Nie aus inhaltlichen Gruenden gesperrt (R3) — nur waehrend des Speicherns, wie in jedem Schritt. */}
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

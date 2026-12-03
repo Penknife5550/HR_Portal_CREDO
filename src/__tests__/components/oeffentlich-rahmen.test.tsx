@@ -13,9 +13,11 @@
  */
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Fortschritt, fortschrittText } from "@/components/oeffentlich/fortschritt";
 import { FormularRahmen, speicherstandText } from "@/components/oeffentlich/formular-rahmen";
 import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 import { LINK_GRUENDE, LINK_TEXTE } from "@/lib/oeffentliche-links";
 import { axeVerstoesse } from "../hilfen/axe";
 
@@ -107,3 +109,89 @@ describe("LinkZustand", () => {
     expect(await axeVerstoesse(container)).toEqual([]);
   });
 });
+
+describe("Fortschritt", () => {
+  const schritte = ["Persönliche Angaben", "Adresse", "Bank", "Zusammenfassung"].map((titel) => ({ titel }));
+
+  it("nennt den Stand in Worten; die Liste ist zu, bis man sie aufklappt", async () => {
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <Fortschritt schritte={schritte} aktuell={2} erreicht={2} onSprung={() => {}} />
+      </main>,
+    );
+    expect(screen.getByText(fortschrittText(2, schritte))).toHaveTextContent("Schritt 3 von 4 · Bank");
+    const knopf = screen.getByRole("button", { name: "Alle Schritte" });
+    expect(knopf).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("list")).toBeNull();
+    fireEvent.click(knopf);
+    expect(knopf).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("list")).toBeInTheDocument();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("springt nur auf erreichte Schritte; jede Zeile nennt ihren Zustand", () => {
+    const sprung = jest.fn();
+    render(<Fortschritt schritte={schritte} aktuell={1} erreicht={2} onSprung={sprung} />);
+    fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
+    expect(screen.getByTitle("Schritt 1: Persönliche Angaben")).toHaveTextContent("erledigt");
+    expect(screen.getByTitle("Schritt 2: Adresse")).toHaveTextContent("aktuell");
+    expect(screen.getByTitle("Schritt 3: Bank")).toHaveTextContent("begonnen");
+    const gesperrt = screen.getByTitle("Schritt 4: Zusammenfassung — noch nicht erreicht");
+    expect(gesperrt).toBeDisabled();
+    fireEvent.click(screen.getByTitle("Schritt 3: Bank"));
+    expect(sprung).toHaveBeenCalledWith(2);
+  });
+
+  it("gesperrt: nichts anspringbar", () => {
+    const sprung = jest.fn();
+    render(<Fortschritt schritte={schritte} aktuell={2} erreicht={2} onSprung={sprung} gesperrt />);
+    fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
+    expect(screen.getByTitle("Schritt 1: Persönliche Angaben")).toBeDisabled();
+  });
+});
+
+describe("SchrittFuss", () => {
+  it("Weiter sendet das Formular, Zurück ruft die Seite", async () => {
+    const senden = jest.fn((e: React.FormEvent) => e.preventDefault());
+    const zurueck = jest.fn();
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <form onSubmit={senden}>
+          <SchrittFuss onZurueck={zurueck} />
+        </form>
+      </main>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(senden).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Zurück" }));
+    expect(zurueck).toHaveBeenCalledTimes(1);
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("ohne onZurueck kein Zurück", () => {
+    render(<SchrittFuss />);
+    expect(screen.queryByRole("button", { name: "Zurück" })).toBeNull();
+  });
+
+  it("Sperrgrund: sichtbar, am Knopf beschrieben, und der Klick sendet nicht", () => {
+    const senden = jest.fn((e: React.FormEvent) => e.preventDefault());
+    render(
+      <form onSubmit={senden}>
+        <SchrittFuss weiterText="Absenden" sperrGrund="Noch offen: Ort" />
+      </form>,
+    );
+    const knopf = screen.getByRole("button", { name: "Absenden" });
+    expect(knopf).toHaveAttribute("aria-disabled", "true");
+    expect(knopf).toHaveAccessibleDescription("Noch offen: Ort");
+    fireEvent.click(knopf);
+    expect(senden).not.toHaveBeenCalled();
+  });
+
+  it("leerer Sperrgrund sperrt nicht", () => {
+    render(<SchrittFuss sperrGrund="  " />);
+    expect(screen.getByRole("button", { name: "Weiter" })).not.toHaveAttribute("aria-disabled");
+  });
+});
+

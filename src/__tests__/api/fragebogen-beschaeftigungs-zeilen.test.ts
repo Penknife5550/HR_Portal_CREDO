@@ -42,6 +42,9 @@ jest.mock("@/lib/auth", () => ({
 }));
 jest.mock("@/lib/rate-limit", () => ({
   tokenRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfIpRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfLinkRateLimiter: { check: () => ({ allowed: true }) },
+  istEntwurfsAnfrage: (r: Request) => r.headers.get("x-entwurf") === "1",
   getClientIp: () => "203.0.113.7",
   getClientIpOrNull: () => "203.0.113.7",
 }));

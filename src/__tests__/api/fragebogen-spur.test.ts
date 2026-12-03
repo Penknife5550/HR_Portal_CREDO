@@ -20,6 +20,9 @@ const mockPrisma = {
   onboardingProcess: { update: jest.fn(), updateMany: jest.fn() },
   personalData: { findUnique: jest.fn(), upsert: jest.fn() },
   formTemplate: { findUnique: jest.fn() },
+  supervisorData: { findUnique: jest.fn() },
+  unterlagenNachforderung: { findFirst: jest.fn() },
+  dokumentenVersand: { findFirst: jest.fn() },
   child: { deleteMany: jest.fn(), createMany: jest.fn() },
   beschaeftigungsAngabe: { deleteMany: jest.fn(), create: jest.fn() },
   $transaction: jest.fn(),
@@ -32,6 +35,9 @@ jest.mock("@/lib/auth", () => ({
 }));
 jest.mock("@/lib/rate-limit", () => ({
   tokenRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfIpRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfLinkRateLimiter: { check: () => ({ allowed: true }) },
+  istEntwurfsAnfrage: (r: Request) => r.headers.get("x-entwurf") === "1",
   getClientIp: () => "203.0.113.7",
   getClientIpOrNull: () => "203.0.113.7",
 }));
@@ -83,6 +89,9 @@ function putReq(body: Record<string, unknown>): NextRequest {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPrisma.personalData.findUnique.mockResolvedValue(null);
+  mockPrisma.supervisorData.findUnique.mockResolvedValue(null);
+  mockPrisma.unterlagenNachforderung.findFirst.mockResolvedValue(null);
+  mockPrisma.dokumentenVersand.findFirst.mockResolvedValue(null);
   mockPrisma.personalData.upsert.mockResolvedValue({ id: "pd1" });
   mockPrisma.formTemplate.findUnique.mockResolvedValue({
     stepsConfig: null,
@@ -138,6 +147,117 @@ describe("GET: mitarbeiterAbgesendet", () => {
     await laden({ submittedAt: ABGABE });
 
     expect(mockValidate).toHaveBeenCalledWith(TOKEN, { allowSubmitted: true });
+  });
+});
+
+// =============================================
+// GET — Block `stand` fuer die Statusseite (U5b)
+// =============================================
+describe("GET: stand nach der Abgabe", () => {
+  async function laden(teil: Record<string, unknown>) {
+    mockValidate.mockResolvedValue({ valid: true, onboarding: vorgang(teil) });
+    const res = await GET(getReq(), { params: params() });
+    expect(res.status).toBe(200);
+    return res.json();
+  }
+
+  it("fehlt vor der eigenen Abgabe und liest dann nichts dazu", async () => {
+    const daten = await laden({ status: "SUPERVISOR_SUBMITTED" });
+    expect(daten.stand).toBeNull();
+    expect(mockPrisma.supervisorData.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.unterlagenNachforderung.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("vor der Pruefung: eingegangen, Pruefung laeuft, kein erster Arbeitstag", async () => {
+    mockPrisma.supervisorData.findUnique.mockResolvedValue({
+      vertragsbeginn: new Date("2027-01-01T00:00:00Z"),
+      isComplete: true,
+    });
+    const daten = await laden({
+      status: "SUPERVISOR_SUBMITTED",
+      submittedAt: ABGABE,
+      supervisorSubmittedAt: ABGABE,
+    });
+    expect(daten.stand).toEqual({
+      eingegangenAm: ABGABE.toISOString(),
+      geprueft: false,
+      geprueftAm: null,
+      unterlagenVersendetAm: null,
+      ersterArbeitstag: null,
+      nachforderungFrist: null,
+      nachforderungFristVorbei: false,
+    });
+  });
+
+  it("nach der Pruefung: Datum, Paket, erster Arbeitstag nur aus eingereichten Modalitaeten, Frist", async () => {
+    const geprueft = new Date("2026-09-20T08:00:00Z");
+    const paket = new Date("2026-09-21T08:00:00Z");
+    mockPrisma.supervisorData.findUnique.mockResolvedValue({
+      vertragsbeginn: new Date("2027-01-01T00:00:00Z"),
+      isComplete: false,
+    });
+    mockPrisma.unterlagenNachforderung.findFirst.mockResolvedValue({ frist: new Date("2099-10-01T00:00:00Z") });
+    mockPrisma.dokumentenVersand.findFirst.mockResolvedValue({ createdAt: paket });
+    const daten = await laden({
+      status: "REVIEWED",
+      submittedAt: ABGABE,
+      supervisorSubmittedAt: ABGABE,
+      reviewedAt: geprueft,
+    });
+    expect(daten.stand).toMatchObject({
+      geprueft: true,
+      geprueftAm: geprueft.toISOString(),
+      unterlagenVersendetAm: paket.toISOString(),
+      ersterArbeitstag: "2027-01-01",
+      nachforderungFrist: "2099-10-01",
+      nachforderungFristVorbei: false,
+    });
+    // Nur eine Nachforderung, die auf die Person wartet — nicht eine, die HR prueft.
+    expect(mockPrisma.unterlagenNachforderung.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          onboardingId: "ob1",
+          status: "LAUFEND",
+          positionen: { some: { status: { in: ["ANGEFORDERT", "ZURUECKGEWIESEN"] } } },
+        },
+      }),
+    );
+    // Nur Pakete an die Adresse des Vorgangs.
+    expect(mockPrisma.dokumentenVersand.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { modul: "ONBOARDING", refId: "ob1", empfaengerAbweichend: false },
+      }),
+    );
+
+    // Nur zwischengespeicherte Modalitaeten: kein erster Arbeitstag.
+    const ohne = await laden({ status: "REVIEWED", submittedAt: ABGABE, supervisorSubmittedAt: null, reviewedAt: geprueft });
+    expect(ohne.stand.ersterArbeitstag).toBeNull();
+  });
+
+  it("nach der Abgabe gehen keine Angaben der Person mehr hinaus (kein Lesen, kein Entschluesseln)", async () => {
+    mockPrisma.personalData.findUnique.mockResolvedValue({ iban: "DE00", children: [], beschaeftigungsAngaben: [] });
+    const daten = await laden({ status: "SUPERVISOR_PENDING", submittedAt: ABGABE });
+    expect(daten.personalData).toBeNull();
+    expect(mockPrisma.personalData.findUnique).not.toHaveBeenCalled();
+
+    const geprueft = await laden({ status: "REVIEWED", submittedAt: null });
+    expect(geprueft.personalData).toBeNull();
+  });
+
+  it("vor der Abgabe liefert sie die Angaben wie bisher", async () => {
+    mockPrisma.personalData.findUnique.mockResolvedValue({ iban: "DE00", children: [], beschaeftigungsAngaben: [] });
+    const daten = await laden({ status: "SUPERVISOR_SUBMITTED", submittedAt: null });
+    expect(daten.personalData.iban).toBe("DE00");
+  });
+
+  it("scheitert das Lesen des Stands, antwortet die Route trotzdem 200 mit stand null", async () => {
+    const fehler = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.unterlagenNachforderung.findFirst.mockRejectedValue(Object.assign(new Error("x"), { code: "P1001" }));
+    const daten = await laden({ status: "SUPERVISOR_PENDING", submittedAt: ABGABE });
+    expect(daten.stand).toBeNull();
+    expect(daten.mitarbeiterAbgesendet).toBe(true);
+    expect(fehler).toHaveBeenCalledWith("[fragebogen] Stand nicht lesbar:", "P1001");
+    fehler.mockRestore();
   });
 });
 

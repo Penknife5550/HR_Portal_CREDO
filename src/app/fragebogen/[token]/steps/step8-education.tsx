@@ -10,6 +10,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep8Schema, type Step8Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
+import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -17,12 +20,15 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
-export function Step8Education({ data, onNext, onBack, saving, fieldConfig }: StepProps) {
+export function Step8Education({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
   const fc = fieldConfig ?? new FieldConfigHelper(8);
   const schema = useMemo(() => createStep8Schema(fc), [fc]);
   const {
+    watch,
     register,
     handleSubmit,
     formState: { errors },
@@ -37,6 +43,7 @@ export function Step8Education({ data, onNext, onBack, saving, fieldConfig }: St
         undefined,
     },
   });
+  useEntwurf(watch, onEntwurf, { schema });
 
   const onSubmit = (values: Step8Data) => {
     onNext(values as unknown as Record<string, unknown>);
@@ -116,23 +123,7 @@ export function Step8Education({ data, onNext, onBack, saving, fieldConfig }: St
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex justify-between pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

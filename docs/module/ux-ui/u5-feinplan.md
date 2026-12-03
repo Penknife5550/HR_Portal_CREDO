@@ -149,6 +149,22 @@ schmalen Block `stand` (nur Zeitstempel und Ja/Nein, keine Personaldaten darübe
 Ablauftext je Mandant („üblich sind …“) ist im Plan vorgesehen, kommt aber erst, wenn das
 Personalbüro ihn schreibt — bis dahin bleibt die Stelle leer. Frage F3.
 
+**Gebaut (U5b, 03.12.2026, Abweichung vom Plan):** Regeln rein in `src/lib/fragebogen-stand.ts`
+(`fragebogenEingereicht` für Route und Seite, `fragebogenStandBauen`, `fragebogenStationen`),
+Seite `src/app/fragebogen/[token]/status-seite.tsx`. Kein Knopf „Nachreichen“: Der Link einer
+Nachforderung liegt nur als Hash in der Datenbank (Paket 4, Regel 2) — die Seite nennt bei einer
+Nachforderung, die auf die Person wartet (Position angefordert oder zurückgewiesen — nicht, während HR
+Übermitteltes prüft), die Frist und verweist auf die E-Mail; nach Ablauf der Frist ohne „bis zum …“.
+Die Zeile „Unterlagen“ erscheint nur mit einem Dokumentenpaket an die Adresse des Vorgangs
+(`DokumentenVersand`, `empfaengerAbweichend: false`, letzter Versand — nicht das Auslauffeld
+`starterPacketSentAt`), der erste Arbeitstag nur nach der Prüfung und nur aus eingereichten
+Modalitäten. `stand` wird nur nach der Abgabe gelesen; scheitert das Lesen, ist er `null`, und die
+Seite zeigt die schlichte Fertig-Karte. COMPLETED erreicht die Seite nicht: Der Link eines
+abgeschlossenen Vorgangs antwortet wie bisher 410.
+Nach der Abgabe liefert der GET außerdem keine Angaben der Person mehr (`personalData: null`, weder
+gelesen noch entschlüsselt) — vorher gingen bis zum Ablauf des Links alle Angaben samt IBAN,
+SV-Nummer und Steuer-ID hinaus, obwohl die Seite sie nicht zeigte.
+
 ### 4.6 Feldweises Speichern (U5b)
 
 Fragebogen und Modalitäten speichern entprellt (1 s) nach jeder Änderung über den bestehenden
@@ -158,6 +174,21 @@ Seite (`pagehide`) ein offener Stand noch gesendet. Die Rückfrage „Eingaben g
 entfällt. Die Schritte arbeiten mit React Hook Form; angeschlossen wird über `watch` im Formular.
 Gates und Spuren-Abgleich bleiben, die Bremsen der PUT-Routen werden vorher geprüft (ein Feld
 = ein PUT je Sekunde). Frage F4.
+
+**Gebaut (U5b, Abweichung vom Plan):** Feldweise speichern nur die Schritte, deren Eingaben ganz
+in React Hook Form liegen — Persönliche Angaben, Adresse, Bank, Steuer, Ausbildung
+(`ENTWURF_SCHRITTE` in `src/app/fragebogen/[token]/entwurf.ts`, Wächter
+`fragebogen-entwurf.test.ts`: kein `useState` in diesen Dateien). Dort springt die Leiste ohne
+Rückfrage, die Eingabe gilt sofort lokal und geht ohne `currentStep` hinaus. Die übrigen Schritte
+behalten „Weiter“ und die Rückfrage: Sozialversicherung (Kinderzeilen in eigenem Zustand),
+Beschäftigung (die gesendeten Kategorien LÖSCHEN beim Server Zeilen — ein halber Stand dürfte nie
+hinaus), Masern, Rente (`rvEntscheidungAm` und `rvMerkblattGelesenAm` setzt der Server beim
+Speichern als Nachweis) und die Zusammenfassung. Pause 1,5 s statt 1 s: Die PUT-Route teilt sich
+die Bremse `tokenRateLimiter` (20 je Minute und IP); ein 429, ein Netzfehler oder ein 5xx
+behält den Stand und versucht es nach 10 s erneut, der Kopf zeigt bis dahin „Nicht gespeichert“.
+Ein 400 (etwa ein geleerter Pflichtname, eine halbe IBAN) lässt die bemängelten Felder weg und
+schickt den Rest; geprüft werden sie bei „Weiter“. „Weiter“ verwirft Gesammeltes und wartet eine
+laufende Sendung ab, damit nie ein älterer Stand nach einem neueren ankommt. Modalitäten folgen.
 
 ## 5. Betroffene Dateien (U5a)
 
@@ -223,3 +254,11 @@ es Rückfragen einordnen kann.
 |---|---|
 | 02.12.2026 | Inventur der 17 Seiten, Feinplan; F1–F4 entschieden, Branch `ux-u5` |
 | 02.12.2026 | **U5a gebaut:** Bausteine in `src/components/oeffentlich/` (`FormularRahmen`, `LinkZustand`, `KontaktAnbieter`/`kontakt-layout`), Katalog `oeffentliche-links.ts`, `oeffentlicher-kontakt.ts`; je Route ein `layout.tsx` (16), Zustände aller Seiten außer Verify umgestellt (Verify: `h1` steckt im Kopf mit dem Prüfcode, kommt mit U5d); CREDO-Linie auf Marken-Tokens; Vertragsformular `BestaetigungsDialog`; Kontoeinrichtung und Elternzeit-Leitung im Rahmen; BEM-Einwilligung ohne Hex/Palette. Sperrklinke gesunken (confirm 27, hexKlasse 161, hexStyle 0, palette 1332, svg 126). Wächter `oeffentliche-links-waechter.test.ts`. `npm run pruefen` (274 Suiten, 8671 Tests) und `npm run build` grün. Offen: Browserprobe `scripts/ux-abnahme-u5.js`, Bilder. `Fortschritt` (4.1) kommt mit U5b, nicht schon in U5a. |
+| 02.12.2026 | **U5b, Teil 1:** Baustein `Fortschritt` (Balken, „Schritt x von y · Titel“, aufklappbar „Alle Schritte“ mit Zustand je Zeile in Worten) ersetzt die Schrittpillen in Fragebogen und Modalitäten; beide im `FormularRahmen` mit Speicherstand und Uhrzeit, Schrittitel ist die `h1`, Fehler als angesagter `Hinweis`; Modalitäten mit `BestaetigungsDialog` „Verbindlich absenden“. Sperrklinke gesunken (Überlagerung 28, hexKlasse 159, palette 1320, svg 122). |
+| 02.12.2026 | **U5b, Teil 2:** feldweises Speichern im Fragebogen für fünf Schritte (4.6, Abweichung dort). Tests der Schrittleiste auf das neue Verhalten umgeschrieben (Sprung nimmt mit, Pause, Sammeln, 400 ohne bemängelte Felder, 429 mit Wiederholung, „Weiter“ ersetzt, Zurück); die Rückfrage bleibt in der Sozialversicherung belegt. |
+| 02.12.2026 | **U5b, Teil 3:** Baustein `SchrittFuss` (`src/components/oeffentlich/schritt-fuss.tsx`): „Zurück“ und „Weiter“ kleben am unteren Rand, ein `sperrGrund` sperrt „Weiter“ (`aria-disabled`, fokussierbar) und steht als Text daneben, per `aria-describedby` am Knopf; alle Fragebogen-Schritte nutzen ihn (der Rahmen der Schrittkarte hat dafür kein `overflow-hidden` mehr). Zusammenfassung: Abschnitte als `Gruppe`/`Zeile` ohne die alten Ziffern, je mit „<Abschnitt> ändern“ (nur für Schritte der Vorlage, die schon erreicht sind); Absenden mit „Noch offen: Ort, Erklärung bestätigen, Datenschutz zustimmen“ — fehlende Pflichtunterlagen sperren bewusst nicht (der Klick nennt sie einzeln, Rentenbefreiung mit eigenem Hinweis); Rückfrage als `BestaetigungsDialog` „Jetzt absenden“; Einleitung und Kasten „Diese Nachweise fehlen noch“ als `Hinweis`. Rückfrage vor dem Sprung ebenfalls als `BestaetigungsDialog` (Text ohne das falsche „erst mit Weiter“), Sperrgrund in eigener Zeile über den Knöpfen. Sperrklinke gesunken (Überlagerung 26, hexKlasse 153, palette 1315, svg 121). Erklärung und Datenschutz behalten vorerst ihr Innenleben (offen in U5b). |
+| 03.12.2026 | **U5b, Teil 4:** „Erklärung des Arbeitnehmers“ und „Datenschutzerklärung und Einwilligung“ als `Gruppe`/`Zeile`; Ort als `Textfeld` (Hilfe „Gehört zu Ihrer Unterschrift. Das Datum setzt das Portal beim Absenden.“ statt des gestrichelten Datumsfelds); Haken mit `accent-action`; Meldungen des Absendeversuchs als angesagter `Hinweis`. Wortlaut der Erklärung unverändert (versioniert, Unterschriftsersatz, Test hält die Abschnitte gegen `AKTUELLE_ERKLAERUNG`); Datenschutztext inhaltlich unverändert, nur Umlaute statt ae/oe/ue. Nebenbei: Auswahl „Dokumentenart“ der Upload-Karte mit ihrem Label verbunden (axe `select-name`). Sperrklinke: svg 120. |
+| 03.12.2026 | **U5b, Teil 5:** Statusseite nach der Abgabe (Abschnitt 4.5): `GET /api/fragebogen/[token]` liefert nach der eigenen Abgabe den Block `stand` (Zeitstempel, Kalendertage, Ja/Nein); Seite mit Stationen als `Gruppe`/`Zeile` und `Statuspille` („läuft“ / „erledigt am …“), Hinweis auf eine laufende Nachforderung mit Frist. Tests: `fragebogen-stand.test.ts`, `fragebogen-spur.test.ts`, `link-seiten-eingereicht.test.tsx` (axe). |
+| 03.12.2026 | **U5b, Teil 6 — Modalitäten:** `page.tsx` (1851 Zeilen) reine Verschiebung in `steps/stelle.tsx`, `arbeitszeit.tsx`, `verguetung.tsx`, `zusatz.tsx`, `zusammenfassung.tsx` und `hilfen.tsx` (gemeinsame Hilfen; Seite jetzt 369 Zeilen). Fußleiste `SchrittFuss` in allen Schritten samt „Ausstattung & Zugänge“ (`overflow-hidden` der Karte entfernt, Innenabstand am Handy p-4); bei den Kostenstellen sichtbarer Sperrgrund „Die Anteile der Kostenstellen müssen zusammen genau 100 % ergeben.“; Zusammenfassung „Verbindlich absenden“ ohne Hex-Grün. Feldweises Speichern für Stelle, Arbeitszeit, Vergütung — die Mechanik liegt jetzt EINMAL in `src/components/oeffentlich/entwurf-speicher.ts` (`useEntwurfSpeicher`, `useEntwurf`), der Fragebogen nutzt denselben Baustein (Verhalten unverändert). „Zusätzliche Angaben“ (Kostenstellen-Zeilen, `[]` löscht) und „Ausstattung“ (eigene Tabellen) speichern weiter erst mit „Weiter“. Bekannt, unverändert: Der Sprung zurück über „Alle Schritte“ verwirft in diesen beiden Schritten Ungesendetes ohne Rückfrage (wie vorher). Tests `modalitaeten-entwurf.test.tsx`, Sperrgrund in `modalitaeten-kostenstellen.test.tsx`. Sperrklinke: hexKlasse 151. |
+| 03.12.2026 | **U5b, Teil 7 — Nacharbeit nach der Browserprobe:** Statusseite: Erledigtes als Text mit Haken im Textfluss statt als Pille (am Handy brach „erledigt am …“ in der Pille um), „läuft“ bleibt Pille. Erklärung: Aufzählung in `ink` wie der Fließtext. Kostenstellen der Modalitäten in den Bausteinen (`Textfeld` mit verknüpfter Beschriftung — vorher Beschriftungen ohne `htmlFor` —, `Button`, `Hinweis`, Summe mit Symbol statt nur Farbe, „Entfernen“ nennt die Zeile); `Textfeld` kennt dafür `type="number"`. axe über den Block in `modalitaeten-kostenstellen.test.tsx`. Sperrklinke: palette 1314. Danach die übrigen Felder des Schritts als Gruppe „Vertragliche Regelungen“ (Probezeit mit „Dauer in Monaten“, Urlaubstage als `Textfeld`, Ankreuzfelder in `action` mit Fehler über `aria-describedby`, Zusatzvereinbarungen mit verknüpfter Beschriftung, Sammelfehler als `Hinweis`); axe über den ganzen Schritt. |
+| 03.12.2026 | **U5b, Teil 8 — Befunde aus dem Code-Review des Zweigs:** (1) Feldweises Speichern prüft jedes Feld vor dem Senden gegen das Schema des Schritts (`ungueltigeFelder`): Eine halbe IBAN oder ein geleertes Pflichtfeld geht nie hinaus. Ein schon durchlaufener Schritt speichert nur als Ganzes (`ganzOderGar`), sonst führte ein Sprung an seiner Prüfung vorbei. Ein Sprung bzw. „Zurück“ mit Zurückgehaltenem fragt nach („Eingaben auf dieser Seite gehen verloren“), in Fragebogen und Modalitäten. Was der Server bemängelt, wird lokal zurückgesetzt, der Kopf meldet „Nicht alles gespeichert“; bis zu drei Runden nach einem 400. (2) Ein Generationszähler verhindert, dass ein Wiederholungsversuch von vor „Weiter“ den neueren Stand überschreibt. (3) Entwürfe tragen den Kopf `x-entwurf: 1` und haben eigene Bremsen (`entwurfIpRateLimiter` 120/min vor dem Token, `entwurfLinkRateLimiter` 30/min je Vorgang), damit sie hinter einer gemeinsamen IP „Weiter“ und Absenden nichts wegnehmen; der Server ignoriert `currentStep` bei Entwürfen. (4) BEM-Einwilligung: Knöpfe aus `Button`, Felder ohne `credo-blau`. „Zurück“ in den Modalitäten speichert abhängige Felder (befristet → Ende) wie gehabt für den Schritt, auf dem die Person steht — bewusst. |

@@ -318,3 +318,21 @@ describe("aufraeumSchwelleFuer", () => {
     );
   });
 });
+
+describe("Entwuerfe des feldweisen Speicherns (Kopf x-entwurf)", () => {
+  it("erkennt den Kopf nur mit dem Wert 1", async () => {
+    const { istEntwurfsAnfrage } = await import("@/lib/rate-limit");
+    const mit = (wert?: string) =>
+      new Request("http://localhost/x", { method: "PUT", headers: wert ? { "x-entwurf": wert } : {} });
+    expect(istEntwurfsAnfrage(mit("1"))).toBe(true);
+    expect(istEntwurfsAnfrage(mit())).toBe(false);
+    expect(istEntwurfsAnfrage(mit("0"))).toBe(false);
+  });
+
+  it("verbraucht die Bremse der Token-Routen nicht", async () => {
+    const { entwurfIpRateLimiter, tokenRateLimiter } = await import("@/lib/rate-limit");
+    const ip = "203.0.113.77";
+    for (let i = 0; i < 100; i++) expect(entwurfIpRateLimiter.check(ip).allowed).toBe(true);
+    expect(tokenRateLimiter.check(ip).allowed).toBe(true);
+  });
+});

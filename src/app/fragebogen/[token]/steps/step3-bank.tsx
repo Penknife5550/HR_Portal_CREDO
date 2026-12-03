@@ -11,6 +11,27 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep3Schema, type Step3Data } from "@/lib/validations/personal-data";
 import { formatIBAN } from "@/lib/utils/iban-validator";
 import { FieldConfigHelper } from "@/lib/field-definitions";
+import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
+
+/** Was gespeichert wird — bei „Weiter" und beim feldweisen Speichern. */
+function bankNutzlast(values: Partial<Step3Data>): Record<string, unknown> {
+  // Angezeigt wird in Vierergruppen, gespeichert wird ohne Trennzeichen.
+  //
+  // Die Formatierung blaeht eine 34-stellige IBAN auf 42 Zeichen auf. Der
+  // Server laesst hoechstens 34 durch (`fragebogenFieldsSchema`) — auf einem
+  // maltesischen (31) oder russischen (33) Konto scheiterte der Schritt also
+  // an einer IBAN, die er selbst so hingeschrieben hatte. Zudem liegt die
+  // IBAN verschluesselt in der Akte: Ein Vergleich trifft sonst nicht die
+  // Nummer, sondern deren Schreibweise.
+  const iban = (values.iban ?? "").replace(/[\s-]/g, "").toUpperCase();
+  // Ein voller BIC hat 11 Zeichen — genau die Grenze. Ein aus dem
+  // Online-Banking mitkopiertes Leerzeichen sprengt sie, ist aber im Feld
+  // nicht zu sehen.
+  const bic = (values.bic ?? "").replace(/\s/g, "").toUpperCase();
+  return { ...values, iban, bic };
+}
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -18,14 +39,17 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
-export function Step3Bank({ data, onNext, onBack, saving, fieldConfig }: StepProps) {
+export function Step3Bank({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
   // Siehe step2-address.tsx: Ohne useMemo waere `fc` bei jedem Rendern ein
   // neues Objekt und das Schema damit nie stabil.
   const fc = useMemo(() => fieldConfig ?? new FieldConfigHelper(3), [fieldConfig]);
   const schema = useMemo(() => createStep3Schema(fc), [fc]);
   const {
+    watch,
     register,
     handleSubmit,
     setValue,
@@ -39,6 +63,7 @@ export function Step3Bank({ data, onNext, onBack, saving, fieldConfig }: StepPro
       accountHolder: (data.accountHolder as string) || "",
     },
   });
+  useEntwurf(watch, onEntwurf, { schema, nutzlast: bankNutzlast });
 
   // IBAN automatisch formatieren (Grossbuchstaben, Leerzeichen alle 4 Zeichen)
   function handleIbanChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -46,22 +71,7 @@ export function Step3Bank({ data, onNext, onBack, saving, fieldConfig }: StepPro
     setValue("iban", formatted, { shouldValidate: false });
   }
 
-  const onSubmit = (values: Step3Data) => {
-    // Angezeigt wird in Vierergruppen, gespeichert wird ohne Trennzeichen.
-    //
-    // Die Formatierung blaeht eine 34-stellige IBAN auf 42 Zeichen auf. Der
-    // Server laesst hoechstens 34 durch (`fragebogenFieldsSchema`) — auf einem
-    // maltesischen (31) oder russischen (33) Konto scheiterte der Schritt also
-    // an einer IBAN, die er selbst so hingeschrieben hatte. Zudem liegt die
-    // IBAN verschluesselt in der Akte: Ein Vergleich trifft sonst nicht die
-    // Nummer, sondern deren Schreibweise.
-    const iban = (values.iban ?? "").replace(/[\s-]/g, "").toUpperCase();
-    // Ein voller BIC hat 11 Zeichen — genau die Grenze. Ein aus dem
-    // Online-Banking mitkopiertes Leerzeichen sprengt sie, ist aber im Feld
-    // nicht zu sehen.
-    const bic = (values.bic ?? "").replace(/\s/g, "").toUpperCase();
-    onNext({ ...values, iban, bic } as unknown as Record<string, unknown>);
-  };
+  const onSubmit = (values: Step3Data) => onNext(bankNutzlast(values));
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -165,23 +175,7 @@ export function Step3Bank({ data, onNext, onBack, saving, fieldConfig }: StepPro
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex justify-between pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

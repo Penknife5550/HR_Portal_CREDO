@@ -16,12 +16,23 @@ import {
   mitarbeiterAbgesendet,
   mitarbeiterName,
   MITARBEITER_NEUTRAL,
+  vorgesetzteAbgesendet,
 } from "@/lib/onboarding-spuren";
+import { fragebogenEingereicht, fragebogenStandBauen, type FragebogenStand } from "@/lib/fragebogen-stand";
+import { heuteInBerlin } from "@/lib/kalendertag";
+import { fehlerKennung } from "@/lib/fehler-kennung";
 import { statusAbgleichen } from "@/lib/onboarding-status-abgleich";
 import type { StatusAbgleich } from "@/lib/onboarding-status-abgleich";
 import { triggerN8nWebhook } from "@/lib/n8n";
 import { encrypt, decrypt, isEncryptionConfigured } from "@/lib/encryption";
-import { tokenRateLimiter, getClientIp, getClientIpOrNull } from "@/lib/rate-limit";
+import {
+  tokenRateLimiter,
+  entwurfIpRateLimiter,
+  entwurfLinkRateLimiter,
+  istEntwurfsAnfrage,
+  getClientIp,
+  getClientIpOrNull,
+} from "@/lib/rate-limit";
 import {
   computeMissingRequiredDocuments,
   fehlendeNachreichbareDokumente,
@@ -280,7 +291,7 @@ export async function GET(
 
   const { token } = await params;
 
-  // GET erlaubt auch nach der eigenen Abgabe (Anzeige der eingereichten Daten)
+  // GET erlaubt auch nach der eigenen Abgabe — dann fuer die Statusseite.
   const result = await validateMagicToken(token, { allowSubmitted: true });
   if (!result.valid) {
     return NextResponse.json(
@@ -291,8 +302,14 @@ export async function GET(
 
   const onboarding = result.onboarding!;
 
-  // PersonalData mit Kindern laden
-  const personalData = await prisma.personalData.findUnique({
+  // Nach der Abgabe zeigt die Seite nur noch die Statusseite. Die Angaben der
+  // Person (IBAN, SV-Nummer, Steuer-ID entschluesselt) gehen dann nicht mehr
+  // hinaus: Ein weitergeleiteter oder mitgelesener Link verriete sie sonst
+  // bis zum Ablauf, obwohl niemand sie mehr braucht.
+  const eingereicht = fragebogenEingereicht(mitarbeiterAbgesendet(onboarding), onboarding.status);
+
+  // PersonalData mit Kindern laden (nur, solange der Fragebogen offen ist)
+  const personalData = eingereicht ? null : await prisma.personalData.findUnique({
     where: { onboardingId: onboarding.id },
     include: {
       children: { orderBy: { orderIndex: "asc" } },
@@ -309,6 +326,54 @@ export async function GET(
   });
   const stepsConfig = onboarding.formTemplateSnapshot ?? formTemplate?.stepsConfig ?? null;
   const requiredDocuments = pflichtDokumenteAusVorlage(formTemplate);
+
+  // Statusseite nach der Abgabe (U5b, src/lib/fragebogen-stand.ts): nur
+  // Zeitstempel und Kalendertage, gelesen erst, wenn sie gebraucht werden.
+  // Scheitert das Lesen, bleibt `stand` null — die Seite zeigt dann die
+  // schlichte Fertig-Karte statt einer Fehlerseite.
+  let stand: FragebogenStand | null = null;
+  if (eingereicht) {
+    try {
+      const [modalitaeten, nachforderung, paket] = await Promise.all([
+        prisma.supervisorData.findUnique({
+          where: { onboardingId: onboarding.id },
+          select: { vertragsbeginn: true, isComplete: true },
+        }),
+        // Nur eine Nachforderung, die auf die Person WARTET: Nach dem
+        // Uebermitteln bleibt sie LAUFEND, bis HR jede Unterlage geprueft hat.
+        prisma.unterlagenNachforderung.findFirst({
+          where: {
+            onboardingId: onboarding.id,
+            status: "LAUFEND",
+            positionen: { some: { status: { in: ["ANGEFORDERT", "ZURUECKGEWIESEN"] } } },
+          },
+          select: { frist: true },
+        }),
+        // Nur ein Paket an die Adresse des Vorgangs zaehlt als „an Sie verschickt".
+        prisma.dokumentenVersand.findFirst({
+          where: { modul: "ONBOARDING", refId: onboarding.id, empfaengerAbweichend: false },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
+        }),
+      ]);
+      const modalitaetenEingereicht = vorgesetzteAbgesendet({
+        status: onboarding.status,
+        supervisorSubmittedAt: onboarding.supervisorSubmittedAt,
+        supervisorData: modalitaeten,
+      });
+      stand = fragebogenStandBauen({
+        status: onboarding.status,
+        submittedAt: onboarding.submittedAt,
+        reviewedAt: onboarding.reviewedAt,
+        paketVersendetAm: paket?.createdAt ?? null,
+        vertragsbeginn: modalitaetenEingereicht ? (modalitaeten?.vertragsbeginn ?? null) : null,
+        nachforderungFrist: nachforderung?.frist ?? null,
+        heute: heuteInBerlin(),
+      });
+    } catch (err) {
+      console.error("[fragebogen] Stand nicht lesbar:", fehlerKennung(err));
+    }
+  }
 
   return NextResponse.json({
     onboardingId: onboarding.id,
@@ -335,6 +400,7 @@ export async function GET(
     // abgesendet, stand er frueher auf SUPERVISOR_SUBMITTED, und die Person sah
     // „bereits eingereicht", obwohl sie nichts abgesendet hatte.
     mitarbeiterAbgesendet: mitarbeiterAbgesendet(onboarding),
+    stand,
     stepsConfig, // Feld-Konfiguration für den Fragebogen
     requiredDocuments, // Pflicht-Dokumente (pro Vorlage konfigurierbar)
     personalData: personalData
@@ -387,9 +453,12 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
-  // Rate-Limiting
+  // Rate-Limiting. Entwuerfe des feldweisen Speicherns (Kopf `x-entwurf`)
+  // haben eigene Eimer (rate-limit.ts, `entwurfIpRateLimiter`), damit sie
+  // „Weiter" und dem Absenden hinter einer gemeinsamen IP nichts wegnehmen.
+  const entwurf = istEntwurfsAnfrage(request);
   const clientIp = getClientIp(request);
-  const rlCheck = tokenRateLimiter.check(clientIp);
+  const rlCheck = (entwurf ? entwurfIpRateLimiter : tokenRateLimiter).check(clientIp);
   if (!rlCheck.allowed) {
     return NextResponse.json(
       { error: "Zu viele Anfragen. Bitte warten Sie." },
@@ -408,7 +477,17 @@ export async function PUT(
   }
 
   const onboarding = result.onboarding!;
+  if (entwurf && !entwurfLinkRateLimiter.check(onboarding.id).allowed) {
+    return NextResponse.json(
+      { error: "Zu viele Anfragen. Bitte warten Sie." },
+      { status: 429 }
+    );
+  }
   const body = await request.json();
+  // Ein Entwurf wechselt nie den Schritt — der bleibt bei „Weiter".
+  if (entwurf && body && typeof body === "object") {
+    delete (body as Record<string, unknown>).currentStep;
+  }
 
   // Serverseitige Zod-Validierung
   const parsed = fragebogenFieldsSchema.safeParse(body);

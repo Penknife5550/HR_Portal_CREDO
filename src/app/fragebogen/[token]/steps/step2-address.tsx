@@ -18,6 +18,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep2Schema, type Step2Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
+import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -25,9 +28,11 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
-export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: StepProps) {
+export function Step2Address({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
   // Der Rueckfall darf nicht bei jedem Tastendruck ein neues Helfer-Objekt
   // bauen — sonst haengt das Schema unten an einer Kennung, die sich staendig
   // aendert, und wird bei jedem Rendern neu gebaut.
@@ -39,6 +44,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: Step
   // Feld leer durch.
   const schema = useMemo(() => createStep2Schema(fc), [fc]);
   const {
+    watch,
     register,
     handleSubmit,
     formState: { errors },
@@ -55,6 +61,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: Step
       emailPrivate: (data.emailPrivate as string) || "",
     },
   });
+  useEntwurf(watch, onEntwurf, { schema });
 
   const onSubmit = (values: Step2Data) => {
     onNext(values as unknown as Record<string, unknown>);
@@ -213,23 +220,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig }: Step
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex justify-between pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

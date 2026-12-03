@@ -203,14 +203,14 @@ async function absenden() {
   for (const haken of screen.getAllByRole("checkbox")) {
     fireEvent.click(haken);
   }
-  const knopf = screen.getByText(
-    "Fragebogen verbindlich absenden",
-  ) as HTMLButtonElement;
+  const knopf = screen.getByRole("button", { name: "Verbindlich absenden" });
   // Waere er gesperrt, ginge der Klick ins Leere und der Test bewiese das
-  // Gegenteil dessen, was er behauptet.
-  expect(knopf.disabled).toBe(false);
+  // Gegenteil dessen, was er behauptet. Gesperrt heisst seit U5b
+  // `aria-disabled` mit dem Grund daneben („Noch offen: …").
+  expect(knopf.getAttribute("aria-disabled")).not.toBe("true");
+  expect(screen.queryByText(/^Noch offen:/)).toBeNull();
   fireEvent.click(knopf);
-  fireEvent.click(await screen.findByText("Ja, jetzt absenden"));
+  fireEvent.click(await screen.findByRole("button", { name: "Jetzt absenden" }));
 }
 
 beforeEach(() => {

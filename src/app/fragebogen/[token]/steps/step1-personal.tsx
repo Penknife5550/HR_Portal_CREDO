@@ -21,6 +21,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep1Schema, type Step1Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { zahlenFeld, zahlOderNull } from "@/lib/formular-zahlen";
+import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -28,6 +31,8 @@ interface StepProps {
   onBack: () => void;
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
+  /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
 /**
@@ -76,7 +81,7 @@ function JaNein({
   );
 }
 
-export function Step1Personal({ data, onNext, saving, fieldConfig }: StepProps) {
+export function Step1Personal({ data, onNext, saving, fieldConfig, onEntwurf }: StepProps) {
   const fc = fieldConfig ?? new FieldConfigHelper(1);
   const schema = useMemo(() => createStep1Schema(fc), [fc]);
   const {
@@ -118,6 +123,7 @@ export function Step1Personal({ data, onNext, saving, fieldConfig }: StepProps) 
       disabilityDegree: zahlOderNull(data.disabilityDegree),
     },
   });
+  useEntwurf(watch, onEntwurf, { schema });
 
   const severelyDisabled = watch("severelyDisabled");
   const aufenthaltstitelErforderlich = watch("aufenthaltstitelErforderlich");
@@ -493,16 +499,7 @@ export function Step1Personal({ data, onNext, saving, fieldConfig }: StepProps) 
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex justify-end pt-4">
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss laedt={saving} />
     </form>
   );
 }

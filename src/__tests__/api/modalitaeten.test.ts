@@ -41,6 +41,9 @@ jest.mock("@/lib/auth", () => ({
 }));
 jest.mock("@/lib/rate-limit", () => ({
   tokenRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfIpRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfLinkRateLimiter: { check: () => ({ allowed: true }) },
+  istEntwurfsAnfrage: (r: Request) => r.headers.get("x-entwurf") === "1",
   getClientIp: () => "127.0.0.1",
   // Vorsorglich mitgemockt, obwohl die hier getesteten Routen heute nur
   // `getClientIp` nutzen: Dieser Mock ersetzt das GANZE Modul. Stellt jemand
@@ -273,6 +276,18 @@ describe("PUT – Zweckbefristung", () => {
     await PUT(req("PUT", { wochenstunden: 30, currentStep: 2 }), { params: params() });
 
     expect(savedData()).toEqual({ wochenstunden: 30, currentStep: 2 });
+  });
+
+  it("ein Entwurf (Kopf x-entwurf) wechselt nie den Schritt", async () => {
+    const anfrage = new NextRequest(`http://localhost:3000/api/modalitaeten/${TOKEN}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", "x-entwurf": "1" },
+      body: JSON.stringify({ wochenstunden: 30, currentStep: 4 }),
+    });
+    const res = await PUT(anfrage, { params: params() });
+
+    expect(res.status).toBe(200);
+    expect(savedData()).toEqual({ wochenstunden: 30 });
   });
 });
 
