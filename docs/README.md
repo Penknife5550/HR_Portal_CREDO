@@ -9,6 +9,7 @@ Markdown-Dateien sind Entwickler-Dokumentation.
 |---|---|
 | [handbuch/handbuch.html](handbuch/handbuch.html) | Einsteiger-Handbuch für HR mit Screenshots |
 | [handbuch/bem-handbuch.html](handbuch/bem-handbuch.html) | Handbuch zum BEM-Modul |
+| [handbuch/vertragsende-neu.html](handbuch/vertragsende-neu.html) | **Vertragsende: Was ist neu? (03.12.2026)** — die neue Seite von oben nach unten, „Wo finde ich …?“ alt → neu |
 
 Die Screenshots liegen in `handbuch/screenshots/` und werden relativ aus `handbuch.html` geladen —
 beim Verschieben müssen Handbuch und Bildordner zusammenbleiben.

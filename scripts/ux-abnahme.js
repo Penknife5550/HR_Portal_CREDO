@@ -20,15 +20,14 @@
  *       den Kopf aendern — U1: alter Kopf 72 px).
  *
  *   vertragsende [zielordner]
- *       Pilot Vertragsende (Feinplan Abschnitt 7, Punkt 3): die NEUE
- *       Detailseite (Cookie `ansicht-vertragsende=neu`) fuer die Testvorgaenge
+ *       Vertragsende (Feinplan Pilot, Abschnitt 7, Punkt 3): die
+ *       Detailseite fuer die Testvorgaenge
  *       VE-<Jahr>-<Kuerzel>-T01 … T10 aus scripts/vertragsende-testdaten.js.
  *       Je Vorgang JPEG (Qualitaet 80): 1440×900 ganze Seite
  *       (`pilot-t01-1440.jpg`), 1366×768 sichtbarer Bereich (`…-1366.jpg`)
  *       und ganze Seite (`…-1366-ganz.jpg`), 390×844 ganze Seite
- *       (`…-390.jpg`). Fuer T04 dazu die ALTE Ansicht (ohne Cookie) in 1440
- *       (ganze Seite) und 1366 (sichtbar): `pilot-t04-alt-….jpg`.
- *       Gemessen wird bei 1366×768, wie weit Kopf, Schalterzeile, Seitenkopf,
+ *       (`…-390.jpg`).
+ *       Gemessen wird bei 1366×768, wie weit Kopf, Seitenkopf,
  *       Prozessleiste und Hinweise bis zur Unterkante der Reiterleiste
  *       reichen (Ziel des Plans: hoechstens ein Drittel = 256 px). Geprueft
  *       je Lage und Breite: genau eine h1, keine Konsolenfehler, bei 390 px
@@ -194,19 +193,6 @@ async function seiten(ziel) {
 const TEST_VERTRAGSENDE = /^VE-\d{4}-.+-T(\d{2})$/;
 /** Ziel des Plans: Kopf, Leiste und Reiter hoechstens ein Drittel von 768 px. */
 const DRITTEL_1366 = 256;
-/** Der Vorgang, dessen ALTE Ansicht zum Vergleich mit abgelegt wird. */
-const VERGLEICH_ALT = "T04";
-
-/**
- * Setzt oder loescht den Cookie der Ansicht — so wie der Schalter der Seite
- * (`ansichtCookieZeile`, src/lib/ansicht.ts: „alt" loescht den Cookie).
- */
-async function ansichtSetzen(seite, neu) {
-  await seite.evaluate((zeile) => {
-    document.cookie = zeile;
-  }, neu ? "ansicht-vertragsende=neu; Max-Age=31536000; Path=/; SameSite=Lax" : "ansicht-vertragsende=; Max-Age=0; Path=/; SameSite=Lax");
-}
-
 /** Die Testvorgaenge T01 … T10 ueber die Liste der Schnittstelle, nach Nummer sortiert. */
 async function testvorgaengeFinden(seite) {
   const antwort = await seite.evaluate(async () => {
@@ -250,7 +236,6 @@ function seiteLesen(seite) {
     // Erster `header` = Portal-Kopf (layout.tsx); der Seitenkopf ist der `header` um die h1.
     const portalKopf = document.querySelector("header");
     const seitenkopf = titel ? titel.closest("header") : null;
-    const schalter = document.querySelector('aside[aria-label="Ansicht dieser Seite"]');
     // Hinweise zwischen Leiste und Reiterleiste (nicht die in einem Reiter).
     const hinweise =
       leiste && reiter
@@ -264,7 +249,6 @@ function seiteLesen(seite) {
       breite: document.documentElement.scrollWidth,
       fenster: window.innerWidth,
       kopf: unten(portalKopf),
-      schalter: unten(schalter),
       seitenkopf: unten(seitenkopf),
       leiste: unten(leiste),
       hinweise: hinweise.length,
@@ -298,20 +282,12 @@ async function vertragsende(ziel) {
     await seite.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await anmelden(seite);
     const vorgaenge = await testvorgaengeFinden(seite);
-    await ansichtSetzen(seite, true);
 
-    const oeffnen = async (vorgang, breite, neu) => {
+    const oeffnen = async (vorgang, breite) => {
       await seite.setViewport({ width: breite.width, height: breite.height, deviceScaleFactor: 1 });
       konsole = [];
       await seite.goto(`${BASIS}/vorgaenge/vertragsende/${vorgang.id}`, { waitUntil: "networkidle2" });
-      if (neu) {
-        await seite.waitForSelector("[data-prozessleiste]", { timeout: 60000 });
-      } else {
-        // Die alte Ansicht hat keine Leiste; sie ist da, wenn die Nummer steht.
-        await seite
-          .waitForFunction((nr) => document.body.innerText.includes(nr), { timeout: 60000 }, vorgang.displayId)
-          .catch(() => console.log(`ACHTUNG: ${vorgang.kurz} alt — Nummer nicht gefunden, Bild trotzdem.`));
-      }
+      await seite.waitForSelector("[data-prozessleiste]", { timeout: 60000 });
       await ruhig(seite);
       await seite.evaluate(() => window.scrollTo(0, 0));
     };
@@ -328,7 +304,7 @@ async function vertragsende(ziel) {
     for (const vorgang of vorgaenge) {
       const klein = vorgang.kurz.toLowerCase();
       for (const b of BREITEN) {
-        await oeffnen(vorgang, b, true);
+        await oeffnen(vorgang, b);
         const gelesen = await seiteLesen(seite);
         pruefen(vorgang.kurz, b.name, gelesen);
         if (b.name === "1366") {
@@ -341,19 +317,6 @@ async function vertragsende(ziel) {
       }
       console.log(`${vorgang.kurz}  ${vorgang.displayId}  Bilder in 1440, 1366 (sichtbar, ganz), 390`);
     }
-
-    // Die ALTE Ansicht eines Vorgangs zum Vergleich am Prototyp-Tag.
-    const alt = vorgaenge.find((v) => v.kurz === VERGLEICH_ALT);
-    if (alt) {
-      await ansichtSetzen(seite, false);
-      for (const b of BREITEN.filter((x) => x.name !== "390")) {
-        await oeffnen(alt, b, false);
-        await bild(`pilot-${alt.kurz.toLowerCase()}-alt-${b.name}.jpg`, b.name === "1440");
-      }
-      console.log(`${alt.kurz}  alte Ansicht in 1440 (ganz) und 1366 (sichtbar)`);
-    } else {
-      befunde.push(`${VERGLEICH_ALT} fehlt — keine Bilder der alten Ansicht`);
-    }
   } finally {
     await browser.close();
   }
@@ -362,10 +325,10 @@ async function vertragsende(ziel) {
   const zelle = (wert, breite) => String(wert ?? "—").padStart(breite);
   const anteil = (px) => (px === null ? "   —" : `${String(Math.round((px / 768) * 100)).padStart(3)} %`);
   console.log("\nMessung 1366×768 — Unterkante in px (Ziel: Reiterleiste <= 256 px = ein Drittel)");
-  console.log("Lage  Kopf  Schalter  Seitenkopf  Leiste  Hinw.  Reiter  Anteil  ohne Hinw.  Anteil  Pille / Hinweise");
+  console.log("Lage  Kopf  Seitenkopf  Leiste  Hinw.  Reiter  Anteil  ohne Hinw.  Anteil  Pille / Hinweise");
   for (const m of messungen) {
     console.log(
-      `${m.kurz}  ${zelle(m.kopf, 4)}  ${zelle(m.schalter, 8)}  ${zelle(m.seitenkopf, 10)}  ${zelle(m.leiste, 6)}  ` +
+      `${m.kurz}  ${zelle(m.kopf, 4)}  ${zelle(m.seitenkopf, 10)}  ${zelle(m.leiste, 6)}  ` +
         `${zelle(m.hinweise, 5)}  ${zelle(m.reiter, 6)}  ${anteil(m.reiter)}  ${zelle(m.reiterOhneHinweise, 10)}  ` +
         `${anteil(m.reiterOhneHinweise)}  ${m.pille ?? "—"}${m.ende ? ` · Ende ${m.ende}` : ""}` +
         `${m.hinweisTitel.length > 0 ? ` / ${m.hinweisTitel.join(" · ")}` : ""}`,

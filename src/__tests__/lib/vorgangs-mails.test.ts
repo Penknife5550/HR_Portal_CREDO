@@ -79,7 +79,7 @@ describe("bezugAusModul (Dokumentenpaket)", () => {
       onboarding: "src/app/(portal)/dashboard/[id]/detail-content.tsx",
       offboarding: "src/app/(portal)/dashboard/offboarding/[id]/offboarding-detail-content.tsx",
       "civil-service": "src/app/(portal)/dashboard/civil-service/[id]/civil-service-detail-content.tsx",
-      "contract-end": "src/app/(portal)/dashboard/contract-end/[id]/contract-end-detail-content.tsx",
+      "contract-end": "src/app/(portal)/vorgaenge/vertragsende/[id]/detail.tsx",
       elternzeit: "src/app/(portal)/dashboard/elternzeit/[id]/elternzeit-detail-content.tsx",
       mutterschutz: "src/app/(portal)/dashboard/mutterschutz/[id]/mutterschutz-detail-content.tsx",
     };
