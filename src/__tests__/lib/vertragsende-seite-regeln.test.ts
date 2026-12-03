@@ -3,14 +3,11 @@
  * Seite — Reiter aus der Adresse, Texte der Handlungen, Anzeigename, Auswahl
  * des MAV-Stands und die Aufrufe der Schnittstellen.
  *
- * Gegenprobe gegen die alte Ansicht: Die Aufrufe stehen dort im Quelltext
- * (`fetch(...)`); der Test liest ihn und verlangt, dass die neue Tabelle
- * dieselbe Adresse, Methode und denselben Körper schickt — in beide
- * Richtungen. Der Pilot ändert keine Fachlogik.
+ * Bis zum 03.12.2026 stand hier zusaetzlich die Gegenprobe gegen die alte
+ * Ansicht (dieselben Aufrufe, Reiter und MAV-Werte). Mit der alten Ansicht
+ * ist sie entfallen; die Tabelle der Aufrufe unten bleibt die Vorgabe.
  */
 
-import { readFileSync } from "fs";
-import path from "path";
 
 import {
   VERBINDUNGSFEHLER,
@@ -42,12 +39,6 @@ import {
   type VertragsendeStand,
 } from "@/lib/prozess/vertragsende";
 import { updateContractEndSchema } from "@/lib/validations/contract-end";
-
-const ALTE_ANSICHT = path.join(
-  process.cwd(),
-  "src/app/(portal)/dashboard/contract-end/[id]/contract-end-detail-content.tsx",
-);
-const ALTE_QUELLE = readFileSync(ALTE_ANSICHT, "utf8");
 
 const ALLE_STATUS = Object.keys(CONTRACT_END_UEBERGAENGE);
 const ALLE_AKTIONEN = Object.keys(AKTION_TEXT) as VertragsendeAktion[];
@@ -142,17 +133,6 @@ describe("Reiter", () => {
     }
   });
 
-  it("Gegenprobe: jeder Reiter der alten Ansicht führt auf den Reiter mit demselben Namen", () => {
-    const block = /const TABS = \[([\s\S]*?)\] as const;/.exec(ALTE_QUELLE)?.[1];
-    expect(block).toBeDefined();
-    const alte = [...block!.matchAll(/\{\s*id:\s*"([^"]+)",\s*label:\s*"([^"]+)"\s*\}/g)].map((m) => ({ id: m[1], label: m[2] }));
-    expect(alte.map((t) => t.id)).toEqual(["overview", "renewal", "documents", "mails"]);
-    const neue = vertragsendeReiter(true);
-    for (const { id, label } of alte) {
-      const reiter = neue.find((r) => r.wert === reiterAusSuche(id, true));
-      expect({ id, text: reiter?.text }).toEqual({ id, text: label });
-    }
-  });
 });
 
 // =============================================
@@ -353,16 +333,6 @@ describe("Auswahl „Stand der Mitarbeitervertretung“", () => {
     expect(MAV_AUSWAHL.map((m) => m.wert)).not.toContain("AUSSTEHEND");
   });
 
-  it("Gegenprobe: dieselben Werte und Texte wie die Knöpfe der alten Ansicht", () => {
-    const block = /const MAV_OPTIONS[^=]*=\s*\[([\s\S]*?)\];/.exec(ALTE_QUELLE)?.[1];
-    expect(block).toBeDefined();
-    const alte = [...block!.matchAll(/\{\s*value:\s*"([^"]+)",\s*label:\s*"([^"]+)"\s*\}/g)].map((m) => ({
-      wert: m[1],
-      text: m[2],
-    }));
-    expect(alte).toHaveLength(4);
-    expect(MAV_AUSWAHL).toEqual(alte);
-  });
 });
 
 // =============================================
@@ -383,58 +353,6 @@ const TABELLE: Record<AufrufArt, { url: string; method: "POST" | "PATCH"; body?:
   "mav-setzen": { url: `/api/contract-end/${ID}`, method: "PATCH", body: { mavStatus: "ZUGESTIMMT" } },
 };
 const ARTEN = Object.keys(TABELLE) as AufrufArt[];
-
-/** Ein Wert im Körper der alten Ansicht, der aus einer Variable kommt (`{ supervisorEmail }`). */
-const VARIABLE = Symbol("Variable");
-
-interface AlterAufruf {
-  /** Teil hinter `/api/contract-end/${contractEndId}`. */
-  pfad: string;
-  method: string;
-  body: Record<string, string | typeof VARIABLE> | undefined;
-  jsonKopf: boolean;
-}
-
-/** Alle `fetch(…)` der alten Ansicht, aus dem Quelltext gelesen. */
-function alteAufrufe(): AlterAufruf[] {
-  return ALTE_QUELLE.split("fetch(")
-    .slice(1)
-    .map((teil) => {
-      // Der Aufruf endet mit „);“ — die Optionen enthalten kein Semikolon.
-      const aufruf = teil.slice(0, teil.indexOf(";"));
-      const pfad = /^`\/api\/contract-end\/\$\{contractEndId\}([^`]*)`/.exec(aufruf);
-      if (!pfad) throw new Error(`Aufruf der alten Ansicht nicht erkannt: ${aufruf.slice(0, 120)}`);
-      const method = /method:\s*"(\w+)"/.exec(aufruf)?.[1] ?? "GET";
-      const koerper = /body:\s*JSON\.stringify\(\{([^}]*)\}\)/.exec(aufruf)?.[1];
-      let body: AlterAufruf["body"];
-      if (koerper !== undefined) {
-        body = {};
-        for (const eintrag of koerper.split(",").map((e) => e.trim()).filter(Boolean)) {
-          const literal = /^(\w+)\s*:\s*"([^"]*)"$/.exec(eintrag);
-          const kurzform = /^(\w+)$/.exec(eintrag);
-          if (literal) body[literal[1]] = literal[2];
-          else if (kurzform) body[kurzform[1]] = VARIABLE;
-          else throw new Error(`Körper der alten Ansicht nicht erkannt: ${koerper}`);
-        }
-      } else if (/body:/.test(aufruf)) {
-        throw new Error(`Körper der alten Ansicht nicht erkannt: ${aufruf.slice(0, 120)}`);
-      }
-      return { pfad: pfad[1], method, body, jsonKopf: /"Content-Type":\s*"application\/json"/.test(aufruf) };
-    });
-}
-
-/** Schickt der neue Aufruf dasselbe wie der alte? Eine Variable der alten Ansicht entspricht dem Wert aus `WERTE`. */
-function gleich(alt: AlterAufruf, art: AufrufArt): boolean {
-  const neu = vertragsendeAufruf(art, ID, WERTE);
-  if (neu.url !== `/api/contract-end/${ID}${alt.pfad}` || neu.method !== alt.method) return false;
-  if (!alt.body || !neu.body) return !alt.body && !neu.body;
-  const schluessel = Object.keys(alt.body).sort();
-  if (JSON.stringify(schluessel) !== JSON.stringify(Object.keys(neu.body).sort())) return false;
-  return schluessel.every((k) => {
-    const erwartet = alt.body![k];
-    return erwartet === VARIABLE ? neu.body![k] === WERTE[k as keyof AufrufWerte] : neu.body![k] === erwartet;
-  });
-}
 
 describe("Aufrufe der Schnittstellen", () => {
   it("Tabelle aller Arten: Adresse, Methode, Körper", () => {
@@ -476,46 +394,6 @@ describe("Aufrufe der Schnittstellen", () => {
       expect(body).toEqual({ mavStatus: wert });
       expect(updateContractEndSchema.safeParse(body).success).toBe(true);
     }
-  });
-
-  describe("Gegenprobe gegen die alte Ansicht", () => {
-    const ALTE = alteAufrufe();
-    const ALTE_HANDLUNGEN = ALTE.filter((a) => !(a.method === "GET" && a.pfad === ""));
-
-    it("die alte Ansicht wurde gelesen: genau ein GET zum Laden, dazu die Handlungen", () => {
-      expect(ALTE.filter((a) => a.method === "GET")).toEqual([{ pfad: "", method: "GET", body: undefined, jsonKopf: false }]);
-      expect(ALTE_HANDLUNGEN.length).toBeGreaterThan(0);
-    });
-
-    it("jede Art außer „stornieren“ steht dort mit derselben Adresse, Methode und demselben Körper", () => {
-      for (const art of ARTEN.filter((a) => a !== "stornieren")) {
-        const treffer = ALTE_HANDLUNGEN.filter((alt) => gleich(alt, art));
-        expect({ art, treffer: treffer.length }).toEqual({ art, treffer: 1 });
-      }
-    });
-
-    it("„erinnern“ und „offboarding-anlegen“: POST ohne Körper und ohne Content-Type — dort wie hier", () => {
-      for (const [art, pfad] of [
-        ["erinnern", "/reminder"],
-        ["offboarding-anlegen", "/nicht-uebernehmen"],
-      ] as const) {
-        expect(ALTE_HANDLUNGEN.find((a) => a.pfad === pfad)).toEqual({ pfad, method: "POST", body: undefined, jsonKopf: false });
-        expect(vertragsendeAufruf(art, ID, WERTE).body).toBeUndefined();
-      }
-    });
-
-    it("umgekehrt: jeder Aufruf der alten Ansicht hat seine Art in der neuen Tabelle", () => {
-      for (const alt of ALTE_HANDLUNGEN) {
-        const arten = ARTEN.filter((art) => gleich(alt, art));
-        expect({ alt: `${alt.method} ${alt.pfad || "/"}`, arten: arten.length }).toEqual({ alt: `${alt.method} ${alt.pfad || "/"}`, arten: 1 });
-        // Mit Körper schickte die alte Ansicht immer den JSON-Kopf — `aufrufen` tut es auch.
-        expect(alt.jsonKopf).toBe(Boolean(alt.body));
-      }
-    });
-
-    it("„stornieren“ ist neu (P-F2) — die alte Ansicht kannte es nicht", () => {
-      expect(ALTE_HANDLUNGEN.filter((alt) => gleich(alt, "stornieren"))).toEqual([]);
-    });
   });
 
   it("„stornieren“: PATCH auf STORNIERT, und die Route erlaubt das aus jedem offenen Status", () => {

@@ -2033,6 +2033,16 @@ alle Prüfungen von 1 bis 5.3 wie im Plan. Entscheidungen des Auftraggebers: Eta
 diesem Deploy, Maß „Klicks je Top-Aufgabe“ fällt weg, Lauf „Wartung“ mit dem Deploy einschalten.
 Kurzmail an das Personalbüro, Rückmeldung bis 16.12.2026. Protokoll: Ablaufplan, Kopf.
 
+### 03.12.2026 – Pilot entschieden: neue Vertragsende-Ansicht ist die einzige
+
+Rückmeldung des Personalbüros vor der Frist: „alles in Ordnung und sehr gut so“. Entscheidung des
+Auftraggebers: keine Übergangszeit. Zweig `ux-vertragsende-vorgabe` entfernt die alte Ansicht, den
+Vorschau-Schalter samt Cookie und die Gegenproben gegen die alte Ansicht (Tests
+`vertragsende-seite-regeln`, `vorgangs-mails`; Abschnitte D und F von `scripts/ux-abnahme-pilot.js`,
+Vergleichsbilder in `scripts/ux-abnahme.js`). Seitentest jetzt `vertragsende-seite.test.tsx`.
+Sperrklinke: confirm 24, datum 50, palette 1306. Neu: Handbuch `docs/handbuch/vertragsende-neu.html`
+(alt → neu, mit Bildern T04 aus der Abnahme, ohne Schalterzeile). Geht mit dem Deploy von U5a/U5b.
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

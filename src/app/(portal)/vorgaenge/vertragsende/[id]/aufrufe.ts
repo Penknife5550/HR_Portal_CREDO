@@ -1,11 +1,8 @@
 /**
- * Neue Detailseite Vertragsende: die Aufrufe der Schnittstellen.
- *
- * DIESELBEN Aufrufe wie die alte Ansicht (`dashboard/contract-end/[id]/
- * contract-end-detail-content.tsx`) — Methode, Adresse, Körper. Der Pilot
- * ändert keine Fachlogik; ein Test hält die Tabelle gegen die alte Datei.
- * Neu ist nur „stornieren" (P-F2): Die Route kann es seit jeher
- * (`CONTRACT_END_UEBERGAENGE`), die alte Ansicht bot es nicht an.
+ * Detailseite Vertragsende: die Aufrufe der Schnittstellen — Methode,
+ * Adresse, Körper. Im Pilot waren es dieselben wie in der alten Ansicht (ein
+ * Test hielt beide gleich, bis die alte am 03.12.2026 entfiel); neu war nur
+ * „stornieren" (P-F2, `CONTRACT_END_UEBERGAENGE`).
  *
  * `aufrufen` wirft nie: Es liefert entweder die Antwort oder den Fehlertext
  * der Route (sonst einen festen Ersatztext), damit der Dialog ihn zeigen kann.

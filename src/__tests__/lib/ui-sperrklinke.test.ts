@@ -165,7 +165,8 @@ const MUSTER: Muster[] = [
     // 28 seit Paket A4 (S32): auch „Vorgang abschließen“ im Offboarding nutzt den Abschluss-Dialog,
     // die Rückgabe-Bestätigung (`confirmReturn`) gibt es nicht mehr.
     // 27 seit U5a: Vertragsformular mit BestaetigungsDialog.
-    gesamt: 27,
+    // 24 seit 03.12.2026: alte Vertragsende-Ansicht entfernt.
+    gesamt: 24,
     stattdessen: "eigener Bestaetigungsdialog (ui/dialog, bis dahin unterlagen/dialog-rahmen.tsx)",
   },
   {
@@ -186,7 +187,8 @@ const MUSTER: Muster[] = [
     schluessel: "datum",
     name: "toLocaleDateString / toLocaleTimeString",
     zaehle: perRegex(/\.toLocale(?:Date|Time)String\(/g),
-    gesamt: 51,
+    // 50 seit 03.12.2026: alte Vertragsende-Ansicht entfernt.
+    gesamt: 50,
     stattdessen: "formatDatumDE aus lib/format (deutsche Zeit, TT.MM.JJJJ)",
   },
   {
@@ -218,8 +220,8 @@ const MUSTER: Muster[] = [
     name: "Tailwind-Palettenfarbe (bg-green-100, text-red-500 …)",
     zaehle: perRegex(new RegExp(`\\b(?:${FARB_PRAEFIXE})-(?:${PALETTE})-(?:50|[1-9]00|950)\\b`, "g")),
     // 1371 seit Paket A4 (S32): Schritt „Rückgaben einsammeln“ ohne Palettenfarben (tab-overview.tsx).
-    // 1314 seit U5b.7 (Kostenstellen), 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
-    gesamt: 1314,
+    // 1306 seit 03.12.2026 (alte Vertragsende-Ansicht entfernt), 1314 seit U5b.7 (Kostenstellen), 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
+    gesamt: 1306,
     stattdessen: "Farb-Token aus globals.css; Zustaende ueber die Statuspille (Branch ux-umbau)",
   },
   {

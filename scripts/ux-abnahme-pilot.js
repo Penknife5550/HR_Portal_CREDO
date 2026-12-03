@@ -1,7 +1,8 @@
 /**
- * Abnahme Pilot Vertragsende im echten Browser — Feinplan Abschnitt 7,
+ * Abnahme Vertragsende im echten Browser — Feinplan Pilot, Abschnitt 7,
  * Punkte 4 bis 7 (docs/module/ux-ui/pilot-feinplan.md), soweit sie nicht von
- * Texten abhaengen.
+ * Texten abhaengen. Seit dem 03.12.2026 gibt es nur noch die neue Ansicht;
+ * Schalter (D) und Gegenprobe mit der alten Ansicht (F) sind entfallen.
  *
  *   A. Rollen (Punkt 5): HR-Leitung und Sachbearbeitung sehen Knoepfe, Menue,
  *      „Stand setzen …" und den Reiter E-Mails. Einrichtungsleitung und
@@ -21,16 +22,6 @@
  *      Eintraege im AuditLog, die schreibenden Aufrufe der Seite samt Antwort
  *      der Route, die Meldung. Erwartet wird, was die Routen schreiben (aus dem
  *      Quelltext gelesen).
- *   F. Gegenprobe (Punkt 4): dieselben Schritte, soweit die ALTE Ansicht sie
- *      anbietet (T01 ganz — auch „Anfrage erneut senden", das sie ohne
- *      Rueckfrage anbietet —, T06 Offboarding), auf frischen Testdaten —
- *      AuditLog, Aufrufe und Antworten muessen gleich sein. Ohne Gegenstueck
- *      bleiben nur Dinge der neuen Ansicht selbst: Text der Rueckfrage, Pille,
- *      „Jetzt dran", Zeile „Anfrage vom" (verglichen werden nur die
- *      gemeinsamen Schritte).
- *   D. Schalter (Punkte 2 und 7): ohne Cookie alt mit „Neue Ansicht
- *      ausprobieren", hin und zurueck (`?tab=` bleibt), ein zweiter
- *      Browser-Kontext ohne den Cookie bleibt alt.
  *   E. Am Ende IMMER: Rolle zurueck auf SUPER_ADMIN, Mandantenzugriff
  *      zurueckgenommen, Testdaten neu eingespielt, die Offboardings dieses
  *      Laufs geloescht — und geprueft, dass T01–T10 wieder in den
@@ -386,13 +377,11 @@ async function bis(bedingung, beschreibung, ms = 20000) {
         .catch(() => {});
       seite.antworten.push(eintrag);
     });
-    // Ein window.confirm der Seite: in der neuen Ansicht ein Fehler (abgelehnt
-    // und gezaehlt), in der Gegenprobe mit der alten Ansicht bestaetigt.
+    // Ein window.confirm der Seite ist ein Fehler (abgelehnt und gezaehlt).
     seite.fenster = [];
-    seite.fensterBestaetigen = false;
     seite.on("dialog", (d) => {
       seite.fenster.push(d.type());
-      void (seite.fensterBestaetigen ? d.accept() : d.dismiss());
+      void d.dismiss();
     });
     await seite.goto(BASIS + "/login", { waitUntil: "networkidle2" });
     for (let versuch = 1; ; versuch++) {
@@ -413,12 +402,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
     return { kontext, seite };
   }
 
-  /** Setzt oder loescht den Cookie der Ansicht — wie der Schalter (src/lib/ansicht.ts). */
-  const ansichtSetzen = (seite, neu) =>
-    seite.evaluate((zeile) => {
-      document.cookie = zeile;
-    }, neu ? "ansicht-vertragsende=neu; Max-Age=31536000; Path=/; SameSite=Lax" : "ansicht-vertragsende=; Max-Age=0; Path=/; SameSite=Lax");
-
   /** Oeffnet die Detailseite und wartet, bis die neue Ansicht steht (Leiste oder Ladefehler). */
   async function neuOeffnen(seite, id, suche = "") {
     await seite.goto(`${BASIS}/vorgaenge/vertragsende/${id}${suche}`, { waitUntil: "networkidle2" });
@@ -429,18 +412,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
       { timeout: 60000 },
     );
   }
-  /** Die alte Ansicht steht, wenn die Vorgangsnummer oder ihr Ladefehler da ist. */
-  const altWarten = (seite, vorgang) =>
-    seite.waitForFunction(
-      (nr) => document.body.innerText.includes(nr) || document.querySelector(".text-destructive"),
-      { timeout: 60000 },
-      vorgang.displayId,
-    );
-  async function altOeffnen(seite, vorgang) {
-    await seite.goto(`${BASIS}/vorgaenge/vertragsende/${vorgang.id}`, { waitUntil: "networkidle2" });
-    await altWarten(seite, vorgang);
-  }
-
   /** Was die neue Ansicht zeigt — nur Bausteine und Texte von Knoepfen, keine Namen. */
   const ansichtLesen = (seite) =>
     seite.evaluate(() => {
@@ -644,24 +615,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
     await seite.waitForNetworkIdle({ idleTime: 300, timeout: 15000 }).catch(() => {});
     return ergebnis;
   }
-  /**
-   * Fehlerzeile der ALTEN Ansicht (`actionError`, verschwindet nach 6 s), die
-   * mit `beginn` anfaengt — sonst `null`.
-   */
-  async function altFehlerzeile(seite, beginn) {
-    const h = await seite
-      .waitForFunction(
-        (b) =>
-          [...document.querySelectorAll("div")]
-            .filter((d) => d.children.length === 0)
-            .map((d) => d.textContent.replace(/\s+/g, " ").trim())
-            .find((t) => t.startsWith(b)) ?? null,
-        { timeout: 15000 },
-        beginn,
-      )
-      .catch(() => null);
-    return h ? h.jsonValue() : null;
-  }
   /** Ein Text der Meldung in kurzer, vergleichbarer Form. */
   const meldungKurz = (text, beginn) =>
     text === null || text === undefined
@@ -856,7 +809,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
   }
 
   const ergebnisseNeu = {};
-  const ergebnisseAlt = {};
 
   try {
     // =========================================================
@@ -882,7 +834,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
     let sachbearbeitung = null;
     for (const rolle of ["HR_LEITUNG", "HR_SACHBEARBEITER"]) {
       const k = await kontextMitRolle(rolle);
-      await ansichtSetzen(k.seite, true);
       await neuOeffnen(k.seite, t.T04.id);
       pruefe(`${rolle}: Knöpfe in „Jetzt dran“, Menü, „Stand setzen …“, Reiter mit E-Mails`, await ansichtLesen(k.seite), SOLL_HR);
       pruefe(`${rolle}: Punkte im Menü „Weitere Aktionen“`, await menueLesen(k.seite), ["Abschließen …", "Vorgang stornieren …"]);
@@ -922,7 +873,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
         zuweisungAngelegt = true;
       }
       const k = await kontextMitRolle(rolle);
-      await ansichtSetzen(k.seite, true);
 
       // 1. Echt, MIT Zugriff auf den Mandanten.
       await neuOeffnen(k.seite, t.T04.id);
@@ -971,13 +921,8 @@ async function bis(bedingung, beschreibung, ms = 20000) {
         titel: "Vorgang konnte nicht geladen werden",
         text: apiFremd.fehler,
       });
-      // Dieselbe Meldung in der alten Ansicht („wie heute").
-      await ansichtSetzen(k.seite, false);
-      await altOeffnen(k.seite, t.T04);
-      const altFehler = await k.seite.evaluate(() => document.querySelector(".text-destructive")?.textContent.trim() ?? null);
-      pruefe(`${rolle} ohne Zugriff: alte Ansicht zeigt dieselbe Meldung`, altFehler, apiFremd.fehler);
       pruefe(`${rolle}: nichts geschrieben`, k.seite.schreibend, []);
-      info(`Meldung neu und alt: „${apiFremd.fehler}“ (HTTP ${apiFremd.http}); mit und ohne Zugriff gleich: ${JSON.stringify(mitZugriff.ladefehler) === JSON.stringify(fremd.ladefehler)}`);
+      info(`Meldung: „${apiFremd.fehler}“ (HTTP ${apiFremd.http}); mit und ohne Zugriff gleich: ${JSON.stringify(mitZugriff.ladefehler) === JSON.stringify(fremd.ladefehler)}`);
       await k.kontext.close();
     }
 
@@ -985,7 +930,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
     abschnitt("B. Tastatur (Punkt 6) — T04, Administration");
     const haupt = await kontextMitRolle("SUPER_ADMIN");
     const s = haupt.seite;
-    await ansichtSetzen(s, true);
     await neuOeffnen(s, t.T04.id);
     await s.keyboard.press("Tab");
     pruefe("erster Tab-Halt: Sprunglink", await s.evaluate(() => document.activeElement?.textContent.trim()), "Zum Inhalt springen");
@@ -1086,60 +1030,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
       netz: s.netzFehler,
       fenster: s.fenster,
     }, { schreibend: [], status: "RUECKMELDUNG_UEBERNAHME", konsole: [], netz: [], fenster: [] });
-
-    // =========================================================
-    abschnitt("D. Schalter alt/neu (Punkte 2 und 7) — T04, Administration");
-    const schalterLesen = () =>
-      s.evaluate(() => {
-        const aside = document.querySelector('aside[aria-label="Ansicht dieser Seite"]');
-        return {
-          ansicht: document.querySelector("[data-prozessleiste]") ? "neu" : "alt",
-          knopf: aside?.querySelector("button")?.textContent.trim() ?? null,
-          rueckmeldung: aside?.querySelector('a[href^="mailto:"]') ? "mailto" : null,
-          suche: location.search,
-        };
-      });
-    const SCHALTER = 'aside[aria-label="Ansicht dieser Seite"]';
-    const cookieWert = async () => (await haupt.kontext.cookies()).find((c) => c.name === "ansicht-vertragsende")?.value ?? null;
-    await ansichtSetzen(s, false);
-    await altOeffnen(s, t.T04);
-    pruefe("ohne Cookie: alte Ansicht mit „Neue Ansicht ausprobieren“", await schalterLesen(), { ansicht: "alt", knopf: "Neue Ansicht ausprobieren", rueckmeldung: null, suche: "" });
-    await Promise.all([s.waitForNavigation({ waitUntil: "networkidle2" }), (await knopf(s, "Neue Ansicht ausprobieren", SCHALTER)).click()]);
-    await s.waitForSelector("[data-prozessleiste]", { timeout: 60000 });
-    pruefe("Klick: neue Ansicht, Cookie „neu“, „Zur bisherigen Ansicht“ und „Rückmeldung geben“", { ...(await schalterLesen()), cookie: await cookieWert() }, {
-      ansicht: "neu",
-      knopf: "Zur bisherigen Ansicht",
-      rueckmeldung: "mailto",
-      suche: "",
-      cookie: "neu",
-    });
-    await (await knopf(s, "Vertragsdaten", '[role="tablist"]')).click();
-    await s.waitForFunction(() => location.search === "?tab=vertragsdaten");
-    await Promise.all([s.waitForNavigation({ waitUntil: "networkidle2" }), (await knopf(s, "Zur bisherigen Ansicht", SCHALTER)).click()]);
-    await altWarten(s, t.T04);
-    pruefe("„Zur bisherigen Ansicht“: alte Ansicht, ?tab bleibt in der Adresse, Cookie weg", { ...(await schalterLesen()), cookie: await cookieWert() }, {
-      ansicht: "alt",
-      knopf: "Neue Ansicht ausprobieren",
-      rueckmeldung: null,
-      suche: "?tab=vertragsdaten",
-      cookie: null,
-    });
-    await Promise.all([s.waitForNavigation({ waitUntil: "networkidle2" }), (await knopf(s, "Neue Ansicht ausprobieren", SCHALTER)).click()]);
-    await s.waitForSelector("[data-prozessleiste]", { timeout: 60000 });
-    pruefe("wieder neu: öffnet auf dem Reiter aus der Adresse („Vertragsdaten“)", (await ansichtLesen(s)).gewaehlterReiter, "Vertragsdaten");
-    // Zweiter Browser-Kontext: dieselbe Sitzung, aber ohne den Cookie der Ansicht.
-    const zweiter = await browser.createBrowserContext();
-    kontexte.push(zweiter);
-    const sitzung = (await haupt.kontext.cookies()).find((c) => c.name === "credo_session");
-    await zweiter.setCookie({ name: sitzung.name, value: sitzung.value, domain: sitzung.domain, path: sitzung.path, httpOnly: sitzung.httpOnly, sameSite: sitzung.sameSite });
-    const s2 = await zweiter.newPage();
-    await s2.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
-    await altOeffnen(s2, t.T04);
-    pruefe("zweiter Browser-Kontext ohne Cookie: alte Ansicht", await s2.evaluate(() => (document.querySelector("[data-prozessleiste]") ? "neu" : "alt")), "alt");
-    await neuOeffnen(s, t.T04.id);
-    pruefe("erster Kontext bleibt neu", (await schalterLesen()).ansicht, "neu");
-    pruefe("Schalter: nichts geschrieben, keine Konsolen- und Netzfehler", { schreibend: s.schreibend, konsole: s.konsole, netz: s.netzFehler }, { schreibend: [], konsole: [], netz: [] });
-    await zweiter.close();
 
     // =========================================================
     abschnitt("C. Beide Stränge in der NEUEN Ansicht (Punkt 4) — Sachbearbeitung");
@@ -1455,168 +1345,6 @@ async function bis(bedingung, beschreibung, ms = 20000) {
     for (const zeile of bilanz.zeilen) info(`Versandprotokoll: ${zeile}`);
     pruefe("keine Mail hinausgegangen (kein SENT; FAILED nur „SMTP ist nicht konfiguriert …“)", { gesendet: bilanz.gesendet, andererFehler: bilanz.andererFehler }, { gesendet: 0, andererFehler: 0 });
     pruefe("T01: Versandprotokoll — je Versuch eine Zeile FAILED „SMTP ist nicht konfiguriert …“", await mailZeilen(t01.id), ERWARTET_MAILS_T01);
-
-    // =========================================================
-    abschnitt("F. Gegenprobe mit der ALTEN Ansicht (Punkt 4) — frische Testdaten, Sachbearbeitung");
-    testdatenEinspielen();
-    t = await testvorgaenge();
-    await ansichtSetzen(sb, false);
-    sb.fensterBestaetigen = true;
-    sb.fenster.length = 0;
-    // Die alte Ansicht hat kein `main`; ihr Inhalt steht im Ziel des Sprunglinks.
-    const altKnopf = (text) => knopf(sb, text, "#inhalt");
-    // Wie in C: Konsolen- und Netzfehler nur dieses Strangs.
-    sb.konsole.length = 0;
-    sb.netzFehler.length = 0;
-    sb.verlauf.length = 0;
-    const a01 = t.T01;
-    /** Was die alte Ansicht zur Anfrage zeigt (ohne Namen und Adressen). */
-    const altAnfrageLesen = () =>
-      sb.evaluate(() => {
-        const text = document.body.innerText;
-        return {
-          gesendet: text.includes("Anfrage gesendet an"),
-          nichtZugestellt: text.includes("Bei der Führungskraft ist keine Anfrage angekommen"),
-          sendenKnopf: [...document.querySelectorAll("#inhalt button")].some((b) => b.textContent.trim() === "Anfrage an Vorgesetzten senden →"),
-        };
-      });
-    /** Wartet (hoechstens 15 s), bis die alte Ansicht `soll` zeigt, und liefert, was sie zeigt. */
-    const altAnfrageAbwarten = async (soll) => {
-      await bis(async () => JSON.stringify(await altAnfrageLesen()) === JSON.stringify(soll), "alte Ansicht", 15000).catch(() => null);
-      return altAnfrageLesen();
-    };
-
-    // 1a. Erste Anfrage: Fehlerzeile mit der Meldung der Route, Seite laedt neu.
-    await altOeffnen(sb, a01);
-    await schritt(ergebnisseAlt, "anfrage", "alt: T01 Anfrage (kein Mailserver)", {
-      vorgang: a01,
-      sollStatus: "ANGELEGT",
-      sollFeld: gespeichertNichtZugestellt,
-      ausfuehren: async () => {
-        await sb.type('input[type="email"][placeholder="vorgesetzte@einrichtung.de"]', FUEHRUNGSKRAFT);
-        const ab = sb.verlauf.length;
-        await (await altKnopf("Anfrage an Vorgesetzten senden →")).click();
-        pruefe("alt: T01 Anfrage: Fehlerzeile mit der Meldung der Route", meldungKurz(await altFehlerzeile(sb, ANFRAGE_OHNE_SMTP), ANFRAGE_OHNE_SMTP), {
-          beginn: ANFRAGE_OHNE_SMTP,
-          alterLinkTot: false,
-        });
-        pruefe("alt: T01 Anfrage: Seite lädt danach neu", await nachDemAufrufNeuGeladen(sb, ab, "POST /api/contract-end/:id/supervisor-link"), true);
-        return "zu";
-      },
-    });
-    pruefe("alt: T01 danach: wieder Eingabe und „Anfrage an Vorgesetzten senden →“", await altAnfrageAbwarten({ gesendet: false, nichtZugestellt: false, sendenKnopf: true }), {
-      gesendet: false,
-      nichtZugestellt: false,
-      sendenKnopf: true,
-    });
-
-    // 1b. Zustellung nachstellen (kein Mailserver).
-    await zustellungNachstellen(a01, "alt: T01");
-    await altOeffnen(sb, a01);
-    pruefe("alt: T01 nachgestellt: „Anfrage gesendet an …“", await altAnfrageAbwarten({ gesendet: true, nichtZugestellt: false, sendenKnopf: false }), {
-      gesendet: true,
-      nichtZugestellt: false,
-      sendenKnopf: false,
-    });
-
-    // 1c. „Anfrage erneut senden" — die alte Ansicht bietet es (ohne Rueckfrage).
-    const altZugestellt = await linkSchluessel(a01.id);
-    await schritt(ergebnisseAlt, "neu-senden", "alt: T01 Anfrage erneut senden (kein Mailserver)", {
-      vorgang: a01,
-      sollStatus: "ANFRAGE_VORGESETZTER",
-      sollFeld: gespeichertNichtZugestellt,
-      ausfuehren: async () => {
-        const ab = sb.verlauf.length;
-        await (await altKnopf("Anfrage erneut senden")).click();
-        pruefe("alt: T01 erneut senden: Fehlerzeile nennt den toten Link", meldungKurz(await altFehlerzeile(sb, ANFRAGE_OHNE_SMTP), ANFRAGE_OHNE_SMTP), {
-          beginn: ANFRAGE_OHNE_SMTP,
-          alterLinkTot: true,
-        });
-        pruefe("alt: T01 erneut senden: Seite lädt danach neu", await nachDemAufrufNeuGeladen(sb, ab, "POST /api/contract-end/:id/supervisor-link"), true);
-        return "zu";
-      },
-    });
-    pruefe("alt: T01 danach: roter Satz „keine Anfrage angekommen“, Eingabe und Knopf", await altAnfrageAbwarten({ gesendet: false, nichtZugestellt: true, sendenKnopf: true }), {
-      gesendet: false,
-      nichtZugestellt: true,
-      sendenKnopf: true,
-    });
-    const altNeu = await linkSchluessel(a01.id);
-    pruefe(
-      "alt: T01 danach: neuer Link gespeichert, der zugestellte antwortet im Formular 410 „Link ungültig“",
-      { neuerLink: Boolean(altNeu) && altNeu !== altZugestellt, bisheriger: await formularLaden(altZugestellt) },
-      { neuerLink: true, bisheriger: { http: 410, fehler: "Link ungültig" } },
-    );
-    await zustellungNachstellen(a01, "alt: T01");
-    await altOeffnen(sb, a01);
-
-    // 1d. Erinnerung: Fehlerzeile, nichts gezaehlt (die alte Ansicht laedt dabei nicht neu).
-    await schritt(ergebnisseAlt, "erinnern", "alt: T01 Erinnerung (kein Mailserver)", {
-      vorgang: a01,
-      sollStatus: "ANFRAGE_VORGESETZTER",
-      sollFeld: (d) => d.supervisorReminderCount === 0 && d.gesendet,
-      ausfuehren: async () => {
-        await (await altKnopf("Erinnerung senden")).click();
-        const zeile = await altFehlerzeile(sb, ERINNERUNG_OHNE_SMTP);
-        pruefe("alt: T01 Erinnerung: Fehlerzeile mit der Meldung der Route", zeile ? zeile.slice(0, ERINNERUNG_OHNE_SMTP.length) : null, ERINNERUNG_OHNE_SMTP);
-        return "zu";
-      },
-    });
-
-    // 1e. Formular der Fuehrungskraft — mit dem Link aus 1c.
-    {
-      const vorher = await protokollIds({ contractEndId: a01.id });
-      const formular = await formularAbsenden(a01.id).catch((e) => ({ fehler: e.message }));
-      await bis(async () => (await dbStand(a01.id)).status === "RUECKMELDUNG_UEBERNAHME", "Formular: Status").catch(() => null);
-      ergebnisseAlt.formular = { protokoll: await protokollNeu({ contractEndId: a01.id }, vorher), aufrufe: [], antworten: [] };
-      pruefe("alt: T01 Formular POST 200", formular.senden, 200);
-    }
-    await altOeffnen(sb, a01);
-    await schritt(ergebnisseAlt, "vertrag", "alt: T01 Vertrag erfassen", {
-      vorgang: a01,
-      sollStatus: "VERTRAG_UNTERSCHRIEBEN",
-      ausfuehren: async () => (await altKnopf("Unterschriebenen Vertrag erfassen")).click().then(() => "zu"),
-    });
-    await schritt(ergebnisseAlt, "mav", "alt: T01 MAV „Angehört“", {
-      vorgang: a01,
-      sollStatus: "VERTRAG_UNTERSCHRIEBEN",
-      sollFeld: (d) => d.mavStatus === "ANGEHOERT",
-      ausfuehren: async () => (await altKnopf("Angehört")).click().then(() => "zu"),
-    });
-    await schritt(ergebnisseAlt, "abschluss-t01", "alt: T01 Abschließen", {
-      vorgang: a01,
-      sollStatus: "ABGESCHLOSSEN",
-      ausfuehren: async () => (await altKnopf("Vorgang abschließen")).click().then(() => "zu"),
-    });
-    const a06 = t.T06;
-    await altOeffnen(sb, a06);
-    await schritt(ergebnisseAlt, "offboarding", "alt: T06 Offboarding anlegen", {
-      vorgang: a06,
-      sollStatus: "ENTSCHEIDUNG_KEINE_UEBERNAHME",
-      sollFeld: (d) => Boolean(d.offboardingId),
-      offboardingSoll: true,
-      ausfuehren: async () => (await altKnopf("Offboarding anlegen →")).click().then(() => "zu"),
-    });
-    pruefe("alt: drei Rückfragen per window.confirm (Vertrag, Abschluss, Offboarding; „erneut senden“ fragt nicht)", sb.fenster, ["confirm", "confirm", "confirm"]);
-    pruefe(
-      "alt: keine Konsolenfehler, Netzfehler nur die drei 502 ohne Mailserver",
-      { konsole: sb.konsole, netz: sb.netzFehler },
-      { konsole: [], netz: NETZ_OHNE_SMTP },
-    );
-    const bilanzAlt = await mailBilanz([a01.id, a06.id, ...eigeneOffboardings]);
-    pruefe("alt: keine Mail hinausgegangen (kein SENT; FAILED nur „SMTP ist nicht konfiguriert …“)", { gesendet: bilanzAlt.gesendet, andererFehler: bilanzAlt.andererFehler }, { gesendet: 0, andererFehler: 0 });
-    pruefe("alt: T01 Versandprotokoll — je Versuch eine Zeile FAILED „SMTP ist nicht konfiguriert …“", await mailZeilen(a01.id), ERWARTET_MAILS_T01);
-    // Verglichen werden die gemeinsamen Schritte — seit die alte Ansicht
-    // „Anfrage erneut senden" anbietet, gehoert 1c dazu. Ohne Gegenstueck
-    // bleibt nur, was die neue Ansicht selbst zeigt (Rueckfrage, Pille,
-    // „Jetzt dran", Zeile „Anfrage vom") — geprueft in C.
-    for (const schluessel of ["anfrage", "neu-senden", "erinnern", "formular", "vertrag", "mav", "abschluss-t01", "offboarding"]) {
-      pruefe(`Gegenprobe ${schluessel}: AuditLog alt = neu`, ergebnisseAlt[schluessel]?.protokoll, ergebnisseNeu[schluessel]?.protokoll);
-      pruefe(`Gegenprobe ${schluessel}: Aufrufe alt = neu`, ergebnisseAlt[schluessel]?.aufrufe, ergebnisseNeu[schluessel]?.aufrufe);
-      pruefe(`Gegenprobe ${schluessel}: Antworten alt = neu`, ergebnisseAlt[schluessel]?.antworten, ergebnisseNeu[schluessel]?.antworten);
-    }
-    pruefe("Gegenprobe offboarding: AuditLog am Offboarding alt = neu", ergebnisseAlt.offboarding?.offboardingProtokoll, ergebnisseNeu.offboarding?.offboardingProtokoll);
-    info("Ohne Gegenstueck in der alten Ansicht: „Abschließen“ nach Keine Übernahme (T06) und „Vorgang stornieren“ (T02) — beides bot sie nicht an.");
 
     // Bericht der Schritte (AuditLog je Schritt, neue Ansicht).
     abschnitt("AuditLog je Schritt (neue Ansicht)");

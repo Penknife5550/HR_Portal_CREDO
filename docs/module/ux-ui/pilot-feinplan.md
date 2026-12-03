@@ -418,6 +418,14 @@ neue Ansicht wird Vorgabe, Onboarding folgt.
 **Nach dem Deploy prüfen:** Verweis aus einer echten `contract-end-eskalation`-Mail öffnen;
 ein echter Vorgang in beiden Ansichten nebeneinander.
 
+**Entschieden am 03.12.2026 (Auftraggeber):** Das Personalbüro hat schon vor Ablauf der zwei Wochen
+zurückgemeldet: „alles in Ordnung und sehr gut so, die neue Sicht“. Die neue Ansicht ist damit
+**die einzige** — ohne Übergangszeit: alte Ansicht (`dashboard/contract-end/[id]/`), Vorschau-Schalter
+und Cookie `ansicht-vertragsende` (`src/lib/ansicht.ts`) sind entfallen, ebenso die Gegenproben gegen
+die alte Ansicht in Tests und Abnahmeskripten. Statt eines Rückwegs bekommt das Personalbüro das
+Handbuch „Vertragsende: Was ist neu?“ (`docs/handbuch/vertragsende-neu.html`, alt → neu). Als Nächstes
+folgt das Onboarding.
+
 ## 9. Befunde beim Lesen des Moduls
 
 Nicht Teil des Pilots, aber für die Entscheidungen in Abschnitt 10 wichtig:
