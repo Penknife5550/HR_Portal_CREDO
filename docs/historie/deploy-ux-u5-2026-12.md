@@ -24,8 +24,10 @@
 > als beim letzten Deploy.
 > **Geprüft auf dem Entwicklerrechner:** `npm run pruefen` grün (276 Suiten, 8697 Tests). Code-Review
 > über U5b mit sieben Befunden, alle behoben.
-> **Noch offen vor dem Termin (0.3):** `npm run build` und die Browserprobe am Dev-Server nach PR #15.
-> Beides macht Claude.
+> **Probe vor dem Termin (0.3 Punkt 2, 03.12.2026):** `npm run build` grün, Browserprobe am Dev-Server ohne Befund
+> (Logbuch `projekt-ux-umbau.md`, 03.12.2026). Die Rückfrage beim Springen mit ungespeicherten Eingaben ist nur
+> durch die Tests belegt, nicht im Browser. **Noch offen:** 0.3 Punkt 1 (6.1 vom letzten Deploy), am Vortag
+> Punkt 3 (HR mit Handbuch informieren) und Punkt 4 (Zeitfenster).
 > **Muster:** [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md). Die dort geprüften Befehle
 > stehen hier wortgleich, nur Namen und Erwartungen sind angepasst.
 
@@ -52,7 +54,7 @@
 Mailvorlage zurückzusetzen, kein neuer Lauf.
 
 Neu im Code sind nur zwei prozesslokale Bremsen für das feldweise Speichern: 120 je Minute und IP,
-30 je Minute und Vorgang. Sie liegen wie die übrigen im Speicher des Containers. Der Cookie
+30 je Minute und Vorgang. Fragebogen und Modalitäten desselben Vorgangs teilen sich diese 30. Sie liegen wie die übrigen im Speicher des Containers. Der Cookie
 `ansicht-vertragsende` in den Browsern des Personalbüros wird einfach nicht mehr gelesen.
 
 **Rückfall:** Die Datenbank bleibt gleich, deshalb gibt es einen einfachen Rückweg auf das laufende
@@ -265,7 +267,8 @@ Sicherung vom 02.12.2026 bleibt liegen.
 sudo git fetch origin && sudo git checkout main && sudo git pull
 ```
 
-**Erwartet:** `Already on 'main'`, `Updating 94aef59..2c40fed`, `Fast-forward`. Konflikt, `error`,
+**Erwartet:** `Already on 'main'`, `Updating 94aef59..<Stand von main>`, `Fast-forward`. Ein späterer Stand als `2c40fed` ist in
+Ordnung, wenn 3.2 `nach 3742dca nur Doku` meldet. Konflikt, `error`,
 `fatal` oder eine Frage nach Zugangsdaten → **STOPP.**
 
 ### 3.2 Was angekommen ist
@@ -462,8 +465,8 @@ sudo docker exec hr-portal-app sh -c 'npx prisma migrate diff --from-url "$DATAB
 
 **Erwartet:** `0`.
 
-Danach den Zählbefehl aus 1.6 wiederholen. **Erwartet:** dieselben Zahlen wie in 1.6. Weniger →
-sofort an Claude.
+Danach den Zählbefehl aus 1.6 wiederholen. **Erwartet:** dieselben oder höhere Zahlen wie in 1.6, `merker` genau
+`13`. Höher ist normal, weil HR während des Builds Vorgänge anlegen kann. Weniger → sofort an Claude.
 
 ### 5.3 Link-Seiten ohne Anmeldung (schreibt nichts)
 

@@ -2043,6 +2043,26 @@ Vergleichsbilder in `scripts/ux-abnahme.js`). Seitentest jetzt `vertragsende-sei
 Sperrklinke: confirm 24, datum 50, palette 1306. Neu: Handbuch `docs/handbuch/vertragsende-neu.html`
 (alt → neu, mit Bildern T04 aus der Abnahme, ohne Schalterzeile). Geht mit dem Deploy von U5a/U5b.
 
+### 03.12.2026 – Ablaufplan U5 und Probe vor dem Deploy
+
+Ablaufplan `docs/historie/deploy-ux-u5-2026-12.md` (PR #16, gemergt), Code-Stand `3742dca`, ohne
+Schemaänderung. Probe auf `main` `2c40fed`: `npm run build` grün. Dev-Server:
+
+- **Adressen:** Link-Seiten antworten mit 200, `/dashboard/contract-end/…` mit 308, `/vorgaenge` ohne
+  Anmeldung mit 307.
+- **Vertragsende** (`scripts/ux-abnahme.js vertragsende`): T01–T10 in 1440, 1366 und 390. Je Seite
+  genau eine h1, keine Konsolenfehler, kein waagerechtes Rollen, Maße wie im Pilot.
+- **Link-Seiten** (Testvorgänge `@beispiel.invalid`, 1366 und 390):
+  - ungültiger Fragebogen- bzw. Modalitäten-Link: „Dieser Link ist nicht gültig“;
+  - abgegebener Fragebogen: Statusseite „Ihr Fragebogen ist eingegangen“;
+  - offener Fragebogen: Tippen speichert nach der Pause (PUT 200 mit `x-entwurf`), der Kopf meldet
+    „Gespeichert …“;
+  - Modalitäten auf „Zusätzliche Angaben“: wie vorgesehen ohne Entwurf.
+
+  Einzige Konsolenmeldung: die erwartete 404 der Schnittstelle beim ungültigen Link. Die Rückfrage beim
+  Springen mit ungespeicherten Eingaben ist nicht im Browser geprüft, nur durch die Tests
+  (`fragebogen-schrittleiste`, `modalitaeten-entwurf`).
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |
