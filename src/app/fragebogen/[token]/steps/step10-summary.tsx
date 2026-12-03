@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { BestaetigungsDialog } from "@/components/ui/dialog";
 import { Gruppe, Zeile } from "@/components/ui/gruppe";
 import { Hinweis } from "@/components/ui/hinweis";
+import { Textfeld } from "@/components/ui/textfeld";
 import type { FragebogenStepKey } from "@/lib/fragebogen-steps";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { formatVerantwortlicheStelle } from "@/lib/dsgvo";
@@ -834,31 +835,17 @@ export function Step10Summary({
       )}
 
       {/* ============================================= */}
-      {/* Erklärung des Arbeitnehmers */}
+      {/* Erklärung des Arbeitnehmers (U5b: Rahmen neu, Wortlaut unverändert —
+          er ist versioniert und Teil des Unterschriftsersatzes, siehe
+          src/lib/erklaerung-arbeitnehmer.ts) */}
       {/* ============================================= */}
-      <div className="rounded-lg border-2 border-primary/30 bg-muted p-5">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground">
-          <svg
-            className="h-5 w-5 text-primary"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-            />
-          </svg>
-          Erklärung des Arbeitnehmers
-        </h3>
-        <div className="mb-4 rounded-lg bg-card p-4 text-xs leading-relaxed text-foreground">
+      <Gruppe titel="Erklärung des Arbeitnehmers">
+        <Zeile className="space-y-3 leading-relaxed">
           {AKTUELLE_ERKLAERUNG.abschnitte.map((abschnitt, i) => (
-            <div key={i} className="mb-3 last:mb-0">
+            <div key={i}>
               <p>{abschnitt.text}</p>
               {abschnitt.punkte && (
-                <ul className="ml-4 mt-1 list-disc space-y-1 text-muted-foreground">
+                <ul className="ml-5 mt-1 list-disc space-y-1 text-ink-2">
                   {abschnitt.punkte.map((punkt) => (
                     <li key={punkt}>{punkt}</li>
                   ))}
@@ -866,133 +853,104 @@ export function Step10Summary({
               )}
             </div>
           ))}
-        </div>
-
-        {/* Ort — wie auf dem Papierformular "Ort, Datum". Das Datum setzt der
-            Server beim Absenden, damit es nicht manipulierbar ist. */}
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="erklaerungOrt"
-              className="mb-1 block text-xs font-semibold text-foreground"
-            >
-              Ort <span className="text-destructive">*</span>
-            </label>
-            <input
-              id="erklaerungOrt"
-              type="text"
-              value={erklaerungOrt}
-              onChange={(e) => {
-                setErklaerungOrt(e.target.value);
-                if (dsgvoError.includes("Ort")) setDsgvoError("");
-              }}
-              maxLength={100}
-              placeholder="z.B. Minden"
-              className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-          </div>
-          <div>
-            <span className="mb-1 block text-xs font-semibold text-foreground">
-              Datum
-            </span>
-            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-              wird beim Absenden gesetzt
-            </p>
-          </div>
-        </div>
-
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={erklaerungAccepted}
+        </Zeile>
+        <Zeile className="space-y-4">
+          {/* Ort — wie auf dem Papierformular „Ort, Datum“. Das Datum setzt der
+              Server beim Absenden, damit es nicht manipulierbar ist. */}
+          <Textfeld
+            id="erklaerungOrt"
+            label="Ort"
+            value={erklaerungOrt}
             onChange={(e) => {
-              setErklaerungAccepted(e.target.checked);
-              if (e.target.checked && dsgvoError.includes("Erklärung"))
-                setDsgvoError("");
+              setErklaerungOrt(e.target.value);
+              if (dsgvoError.includes("Ort")) setDsgvoError("");
             }}
-            className="mt-0.5 h-5 w-5 rounded border-border text-primary focus:ring-primary"
+            maxLength={100}
+            placeholder="z. B. Minden"
+            hilfe="Gehört zu Ihrer Unterschrift. Das Datum setzt das Portal beim Absenden."
+            className="max-w-sm"
           />
-          <div>
-            <span className="text-sm font-medium text-foreground">
-              {AKTUELLE_ERKLAERUNG.bestaetigung}{" "}
-              <span className="text-destructive">*</span>
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={erklaerungAccepted}
+              onChange={(e) => {
+                setErklaerungAccepted(e.target.checked);
+                if (e.target.checked && dsgvoError.includes("Erklärung")) setDsgvoError("");
+              }}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-action"
+            />
+            <span>
+              <span className="font-medium text-ink">{AKTUELLE_ERKLAERUNG.bestaetigung}</span>
+              <span className="mt-0.5 block text-xs text-ink-2">{AKTUELLE_ERKLAERUNG.unterschriftsersatz}</span>
             </span>
-            <p className="text-xs text-muted-foreground">
-              {AKTUELLE_ERKLAERUNG.unterschriftsersatz}
-            </p>
-          </div>
-        </label>
-      </div>
+          </label>
+        </Zeile>
+      </Gruppe>
 
       {/* ============================================= */}
-      {/* DSGVO */}
+      {/* Datenschutz (U5b: Rahmen neu, Inhalt unverändert, Umlaute statt ae/oe/ue) */}
       {/* ============================================= */}
-      <div className="rounded-lg border-2 border-primary/30 bg-muted p-5">
-        <h3 className="mb-3 text-sm font-bold text-foreground">
-          Datenschutzerklaerung und Einwilligung
-        </h3>
-        <div className="mb-4 max-h-40 overflow-y-auto rounded-lg bg-card p-4 text-xs leading-relaxed text-muted-foreground">
-          <p className="mb-2">
-            Ich erklaere mich damit einverstanden, dass meine im Rahmen dieses
-            Personalfragebogens erhobenen personenbezogenen Daten zum Zwecke der
-            Begruendung, Durchfuehrung und Beendigung des Arbeitsverhaeltnisses
-            verarbeitet werden.
-          </p>
-          <p className="mb-2">
-            Die Daten werden ausschliesslich für personalverwaltungsrelevante
-            Zwecke verwendet und an die zustaendigen Stellen (Lohnbuchhaltung,
-            Sozialversicherungstraeger, Finanzamt) weitergeleitet, soweit dies
-            gesetzlich vorgeschrieben oder für die Durchfuehrung des
-            Arbeitsverhaeltnisses erforderlich ist.
-          </p>
-          <p className="mb-2">
-            Die Rechtsgrundlage für die Verarbeitung ist Art. 6 Abs. 1 lit. b
-            DSGVO (Vertragserfuellung) sowie Art. 88 DSGVO i.V.m. §26 BDSG
-            (Beschäftigtendatenschutz).
-          </p>
-          <p className="mb-2">
-            Verantwortliche Stelle: {formatVerantwortlicheStelle(organization)}.
-            Bei Fragen zum Datenschutz wenden Sie sich bitte an die
-            Personalabteilung.
+      <Gruppe titel="Datenschutzerklärung und Einwilligung">
+        <Zeile className="space-y-2 leading-relaxed text-ink-2">
+          <p>
+            Ich erkläre mich damit einverstanden, dass meine im Rahmen dieses Personalfragebogens
+            erhobenen personenbezogenen Daten zum Zwecke der Begründung, Durchführung und Beendigung
+            des Arbeitsverhältnisses verarbeitet werden.
           </p>
           <p>
-            Sie haben das Recht auf Auskunft, Berichtigung, Loeschung und
-            Einschränkung der Verarbeitung Ihrer Daten gemäß Art. 15-18
-            DSGVO.
+            Die Daten werden ausschließlich für personalverwaltungsrelevante Zwecke verwendet und an die
+            zuständigen Stellen (Lohnbuchhaltung, Sozialversicherungsträger, Finanzamt) weitergeleitet,
+            soweit dies gesetzlich vorgeschrieben oder für die Durchführung des Arbeitsverhältnisses
+            erforderlich ist.
           </p>
-        </div>
-
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            checked={dsgvoAccepted}
-            onChange={(e) => {
-              setDsgvoAccepted(e.target.checked);
-              if (e.target.checked && dsgvoError.includes("Datenschutz"))
-                setDsgvoError("");
-            }}
-            className="mt-0.5 h-5 w-5 rounded border-border text-primary focus:ring-primary"
-          />
-          <div>
-            <span className="text-sm font-medium text-foreground">
-              Ich habe die Datenschutzerklaerung gelesen und stimme der
-              Verarbeitung meiner Daten zu.{" "}
-              <span className="text-destructive">*</span>
+          <p>
+            Die Rechtsgrundlage für die Verarbeitung ist Art. 6 Abs. 1 lit. b DSGVO
+            (Vertragserfüllung) sowie Art. 88 DSGVO i.V.m. §26 BDSG (Beschäftigtendatenschutz).
+          </p>
+          <p>
+            Verantwortliche Stelle: {formatVerantwortlicheStelle(organization)}. Bei Fragen zum
+            Datenschutz wenden Sie sich bitte an die Personalabteilung.
+          </p>
+          <p>
+            Sie haben das Recht auf Auskunft, Berichtigung, Löschung und Einschränkung der Verarbeitung
+            Ihrer Daten gemäß Art. 15-18 DSGVO.
+          </p>
+        </Zeile>
+        <Zeile>
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={dsgvoAccepted}
+              onChange={(e) => {
+                setDsgvoAccepted(e.target.checked);
+                if (e.target.checked && dsgvoError.includes("Datenschutz")) setDsgvoError("");
+              }}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-action"
+            />
+            <span>
+              <span className="font-medium text-ink">
+                Ich habe die Datenschutzerklärung gelesen und stimme der Verarbeitung meiner Daten zu.
+              </span>
+              <span className="mt-0.5 block text-xs text-ink-2">
+                Mit dem Absenden bestätigen Sie die Richtigkeit Ihrer Angaben.
+              </span>
             </span>
-            <p className="text-xs text-muted-foreground">
-              Mit dem Absenden bestätigen Sie die Richtigkeit Ihrer Angaben.
-            </p>
-          </div>
-        </label>
-        {dokumenteFehler && (
-          <p className="mt-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
-            {dokumenteFehler}
-          </p>
-        )}
-        {dsgvoError && (
-          <p className="mt-2 text-xs text-destructive">{dsgvoError}</p>
-        )}
-      </div>
+          </label>
+        </Zeile>
+      </Gruppe>
+
+      {/* Meldungen des Absendeversuchs — angesagt, weil sie nach dem Klick erscheinen. */}
+      {dokumenteFehler && (
+        <Hinweis ton="critical" titel="Unterlagen fehlen" ansagen>
+          {dokumenteFehler}
+        </Hinweis>
+      )}
+      {dsgvoError && (
+        <Hinweis ton="critical" titel="Noch nicht vollständig" ansagen>
+          {dsgvoError}
+        </Hinweis>
+      )}
 
       <SchrittFuss
         onZurueck={onBack}

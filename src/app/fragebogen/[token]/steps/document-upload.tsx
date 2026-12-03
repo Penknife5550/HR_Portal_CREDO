@@ -793,10 +793,11 @@ export function DocumentUpload({
 
         {/* Kategorie waehlen */}
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium text-foreground">
+          <label htmlFor="dokumentenart" className="mb-1 block text-xs font-medium text-foreground">
             Dokumentenart
           </label>
           <select
+            id="dokumentenart"
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"

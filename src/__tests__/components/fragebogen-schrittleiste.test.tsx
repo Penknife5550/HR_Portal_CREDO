@@ -30,6 +30,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { FragebogenForm } from "@/app/fragebogen/[token]/fragebogen-form";
 import type { StepFieldConfig } from "@/lib/field-definitions";
+import { AKTUELLE_ERKLAERUNG } from "@/lib/erklaerung-arbeitnehmer";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -745,6 +747,28 @@ describe("Zusammenfassung: Ändern und Sperrgrund", () => {
     // Die Vorlage der Tests kennt nur Persönliche Angaben, Adresse und Bank.
     expect(screen.queryByRole("button", { name: "Einrichtung ändern" })).toBeNull();
     expect(screen.getByRole("button", { name: "Persönliche Angaben ändern" })).toBeTruthy();
+  });
+
+  it("Erklaerung im Wortlaut der aktuellen Fassung, beide Haken ueber ihren Text erreichbar, axe sauber", async () => {
+    jest.useRealTimers();
+    let ansicht: ReturnType<typeof render> | undefined;
+    await act(async () => {
+      ansicht = zeige(MIT_ANGABEN);
+    });
+    expect(screen.getByRole("heading", { level: 2, name: "Erklärung des Arbeitnehmers" })).toBeTruthy();
+    for (const abschnitt of AKTUELLE_ERKLAERUNG.abschnitte) {
+      expect(screen.getByText(abschnitt.text)).toBeTruthy();
+    }
+    expect(screen.getByRole("checkbox", { name: new RegExp(AKTUELLE_ERKLAERUNG.bestaetigung.slice(0, 20)) })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Datenschutzerklärung gelesen/ })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Ort" }).id).toBe("erklaerungOrt");
+    // axe nur ueber die beiden umgebauten Abschnitte: Die Upload-Karte darueber
+    // hat Altbefunde (Auswahlfeld ohne Namen), die mit ihrem eigenen Umbau gehen.
+    for (const titel of ["Erklärung des Arbeitnehmers", "Datenschutzerklärung und Einwilligung"]) {
+      const abschnitt = screen.getByRole("heading", { level: 2, name: titel }).closest("section")!;
+      expect(await axeVerstoesse(abschnitt)).toEqual([]);
+    }
+    expect(ansicht).toBeDefined();
   });
 
   it("sagt neben dem gesperrten Absenden, was noch fehlt", async () => {

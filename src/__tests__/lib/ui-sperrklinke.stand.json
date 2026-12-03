@@ -213,7 +213,6 @@
     "app/exit-interview/[token]/exit-interview-form.tsx": 3,
     "app/fragebogen/[token]/fragebogen-form.tsx": 4,
     "app/fragebogen/[token]/steps/document-upload.tsx": 8,
-    "app/fragebogen/[token]/steps/step10-summary.tsx": 1,
     "app/fragebogen/[token]/steps/step4-social-security.tsx": 1,
     "app/fragebogen/[token]/steps/step9-masern.tsx": 1,
     "app/zeugnis-bewertung/[token]/zeugnis-bewertung-form.tsx": 1,

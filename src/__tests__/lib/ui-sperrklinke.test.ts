@@ -238,8 +238,8 @@ const MUSTER: Muster[] = [
     // brachte eine Leeranzeige mit lucide-react dazu (auf `main` 149), der Umbau
     // hat an anderen Stellen Inline-SVG ersetzt. Die Staende je Datei sind
     // unveraendert — nur die Summe sinkt.
-    // 121 seit U5b.3, 122 seit U5b.1, 126 seit U5a: Zustandsseiten der oeffentlichen Links ohne Inline-SVG.
-    gesamt: 121,
+    // 120 seit U5b.4, 121 seit U5b.3, 122 seit U5b.1, 126 seit U5a: Zustandsseiten der oeffentlichen Links ohne Inline-SVG.
+    gesamt: 120,
     stattdessen: "Symbol aus lucide-react",
   },
   {
