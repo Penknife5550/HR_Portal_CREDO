@@ -1,7 +1,7 @@
 "use client";
 
 /** Einstellungsmodalitaeten: Schritt „Arbeitszeit & Arbeitgeber" (aus page.tsx herausgeloest, U5b). */
-import { useEntwurf } from "@/components/oeffentlich/entwurf-speicher";
+import { useEntwurf, type EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
@@ -24,7 +24,7 @@ export function SupStep2({
   data: Record<string, unknown>;
   onNext: (d: Record<string, unknown>) => void;
   /** Feldweises Speichern (U5b): jede Aenderung an die Seite melden. */
-  onEntwurf?: (werte: Record<string, unknown>) => void;
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
   onBack: () => void;
   saving: boolean;
   organizations: OrgOption[];
@@ -49,7 +49,7 @@ export function SupStep2({
       ehrenamt: (data.ehrenamt as boolean) || false,
     },
   });
-  useEntwurf(watch, onEntwurf);
+  useEntwurf(watch, onEntwurf, { schema: supStep2Schema });
 
   const vollzeit = watch("vollzeit");
   const [sammelFehler, setSammelFehler] = useState("");

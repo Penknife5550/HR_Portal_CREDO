@@ -11,6 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep8Schema, type Step8Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
@@ -20,7 +21,7 @@ interface StepProps {
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
   /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
-  onEntwurf?: (werte: Record<string, unknown>) => void;
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
 export function Step8Education({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
@@ -42,7 +43,7 @@ export function Step8Education({ data, onNext, onBack, saving, fieldConfig, onEn
         undefined,
     },
   });
-  useEntwurf(watch, onEntwurf);
+  useEntwurf(watch, onEntwurf, { schema });
 
   const onSubmit = (values: Step8Data) => {
     onNext(values as unknown as Record<string, unknown>);

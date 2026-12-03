@@ -154,4 +154,37 @@ describe("Modalitäten: feldweises Speichern", () => {
     await warte(ENTWURF_PAUSE_MS * 3);
     expect(puts).toHaveLength(0);
   });
+
+  it("„Zurück“ mit Ungueltigem fragt nach und verwirft es nur auf Wunsch", async () => {
+    await zeige({ ...STELLE, currentStep: 1 });
+    expect(stepTitel()).toBe("Arbeitszeit & Arbeitgeber");
+    await tippe("hauptarbeitgeberStunden", "500");
+    await warte(ENTWURF_PAUSE_MS * 2);
+    expect(puts.filter((p) => "hauptarbeitgeberStunden" in p)).toHaveLength(0);
+
+    await klicke("Zurück");
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+    expect(stepTitel()).toBe("Arbeitszeit & Arbeitgeber");
+    await klicke("Ohne Speichern wechseln");
+    expect(stepTitel()).toBe("Stelle & Vertrag");
+    expect(puts.filter((p) => "hauptarbeitgeberStunden" in p)).toHaveLength(0);
+  });
+
+  it("ein schon durchlaufener Schritt speichert nur als Ganzes", async () => {
+    await zeige({ ...STELLE, currentStep: 1 });
+    await klicke("Zurück");
+    expect(stepTitel()).toBe("Stelle & Vertrag");
+
+    // Pflichtfeld geleert: der Schritt ist ungueltig — auch die gueltige
+    // Betriebsstaette geht nicht hinaus.
+    await tippe("betriebsstaette", "Bad Oeynhausen");
+    await tippe("stellenbeschreibung", "");
+    await warte(ENTWURF_PAUSE_MS * 2);
+    expect(puts).toHaveLength(0);
+
+    await tippe("stellenbeschreibung", "Lehrkraft");
+    await warte(ENTWURF_PAUSE_MS + 100);
+    expect(puts).toHaveLength(1);
+    expect(puts[0]).toEqual({ betriebsstaette: "Bad Oeynhausen" });
+  });
 });

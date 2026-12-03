@@ -33,4 +33,5 @@ export {
   ohneFelder,
   wiederholbar,
   useEntwurf,
+  type EntwurfMeldung,
 } from "@/components/oeffentlich/entwurf-speicher";

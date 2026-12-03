@@ -22,6 +22,7 @@ import { createStep1Schema, type Step1Data } from "@/lib/validations/personal-da
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { zahlenFeld, zahlOderNull } from "@/lib/formular-zahlen";
 import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
@@ -31,7 +32,7 @@ interface StepProps {
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
   /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
-  onEntwurf?: (werte: Record<string, unknown>) => void;
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
 /**
@@ -122,7 +123,7 @@ export function Step1Personal({ data, onNext, saving, fieldConfig, onEntwurf }: 
       disabilityDegree: zahlOderNull(data.disabilityDegree),
     },
   });
-  useEntwurf(watch, onEntwurf);
+  useEntwurf(watch, onEntwurf, { schema });
 
   const severelyDisabled = watch("severelyDisabled");
   const aufenthaltstitelErforderlich = watch("aufenthaltstitelErforderlich");

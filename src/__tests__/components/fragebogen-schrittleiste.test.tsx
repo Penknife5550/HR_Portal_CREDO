@@ -312,10 +312,7 @@ describe("Schrittleiste: kein stiller Verlust von Eingaben", () => {
     expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert \d\d:\d\d$/);
   });
 
-  it("laesst bemaengelte Felder weg und speichert den Rest", async () => {
-    fetchMock
-      .mockImplementationOnce(antwort(400, { error: "Validierungsfehler", details: [{ path: ["iban"] }] }))
-      .mockImplementation(antwort(200));
+  it("schickt nie, was das Schema des Schritts bemaengelt — eine halbe IBAN bleibt im Browser", async () => {
     zeige({ currentStep: 3 });
     await act(async () => {
       tippeIban("DE0");
@@ -324,9 +321,124 @@ describe("Schrittleiste: kein stiller Verlust von Eingaben", () => {
     await act(async () => {
       jest.advanceTimersByTime(1500);
     });
+    expect(puts()).toHaveLength(1);
+    expect(sendung(0)).not.toHaveProperty("iban");
+    expect(sendung(0).bankName).toBe("Sparkasse");
+  });
+
+  it("laesst weg, was der Server bemaengelt, und sagt „Nicht alles gespeichert“", async () => {
+    fetchMock
+      .mockImplementationOnce(antwort(400, { error: "Validierungsfehler", details: [{ path: ["bankName"] }] }))
+      .mockImplementation(antwort(200));
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      tippeIban();
+      fireEvent.change(feld("bankName"), { target: { value: "Sparkasse" } });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
     expect(puts()).toHaveLength(2);
-    expect(sendung(1)).not.toHaveProperty("iban");
-    expect(sendung(1).bankName).toBe("Sparkasse");
+    expect(sendung(1)).not.toHaveProperty("bankName");
+    expect(sendung(1).iban).toBe("DE02120300000000202051");
+    expect(screen.getByRole("status").textContent).toBe("Nicht alles gespeichert");
+  });
+
+  it("ein Sprung mit Zurueckgehaltenem fragt nach — und verwirft es nur auf Wunsch", async () => {
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      tippeIban("DE0");
+    });
+    await act(async () => {
+      fireEvent.click(leiste(2, "Adresse & Kontakt"));
+    });
+    expect(dialog()).not.toBeNull();
+    expect(stepTitel()).toBe("Bankverbindung");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Ohne Speichern wechseln" }));
+    });
+    expect(stepTitel()).toBe("Adresse & Kontakt");
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(puts().filter((k) => "iban" in k)).toHaveLength(0);
+  });
+
+  it("ein schon durchlaufener Schritt speichert nur als Ganzes", async () => {
+    // Bankverbindung ist durchlaufen (der Vorgang steht auf der Zusammenfassung).
+    zeige({ currentStep: 10, iban: "DE02120300000000202051", bankName: "Alt" });
+    await act(async () => {
+      fireEvent.click(leiste(3, "Bankverbindung"));
+    });
+    expect(stepTitel()).toBe("Bankverbindung");
+    // Gueltiges Feld, aber die IBAN wird ungueltig: nichts geht hinaus.
+    await act(async () => {
+      fireEvent.change(feld("bankName"), { target: { value: "Sparkasse" } });
+      tippeIban("DE0");
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+    });
+    expect(puts()).toHaveLength(0);
+    // Wieder gueltig: der ganze Schritt geht hinaus.
+    await act(async () => {
+      tippeIban();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(puts()).toHaveLength(1);
+    // Gesendet wird, was vom gespeicherten Stand abweicht — die IBAN steht
+    // wieder auf dem gespeicherten Wert.
+    expect(sendung(0)).toEqual({ bankName: "Sparkasse" });
+  });
+
+  it("ein Wiederholungsversuch von vor „Weiter“ schreibt nie alte Werte zurueck", async () => {
+    // Der Entwurf laeuft noch, als „Weiter" kommt — und scheitert dann an der
+    // Bremse. Frueher stellte er danach eine 10-s-Uhr und ueberschrieb den
+    // vollstaendigen Stand von „Weiter" mit dem aelteren Entwurf.
+    let entwurfFertig: (r: Response) => void = () => undefined;
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      const kopf = (init?.headers ?? {}) as Record<string, string>;
+      if (init?.method === "PUT" && kopf["x-entwurf"] === "1") {
+        return new Promise<Response>((fertig) => {
+          entwurfFertig = fertig;
+        });
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as unknown as Response;
+    });
+    zeige(ADRESSE_VOLLSTAENDIG);
+    await act(async () => {
+      fireEvent.change(feld("city"), { target: { value: "Porta" } });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    await act(async () => {
+      fireEvent.change(feld("city"), { target: { value: "Porta Westfalica" } });
+      fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    });
+    await act(async () => {
+      entwurfFertig({ ok: false, status: 429, json: async () => ({}) } as unknown as Response);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(20_000);
+    });
+    const koerper = puts();
+    expect(koerper[koerper.length - 1]).toMatchObject({ city: "Porta Westfalica", currentStep: 3 });
+    expect(koerper.filter((k) => k.city === "Porta")).toHaveLength(1);
+  });
+
+  it("schickt Entwuerfe mit dem Kopf x-entwurf (eigene Bremse auf dem Server)", async () => {
+    zeige({ currentStep: 3 });
+    await act(async () => {
+      tippeIban();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    const aufruf = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
+    expect(((aufruf?.[1] as RequestInit).headers as Record<string, string>)["x-entwurf"]).toBe("1");
   });
 
   it("versucht es nach der Bremse (429) noch einmal und meldet bis dahin „Nicht gespeichert“", async () => {
@@ -378,7 +490,20 @@ describe("Schrittleiste: kein stiller Verlust von Eingaben", () => {
   });
 
   it("behaelt eine Ja/Nein-Antwort und eine Anrede beim Sprung", async () => {
-    zeige({ currentStep: 3 });
+    // Persoenliche Angaben sind durchlaufen und speichern nur als Ganzes —
+    // deshalb vollstaendig bis auf die Ja/Nein-Frage, die der Test beantwortet.
+    zeige({
+      currentStep: 3,
+      salutation: "Herr",
+      firstName: "Lena",
+      lastName: "Beispiel",
+      birthDate: "1990-01-01",
+      birthPlace: "Minden",
+      birthCountry: "Deutschland",
+      nationality: "deutsch",
+      maritalStatus: "ledig",
+      severelyDisabled: false,
+    });
     await act(async () => {
       fireEvent.click(leiste(1, "Persönliche Angaben"));
     });

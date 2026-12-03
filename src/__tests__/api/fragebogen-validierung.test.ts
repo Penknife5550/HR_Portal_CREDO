@@ -38,6 +38,9 @@ jest.mock("@/lib/auth", () => ({
 }));
 jest.mock("@/lib/rate-limit", () => ({
   tokenRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfIpRateLimiter: { check: () => ({ allowed: true }) },
+  entwurfLinkRateLimiter: { check: () => ({ allowed: true }) },
+  istEntwurfsAnfrage: (r: Request) => r.headers.get("x-entwurf") === "1",
   getClientIp: () => "203.0.113.7",
   getClientIpOrNull: () => "203.0.113.7",
 }));
@@ -126,6 +129,18 @@ describe("Schritt 6 mit ausgeblendetem Statusfeld", () => {
     expect(gespeichert.employerType).toBe("hauptarbeitgeber");
     expect(gespeichert.hasOtherEmployment).toBe(false);
     expect(gespeichert.currentStep).toBe(6);
+  });
+
+  it("ein Entwurf (Kopf x-entwurf) wechselt nie den Schritt", async () => {
+    const anfrage = new NextRequest(`http://localhost:3000/api/fragebogen/${TOKEN}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", "x-entwurf": "1" },
+      body: JSON.stringify(schritt6),
+    });
+    const res = await PUT(anfrage, { params: params() });
+
+    expect(res.status).toBe(200);
+    expect(gespeicherteFelder()).not.toHaveProperty("currentStep");
   });
 
   it("speichert einen echten Status weiterhin", async () => {

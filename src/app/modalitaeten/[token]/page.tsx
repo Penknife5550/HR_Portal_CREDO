@@ -11,7 +11,7 @@
  * (Paket A2, src/components/ausstattung/ausstattung-schritt.tsx). Die Weiche
  * liest `schritt.key`, die Anzeigenummer ist `Index + 1` — nie eine feste Zahl.
  */
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams } from "next/navigation";
 import { Fortschritt } from "@/components/oeffentlich/fortschritt";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
@@ -25,7 +25,7 @@ import { sichtNachSpeichern, type FuehrungskraftEingabe, type FuehrungskraftSich
 import { AusstattungSchritt } from "@/components/ausstattung/ausstattung-schritt";
 import { AusstattungZusammenfassung } from "@/components/ausstattung/ausstattung-zusammenfassung";
 import { mitKostenstellenRueckfall, type OrgOption } from "./hilfen";
-import { useEntwurfSpeicher } from "@/components/oeffentlich/entwurf-speicher";
+import { useEntwurfSpeicher, type EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SupStep1 } from "./steps/stelle";
 import { SupStep2 } from "./steps/arbeitszeit";
 import { SupStep3 } from "./steps/verguetung";
@@ -98,6 +98,17 @@ export default function ModalitaetenPage() {
   // „Zurück" und die Zusammenfassung den gespeicherten Stand zeigen.
   const [ausstattung, setAusstattung] = useState<FuehrungskraftSicht | null>(null);
 
+  /**
+   * Weitester Schritt, der ueber „Weiter" erreicht ist. Schritte davor waren
+   * schon durchlaufen und speichern feldweise nur als Ganzes (siehe
+   * entwurf-speicher.ts) — sonst laege nach „Zurück" und Neuladen ein halb
+   * geaenderter, ungepruefter Schritt in der Akte, und die Zusammenfassung
+   * fuehrte an seiner Pruefung vorbei.
+   */
+  const weitesterRef = useRef(0);
+  /** Ziel eines Wechsels, der Zurueckgehaltenes verwerfen wuerde (Rueckfrage). */
+  const [wechselZiel, setWechselZiel] = useState<number | null>(null);
+
   const entwurf = useEntwurfSpeicher({
     url: `/api/modalitaeten/${token}`,
     onUebernommen: (daten) => setFormData((bisher) => ({ ...bisher, ...daten })),
@@ -121,9 +132,9 @@ export default function ModalitaetenPage() {
         // Schritts wird gekappt — sonst fehlte der Weiche jeder Schritt.
         const letzter = supSchritte(result.supervisorData.mitAusstattung === true).length - 1;
         const gespeichert = Number(result.supervisorData.currentStep);
-        setCurrentStep(
-          Number.isFinite(gespeichert) ? Math.min(Math.max(0, Math.trunc(gespeichert)), letzter) : 0,
-        );
+        const start = Number.isFinite(gespeichert) ? Math.min(Math.max(0, Math.trunc(gespeichert)), letzter) : 0;
+        weitesterRef.current = start;
+        setCurrentStep(start);
       }
     } catch {
       setGrund("NETZ");
@@ -198,6 +209,7 @@ export default function ModalitaetenPage() {
     const nextStep = currentStep + 1;
     const saved = await saveStepData(stepData, nextStep);
     if (saved) {
+      weitesterRef.current = Math.max(weitesterRef.current, nextStep);
       setCurrentStep(nextStep);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -216,26 +228,39 @@ export default function ModalitaetenPage() {
     const saved = await saveStepData({ ...eingabe }, nextStep);
     if (saved) {
       setAusstattung((alt) => (alt ? sichtNachSpeichern(alt, eingabe) : alt));
+      weitesterRef.current = Math.max(weitesterRef.current, nextStep);
       setCurrentStep(nextStep);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
-  /** Vor einem Wechsel ohne „Weiter": Gesammeltes jetzt senden (gilt sofort lokal). */
-  const entwurfMitnehmen = () => {
+  /** Wechsel ohne „Weiter" ausfuehren: Gepruefte Aenderungen gehen mit. */
+  const wechsleZu = (ziel: number) => {
+    setWechselZiel(null);
+    void entwurf.senden();
+    setCurrentStep(ziel);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  /**
+   * Zurueck auf einen frueheren Schritt. Haelt das Schema in einem Schritt mit
+   * feldweisem Speichern etwas zurueck, das vom gespeicherten Stand abweicht,
+   * wird erst gefragt (Code-Review 03.12.2026). Die uebrigen Schritte wechseln
+   * wie bisher ohne Rueckfrage.
+   */
+  const wechsleZurueck = (ziel: number) => {
+    if (ziel < 0 || ziel >= currentStep) return;
     const schluessel = pageData
       ? supSchritte(pageData.supervisorData?.mitAusstattung === true)[currentStep]?.key
       : undefined;
-    if (schluessel && ENTWURF_SCHRITTE.has(schluessel)) void entwurf.senden();
+    if (schluessel && ENTWURF_SCHRITTE.has(schluessel) && entwurf.hatVerlust()) {
+      setWechselZiel(ziel);
+      return;
+    }
+    wechsleZu(ziel);
   };
 
-  const handleBack = () => {
-    entwurfMitnehmen();
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
+  const handleBack = () => wechsleZurueck(currentStep - 1);
 
   const handleSubmit = async () => {
     setSaving(true);
@@ -299,7 +324,9 @@ export default function ModalitaetenPage() {
     saving,
     organizations: pageData.organizations,
   };
-  const onEntwurf = ENTWURF_SCHRITTE.has(schritt.key) ? entwurf.melden : undefined;
+  const onEntwurf = ENTWURF_SCHRITTE.has(schritt.key)
+    ? (meldung: EntwurfMeldung) => entwurf.melden(meldung, { ganzOderGar: currentStep < weitesterRef.current })
+    : undefined;
 
   return (
     <FormularRahmen
@@ -311,9 +338,11 @@ export default function ModalitaetenPage() {
           ? { art: "speichert" }
           : entwurf.fehler
             ? { art: "fehler" }
-            : gespeichertUm
-              ? { art: "gespeichert", um: gespeichertUm }
-              : null
+            : entwurf.teilweise
+              ? { art: "fehler", text: "Nicht alles gespeichert" }
+              : gespeichertUm
+                ? { art: "gespeichert", um: gespeichertUm }
+                : null
       }
     >
       {/* Zurueck nur auf schon bestaetigte Schritte (wie bisher: alles vor dem
@@ -322,12 +351,7 @@ export default function ModalitaetenPage() {
         schritte={schritte.map((s) => ({ titel: s.title }))}
         aktuell={currentStep}
         erreicht={currentStep}
-        onSprung={(idx) => {
-          if (idx < currentStep) {
-            entwurfMitnehmen();
-            setCurrentStep(idx);
-          }
-        }}
+        onSprung={wechsleZurueck}
         gesperrt={saving}
       />
 
@@ -398,6 +422,19 @@ export default function ModalitaetenPage() {
       >
         Sie reichen die Einstellungsmodalitäten für {pageData.employeeName} verbindlich ein. Danach
         lassen sich die Angaben nicht mehr ändern.
+      </BestaetigungsDialog>
+
+      <BestaetigungsDialog
+        offen={wechselZiel !== null}
+        onAbbrechen={() => setWechselZiel(null)}
+        onBestaetigen={() => wechselZiel !== null && wechsleZu(wechselZiel)}
+        titel="Eingaben auf dieser Seite gehen verloren"
+        bestaetigenText="Ohne Speichern wechseln"
+        abbrechenText="Hier bleiben"
+      >
+        Einige Angaben auf dieser Seite sind unvollständig oder ungültig und noch nicht gespeichert. Wenn
+        Sie jetzt zu „{wechselZiel !== null ? schritte[wechselZiel]?.title : "einem anderen Schritt"}“
+        wechseln, sind sie weg.
       </BestaetigungsDialog>
 
       <p className="mt-6 text-center text-xs text-ink-2">

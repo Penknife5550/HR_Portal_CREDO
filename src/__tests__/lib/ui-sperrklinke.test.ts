@@ -194,7 +194,7 @@ const MUSTER: Muster[] = [
     name: "Hex-Farbe in einer Klasse ([…#…])",
     zaehle: perRegex(/\[[^\][\s"'`]*#[0-9A-Fa-f]{3,8}(?![0-9A-Fa-f])[^\][\s"'`]*\]/g),
     // 178 seit Paket A4 (S32): Reiter „Rückgaben“ ohne Hex-Klassen (tab-returns.tsx).
-    // 153 seit U5b.3, 159 seit U5b.1, 161 seit U5a: oeffentliche Seiten (BEM-Einwilligung, Vertragsformular) auf Tokens.
+    // 151 seit U5b.6 (Modalitaeten: Zusammenfassung ohne Hex-Gruen), 153 seit U5b.3, 159 seit U5b.1, 161 seit U5a: oeffentliche Seiten (BEM-Einwilligung, Vertragsformular) auf Tokens.
     gesamt: 151,
     stattdessen: "Farb-Token aus globals.css (z. B. shadow-[0_3px_0_0] shadow-primary)",
   },

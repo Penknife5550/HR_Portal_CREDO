@@ -19,6 +19,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep2Schema, type Step2Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
@@ -28,7 +29,7 @@ interface StepProps {
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
   /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
-  onEntwurf?: (werte: Record<string, unknown>) => void;
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
 export function Step2Address({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
@@ -60,7 +61,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig, onEntw
       emailPrivate: (data.emailPrivate as string) || "",
     },
   });
-  useEntwurf(watch, onEntwurf);
+  useEntwurf(watch, onEntwurf, { schema });
 
   const onSubmit = (values: Step2Data) => {
     onNext(values as unknown as Record<string, unknown>);

@@ -215,6 +215,35 @@ export const tokenRateLimiter = createRateLimiter("token", {
   windowMs: 60 * 1000,
 });
 
+/**
+ * Feldweises Speichern der oeffentlichen Formulare (Fragebogen,
+ * Modalitaeten; Kopf `x-entwurf: 1`, src/components/oeffentlich/
+ * entwurf-speicher.ts). Eigene Eimer statt `tokenRateLimiter`: Jede Pause
+ * beim Ausfuellen ist ein PUT, und hinter einer gemeinsamen IP (Schulnetz,
+ * Firmen-NAT) verbrauchten die Entwuerfe mehrerer Personen sonst das Budget,
+ * mit dem „Weiter" und das Absenden aller Links dieser IP auskommen muessen.
+ *
+ * Die IP-Bremse steht weiter VOR der Suche nach dem Token (Schutz gegen
+ * Durchprobieren); sie ist weiter gefasst, weil ein Link ein zufaelliger
+ * UUID ist und 120 Versuche je Minute daran nichts aendern. Dazu je Link
+ * 30 Entwuerfe je Minute — mehr tippt niemand mit 1,5 s Pause.
+ */
+export const entwurfIpRateLimiter = createRateLimiter("entwurf-ip", {
+  maxRequests: 120,
+  windowMs: 60 * 1000,
+});
+
+/** Entwuerfe je Link (Vorgangs-ID), siehe `entwurfIpRateLimiter`. */
+export const entwurfLinkRateLimiter = createRateLimiter("entwurf-link", {
+  maxRequests: 30,
+  windowMs: 60 * 1000,
+});
+
+/** Ob eine Anfrage ein Entwurf des feldweisen Speicherns ist (Kopf `x-entwurf: 1`). */
+export function istEntwurfsAnfrage(request: Request): boolean {
+  return request.headers.get("x-entwurf") === "1";
+}
+
 /** Allgemeine API: max 60 Requests pro Minute pro IP */
 export const apiRateLimiter = createRateLimiter("api", {
   maxRequests: 60,

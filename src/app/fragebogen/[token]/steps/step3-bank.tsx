@@ -12,6 +12,7 @@ import { createStep3Schema, type Step3Data } from "@/lib/validations/personal-da
 import { formatIBAN } from "@/lib/utils/iban-validator";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 /** Was gespeichert wird — bei „Weiter" und beim feldweisen Speichern. */
@@ -39,7 +40,7 @@ interface StepProps {
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
   /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
-  onEntwurf?: (werte: Record<string, unknown>) => void;
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
 export function Step3Bank({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
@@ -62,7 +63,7 @@ export function Step3Bank({ data, onNext, onBack, saving, fieldConfig, onEntwurf
       accountHolder: (data.accountHolder as string) || "",
     },
   });
-  useEntwurf(watch, onEntwurf, bankNutzlast);
+  useEntwurf(watch, onEntwurf, { schema, nutzlast: bankNutzlast });
 
   // IBAN automatisch formatieren (Grossbuchstaben, Leerzeichen alle 4 Zeichen)
   function handleIbanChange(e: React.ChangeEvent<HTMLInputElement>) {

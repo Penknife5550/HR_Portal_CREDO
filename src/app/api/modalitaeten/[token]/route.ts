@@ -29,7 +29,13 @@ import type { StatusAbgleich } from "@/lib/onboarding-status-abgleich";
 import { onboardingAusstattungNachholenIn } from "@/lib/abteilungsaufgaben-onboarding";
 import { fehlerKennung } from "@/lib/fehler-kennung";
 import { triggerN8nWebhook } from "@/lib/n8n";
-import { tokenRateLimiter, getClientIp } from "@/lib/rate-limit";
+import {
+  tokenRateLimiter,
+  entwurfIpRateLimiter,
+  entwurfLinkRateLimiter,
+  istEntwurfsAnfrage,
+  getClientIp,
+} from "@/lib/rate-limit";
 import { z } from "zod";
 import { BEFRISTUNGSARTEN, supSchritte } from "@/lib/validations/supervisor-data";
 import {
@@ -198,9 +204,12 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
-  // Rate-Limiting
+  // Rate-Limiting. Entwuerfe des feldweisen Speicherns (Kopf `x-entwurf`)
+  // haben eigene Eimer (rate-limit.ts, `entwurfIpRateLimiter`), damit sie
+  // „Weiter" und dem Absenden hinter einer gemeinsamen IP nichts wegnehmen.
+  const entwurf = istEntwurfsAnfrage(request);
   const clientIp = getClientIp(request);
-  const rlCheck = tokenRateLimiter.check(clientIp);
+  const rlCheck = (entwurf ? entwurfIpRateLimiter : tokenRateLimiter).check(clientIp);
   if (!rlCheck.allowed) {
     return NextResponse.json(
       { error: "Zu viele Anfragen. Bitte warten Sie." },
@@ -219,7 +228,17 @@ export async function PUT(
   }
 
   const onboarding = result.onboarding!;
+  if (entwurf && !entwurfLinkRateLimiter.check(onboarding.id).allowed) {
+    return NextResponse.json(
+      { error: "Zu viele Anfragen. Bitte warten Sie." },
+      { status: 429 }
+    );
+  }
   const body = await request.json();
+  // Ein Entwurf wechselt nie den Schritt — der bleibt bei „Weiter".
+  if (entwurf && body && typeof body === "object") {
+    delete (body as Record<string, unknown>).currentStep;
+  }
 
   // Serverseitige Zod-Validierung
   const parsed = modalitaetenFieldsSchema.safeParse(body);

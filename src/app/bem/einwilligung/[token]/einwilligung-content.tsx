@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Button } from "@/components/ui/button";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
 
@@ -153,7 +154,7 @@ export function BemEinwilligungContent({ token }: { token: string }) {
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-credo-blau"
+                className="mt-1 w-full rounded-lg border border-ink-2 bg-card px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                 placeholder="Vor- und Nachname"
               />
             </label>
@@ -164,7 +165,7 @@ export function BemEinwilligungContent({ token }: { token: string }) {
                 <select
                   value={ansprechpartnerId}
                   onChange={(e) => setAnsprechpartnerId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-credo-blau"
+                  className="mt-1 w-full rounded-lg border border-ink-2 bg-card px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                 >
                   <option value="">Keine Auswahl</option>
                   {info.ansprechpartner.map((a) => (
@@ -201,7 +202,7 @@ export function BemEinwilligungContent({ token }: { token: string }) {
                     onChange={(e) => setVpText(e.target.value)}
                     rows={2}
                     placeholder="Optional: Wen oder was wünschen Sie? (z. B. konkrete Person)"
-                    className="mt-2 w-full rounded-lg border border-input px-3 py-2 text-sm outline-none focus:border-credo-blau"
+                    className="mt-2 w-full rounded-lg border border-ink-2 bg-card px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                   />
                 )}
               </div>
@@ -220,22 +221,24 @@ export function BemEinwilligungContent({ token }: { token: string }) {
             )}
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                disabled={busy}
+              {/* Knoepfe aus dem Baustein (E1: Interaktion nur in `action`,
+                  keine Markenfarbe, kein opacity). Gesperrt waehrend des
+                  Sendens ueber `aria-disabled` — kein zweiter Klick. */}
+              <Button
+                variante="primary"
+                className="flex-1"
+                aria-disabled={busy || undefined}
                 onClick={() => submit("ERTEILT")}
-                className="flex-1 rounded-lg bg-credo-gruen px-5 py-3 text-sm font-semibold text-white transition-colors hover:opacity-90 disabled:opacity-50"
               >
                 Ich stimme dem BEM zu
-              </button>
-              <button
-                type="button"
-                disabled={busy}
+              </Button>
+              <Button
+                className="flex-1"
+                aria-disabled={busy || undefined}
                 onClick={() => submit("ABGELEHNT")}
-                className="flex-1 rounded-lg border border-input px-5 py-3 text-sm font-semibold text-ink-2 transition-colors hover:bg-muted disabled:opacity-50"
               >
                 Ich lehne ab
-              </button>
+              </Button>
             </div>
 
             {/* Datenschutzhinweis + Kontakt */}

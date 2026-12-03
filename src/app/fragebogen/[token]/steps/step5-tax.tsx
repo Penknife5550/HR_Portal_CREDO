@@ -12,6 +12,7 @@ import { createStep5Schema, type Step5Data } from "@/lib/validations/personal-da
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { zahlenFeld, zahlOderNull } from "@/lib/formular-zahlen";
 import { useEntwurf } from "../entwurf";
+import type { EntwurfMeldung } from "@/components/oeffentlich/entwurf-speicher";
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
@@ -21,7 +22,7 @@ interface StepProps {
   saving: boolean;
   fieldConfig?: FieldConfigHelper;
   /** Feldweises Speichern (U5b) — jede Aenderung, umgerechnet wie beim Absenden. */
-  onEntwurf?: (werte: Record<string, unknown>) => void;
+  onEntwurf?: (meldung: EntwurfMeldung) => void;
 }
 
 export function Step5Tax({ data, onNext, onBack, saving, fieldConfig, onEntwurf }: StepProps) {
@@ -46,7 +47,7 @@ export function Step5Tax({ data, onNext, onBack, saving, fieldConfig, onEntwurf 
       religion: (data.religion as Step5Data["religion"]) || undefined,
     },
   });
-  useEntwurf(watch, onEntwurf);
+  useEntwurf(watch, onEntwurf, { schema });
 
   const onSubmit = (values: Step5Data) => {
     onNext(values as unknown as Record<string, unknown>);

@@ -18,7 +18,7 @@ import {
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
 import { Fortschritt } from "@/components/oeffentlich/fortschritt";
-import { ENTWURF_SCHRITTE } from "./entwurf";
+import { ENTWURF_SCHRITTE, type EntwurfMeldung } from "./entwurf";
 import { useEntwurfSpeicher } from "@/components/oeffentlich/entwurf-speicher";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { Hinweis } from "@/components/ui/hinweis";
@@ -394,6 +394,9 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
   /** Wechsel ausfuehren — ohne weitere Rueckfrage. */
   const wechsleZu = (index: number) => {
     setSprungZiel(null);
+    // Gepruefte, noch nicht gesendete Aenderungen gehen mit; Zurueckgehaltenes
+    // verwirft die Person mit der Rueckfrage bewusst.
+    void entwurf.senden();
     // Die Meldung gehoert zum verlassenen Schritt — sie stehen zu lassen
     // hiesse, einen Fehler an einer Stelle anzuzeigen, an der er nicht ist.
     setFehler("");
@@ -417,11 +420,17 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     // gleich wieder ueberschreiben.
     if (saving) return;
 
-    // Schritte mit feldweisem Speichern verlieren nichts: Gesammeltes geht
-    // jetzt hinaus und gilt sofort lokal.
+    // Schritte mit feldweisem Speichern: Gepruefte Aenderungen gehen jetzt
+    // hinaus. Was das Schema zurueckhaelt (eine halbe IBAN, ein Pflichtfeld
+    // ohne Wert) und vom gespeicherten Stand abweicht, ginge verloren — dann
+    // dieselbe Rueckfrage wie in den uebrigen Schritten (Code-Review
+    // 03.12.2026: ein Sprung darf die Pruefung nicht umgehen).
     const schluessel = activeSteps[currentStep]?.key;
     if (schluessel && ENTWURF_SCHRITTE.has(schluessel)) {
-      void entwurf.senden();
+      if (entwurf.hatVerlust()) {
+        setSprungZiel(index);
+        return;
+      }
       wechsleZu(index);
       return;
     }
@@ -680,7 +689,10 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     onNext: handleNext,
     onBack: handleBack,
     saving,
-    onEntwurf: entwurf.melden,
+    // Ein schon durchlaufener Schritt (vor dem weitesten) speichert nur als
+    // Ganzes: Von dort fuehrt ein Sprung nach vorn an „Weiter" vorbei.
+    onEntwurf: (meldung: EntwurfMeldung) =>
+      entwurf.melden(meldung, { ganzOderGar: currentStep < maxErreicht }),
     questionnaireType: initialData.questionnaireType,
     organization: initialData.organization,
   };
@@ -735,9 +747,11 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
           ? { art: "speichert" }
           : entwurf.fehler
             ? { art: "fehler" }
-            : gespeichertUm
-              ? { art: "gespeichert", um: gespeichertUm }
-              : null
+            : entwurf.teilweise
+              ? { art: "fehler", text: "Nicht alles gespeichert" }
+              : gespeichertUm
+                ? { art: "gespeichert", um: gespeichertUm }
+                : null
       }
     >
       <Fortschritt
