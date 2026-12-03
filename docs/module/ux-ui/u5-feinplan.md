@@ -161,6 +161,9 @@ Die Zeile „Unterlagen“ erscheint nur mit einem Dokumentenpaket an die Adress
 Modalitäten. `stand` wird nur nach der Abgabe gelesen; scheitert das Lesen, ist er `null`, und die
 Seite zeigt die schlichte Fertig-Karte. COMPLETED erreicht die Seite nicht: Der Link eines
 abgeschlossenen Vorgangs antwortet wie bisher 410.
+Nach der Abgabe liefert der GET außerdem keine Angaben der Person mehr (`personalData: null`, weder
+gelesen noch entschlüsselt) — vorher gingen bis zum Ablauf des Links alle Angaben samt IBAN,
+SV-Nummer und Steuer-ID hinaus, obwohl die Seite sie nicht zeigte.
 
 ### 4.6 Feldweises Speichern (U5b)
 

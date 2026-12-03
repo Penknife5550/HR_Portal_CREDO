@@ -284,7 +284,7 @@ export async function GET(
 
   const { token } = await params;
 
-  // GET erlaubt auch nach der eigenen Abgabe (Anzeige der eingereichten Daten)
+  // GET erlaubt auch nach der eigenen Abgabe — dann fuer die Statusseite.
   const result = await validateMagicToken(token, { allowSubmitted: true });
   if (!result.valid) {
     return NextResponse.json(
@@ -295,8 +295,14 @@ export async function GET(
 
   const onboarding = result.onboarding!;
 
-  // PersonalData mit Kindern laden
-  const personalData = await prisma.personalData.findUnique({
+  // Nach der Abgabe zeigt die Seite nur noch die Statusseite. Die Angaben der
+  // Person (IBAN, SV-Nummer, Steuer-ID entschluesselt) gehen dann nicht mehr
+  // hinaus: Ein weitergeleiteter oder mitgelesener Link verriete sie sonst
+  // bis zum Ablauf, obwohl niemand sie mehr braucht.
+  const eingereicht = fragebogenEingereicht(mitarbeiterAbgesendet(onboarding), onboarding.status);
+
+  // PersonalData mit Kindern laden (nur, solange der Fragebogen offen ist)
+  const personalData = eingereicht ? null : await prisma.personalData.findUnique({
     where: { onboardingId: onboarding.id },
     include: {
       children: { orderBy: { orderIndex: "asc" } },
@@ -319,7 +325,7 @@ export async function GET(
   // Scheitert das Lesen, bleibt `stand` null — die Seite zeigt dann die
   // schlichte Fertig-Karte statt einer Fehlerseite.
   let stand: FragebogenStand | null = null;
-  if (fragebogenEingereicht(mitarbeiterAbgesendet(onboarding), onboarding.status)) {
+  if (eingereicht) {
     try {
       const [modalitaeten, nachforderung, paket] = await Promise.all([
         prisma.supervisorData.findUnique({

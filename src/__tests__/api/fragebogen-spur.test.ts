@@ -231,6 +231,22 @@ describe("GET: stand nach der Abgabe", () => {
     expect(ohne.stand.ersterArbeitstag).toBeNull();
   });
 
+  it("nach der Abgabe gehen keine Angaben der Person mehr hinaus (kein Lesen, kein Entschluesseln)", async () => {
+    mockPrisma.personalData.findUnique.mockResolvedValue({ iban: "DE00", children: [], beschaeftigungsAngaben: [] });
+    const daten = await laden({ status: "SUPERVISOR_PENDING", submittedAt: ABGABE });
+    expect(daten.personalData).toBeNull();
+    expect(mockPrisma.personalData.findUnique).not.toHaveBeenCalled();
+
+    const geprueft = await laden({ status: "REVIEWED", submittedAt: null });
+    expect(geprueft.personalData).toBeNull();
+  });
+
+  it("vor der Abgabe liefert sie die Angaben wie bisher", async () => {
+    mockPrisma.personalData.findUnique.mockResolvedValue({ iban: "DE00", children: [], beschaeftigungsAngaben: [] });
+    const daten = await laden({ status: "SUPERVISOR_SUBMITTED", submittedAt: null });
+    expect(daten.personalData.iban).toBe("DE00");
+  });
+
   it("scheitert das Lesen des Stands, antwortet die Route trotzdem 200 mit stand null", async () => {
     const fehler = jest.spyOn(console, "error").mockImplementation(() => {});
     mockPrisma.unterlagenNachforderung.findFirst.mockRejectedValue(Object.assign(new Error("x"), { code: "P1001" }));
