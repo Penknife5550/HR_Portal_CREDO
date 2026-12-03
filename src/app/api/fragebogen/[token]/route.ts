@@ -16,7 +16,11 @@ import {
   mitarbeiterAbgesendet,
   mitarbeiterName,
   MITARBEITER_NEUTRAL,
+  vorgesetzteAbgesendet,
 } from "@/lib/onboarding-spuren";
+import { fragebogenEingereicht, fragebogenStandBauen, type FragebogenStand } from "@/lib/fragebogen-stand";
+import { heuteInBerlin } from "@/lib/kalendertag";
+import { fehlerKennung } from "@/lib/fehler-kennung";
 import { statusAbgleichen } from "@/lib/onboarding-status-abgleich";
 import type { StatusAbgleich } from "@/lib/onboarding-status-abgleich";
 import { triggerN8nWebhook } from "@/lib/n8n";
@@ -310,6 +314,54 @@ export async function GET(
   const stepsConfig = onboarding.formTemplateSnapshot ?? formTemplate?.stepsConfig ?? null;
   const requiredDocuments = pflichtDokumenteAusVorlage(formTemplate);
 
+  // Statusseite nach der Abgabe (U5b, src/lib/fragebogen-stand.ts): nur
+  // Zeitstempel und Kalendertage, gelesen erst, wenn sie gebraucht werden.
+  // Scheitert das Lesen, bleibt `stand` null — die Seite zeigt dann die
+  // schlichte Fertig-Karte statt einer Fehlerseite.
+  let stand: FragebogenStand | null = null;
+  if (fragebogenEingereicht(mitarbeiterAbgesendet(onboarding), onboarding.status)) {
+    try {
+      const [modalitaeten, nachforderung, paket] = await Promise.all([
+        prisma.supervisorData.findUnique({
+          where: { onboardingId: onboarding.id },
+          select: { vertragsbeginn: true, isComplete: true },
+        }),
+        // Nur eine Nachforderung, die auf die Person WARTET: Nach dem
+        // Uebermitteln bleibt sie LAUFEND, bis HR jede Unterlage geprueft hat.
+        prisma.unterlagenNachforderung.findFirst({
+          where: {
+            onboardingId: onboarding.id,
+            status: "LAUFEND",
+            positionen: { some: { status: { in: ["ANGEFORDERT", "ZURUECKGEWIESEN"] } } },
+          },
+          select: { frist: true },
+        }),
+        // Nur ein Paket an die Adresse des Vorgangs zaehlt als „an Sie verschickt".
+        prisma.dokumentenVersand.findFirst({
+          where: { modul: "ONBOARDING", refId: onboarding.id, empfaengerAbweichend: false },
+          orderBy: { createdAt: "desc" },
+          select: { createdAt: true },
+        }),
+      ]);
+      const modalitaetenEingereicht = vorgesetzteAbgesendet({
+        status: onboarding.status,
+        supervisorSubmittedAt: onboarding.supervisorSubmittedAt,
+        supervisorData: modalitaeten,
+      });
+      stand = fragebogenStandBauen({
+        status: onboarding.status,
+        submittedAt: onboarding.submittedAt,
+        reviewedAt: onboarding.reviewedAt,
+        paketVersendetAm: paket?.createdAt ?? null,
+        vertragsbeginn: modalitaetenEingereicht ? (modalitaeten?.vertragsbeginn ?? null) : null,
+        nachforderungFrist: nachforderung?.frist ?? null,
+        heute: heuteInBerlin(),
+      });
+    } catch (err) {
+      console.error("[fragebogen] Stand nicht lesbar:", fehlerKennung(err));
+    }
+  }
+
   return NextResponse.json({
     onboardingId: onboarding.id,
     email: onboarding.email,
@@ -335,6 +387,7 @@ export async function GET(
     // abgesendet, stand er frueher auf SUPERVISOR_SUBMITTED, und die Person sah
     // „bereits eingereicht", obwohl sie nichts abgesendet hatte.
     mitarbeiterAbgesendet: mitarbeiterAbgesendet(onboarding),
+    stand,
     stepsConfig, // Feld-Konfiguration für den Fragebogen
     requiredDocuments, // Pflicht-Dokumente (pro Vorlage konfigurierbar)
     personalData: personalData

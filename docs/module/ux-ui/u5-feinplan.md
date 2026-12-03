@@ -149,6 +149,19 @@ schmalen Block `stand` (nur Zeitstempel und Ja/Nein, keine Personaldaten darübe
 Ablauftext je Mandant („üblich sind …“) ist im Plan vorgesehen, kommt aber erst, wenn das
 Personalbüro ihn schreibt — bis dahin bleibt die Stelle leer. Frage F3.
 
+**Gebaut (U5b, 03.12.2026, Abweichung vom Plan):** Regeln rein in `src/lib/fragebogen-stand.ts`
+(`fragebogenEingereicht` für Route und Seite, `fragebogenStandBauen`, `fragebogenStationen`),
+Seite `src/app/fragebogen/[token]/status-seite.tsx`. Kein Knopf „Nachreichen“: Der Link einer
+Nachforderung liegt nur als Hash in der Datenbank (Paket 4, Regel 2) — die Seite nennt bei einer
+Nachforderung, die auf die Person wartet (Position angefordert oder zurückgewiesen — nicht, während HR
+Übermitteltes prüft), die Frist und verweist auf die E-Mail; nach Ablauf der Frist ohne „bis zum …“.
+Die Zeile „Unterlagen“ erscheint nur mit einem Dokumentenpaket an die Adresse des Vorgangs
+(`DokumentenVersand`, `empfaengerAbweichend: false`, letzter Versand — nicht das Auslauffeld
+`starterPacketSentAt`), der erste Arbeitstag nur nach der Prüfung und nur aus eingereichten
+Modalitäten. `stand` wird nur nach der Abgabe gelesen; scheitert das Lesen, ist er `null`, und die
+Seite zeigt die schlichte Fertig-Karte. COMPLETED erreicht die Seite nicht: Der Link eines
+abgeschlossenen Vorgangs antwortet wie bisher 410.
+
 ### 4.6 Feldweises Speichern (U5b)
 
 Fragebogen und Modalitäten speichern entprellt (1 s) nach jeder Änderung über den bestehenden
@@ -242,3 +255,4 @@ es Rückfragen einordnen kann.
 | 02.12.2026 | **U5b, Teil 2:** feldweises Speichern im Fragebogen für fünf Schritte (4.6, Abweichung dort). Tests der Schrittleiste auf das neue Verhalten umgeschrieben (Sprung nimmt mit, Pause, Sammeln, 400 ohne bemängelte Felder, 429 mit Wiederholung, „Weiter“ ersetzt, Zurück); die Rückfrage bleibt in der Sozialversicherung belegt. |
 | 02.12.2026 | **U5b, Teil 3:** Baustein `SchrittFuss` (`src/components/oeffentlich/schritt-fuss.tsx`): „Zurück“ und „Weiter“ kleben am unteren Rand, ein `sperrGrund` sperrt „Weiter“ (`aria-disabled`, fokussierbar) und steht als Text daneben, per `aria-describedby` am Knopf; alle Fragebogen-Schritte nutzen ihn (der Rahmen der Schrittkarte hat dafür kein `overflow-hidden` mehr). Zusammenfassung: Abschnitte als `Gruppe`/`Zeile` ohne die alten Ziffern, je mit „<Abschnitt> ändern“ (nur für Schritte der Vorlage, die schon erreicht sind); Absenden mit „Noch offen: Ort, Erklärung bestätigen, Datenschutz zustimmen“ — fehlende Pflichtunterlagen sperren bewusst nicht (der Klick nennt sie einzeln, Rentenbefreiung mit eigenem Hinweis); Rückfrage als `BestaetigungsDialog` „Jetzt absenden“; Einleitung und Kasten „Diese Nachweise fehlen noch“ als `Hinweis`. Rückfrage vor dem Sprung ebenfalls als `BestaetigungsDialog` (Text ohne das falsche „erst mit Weiter“), Sperrgrund in eigener Zeile über den Knöpfen. Sperrklinke gesunken (Überlagerung 26, hexKlasse 153, palette 1315, svg 121). Erklärung und Datenschutz behalten vorerst ihr Innenleben (offen in U5b). |
 | 03.12.2026 | **U5b, Teil 4:** „Erklärung des Arbeitnehmers“ und „Datenschutzerklärung und Einwilligung“ als `Gruppe`/`Zeile`; Ort als `Textfeld` (Hilfe „Gehört zu Ihrer Unterschrift. Das Datum setzt das Portal beim Absenden.“ statt des gestrichelten Datumsfelds); Haken mit `accent-action`; Meldungen des Absendeversuchs als angesagter `Hinweis`. Wortlaut der Erklärung unverändert (versioniert, Unterschriftsersatz, Test hält die Abschnitte gegen `AKTUELLE_ERKLAERUNG`); Datenschutztext inhaltlich unverändert, nur Umlaute statt ae/oe/ue. Nebenbei: Auswahl „Dokumentenart“ der Upload-Karte mit ihrem Label verbunden (axe `select-name`). Sperrklinke: svg 120. |
+| 03.12.2026 | **U5b, Teil 5:** Statusseite nach der Abgabe (Abschnitt 4.5): `GET /api/fragebogen/[token]` liefert nach der eigenen Abgabe den Block `stand` (Zeitstempel, Kalendertage, Ja/Nein); Seite mit Stationen als `Gruppe`/`Zeile` und `Statuspille` („läuft“ / „erledigt am …“), Hinweis auf eine laufende Nachforderung mit Frist. Tests: `fragebogen-stand.test.ts`, `fragebogen-spur.test.ts`, `link-seiten-eingereicht.test.tsx` (axe). |

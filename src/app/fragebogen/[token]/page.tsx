@@ -11,7 +11,9 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
+import { fragebogenEingereicht, type FragebogenStand } from "@/lib/fragebogen-stand";
 import { FragebogenForm } from "./fragebogen-form";
+import { FragebogenStatusSeite } from "./status-seite";
 
 interface OnboardingData {
   onboardingId: string;
@@ -30,25 +32,15 @@ interface OnboardingData {
    * nicht abgesendet, und das Formular bleibt sichtbar.
    */
   mitarbeiterAbgesendet?: boolean;
+  /** Stand nach der Abgabe (U5b); fehlt bei aelteren Antworten. */
+  stand?: FragebogenStand | null;
   personalData: Record<string, unknown> | null;
 }
 
-/**
- * Wann die Karte „bereits eingereicht" statt des Formulars erscheint.
- *
- * Nur wenn die Person SELBST abgesendet hat — oder HR den Vorgang schon
- * geprueft oder abgeschlossen hat (dann ist der Link fuer sie ohnehin zu).
- * Frueher reichte ein Status SUPERVISOR_PENDING/SUPERVISOR_SUBMITTED: Sendete
- * die Fuehrungskraft zuerst ab, sah die Person „bereits eingereicht", obwohl
- * ihr Fragebogen bei Schritt 4 stand — und kam nie mehr hinein.
- */
+/** Regel und Begruendung: `fragebogenEingereicht` in src/lib/fragebogen-stand.ts. */
 function istEingereicht(data: OnboardingData | null): boolean {
   if (!data) return false;
-  return (
-    data.mitarbeiterAbgesendet === true ||
-    data.status === "REVIEWED" ||
-    data.status === "COMPLETED"
-  );
+  return fragebogenEingereicht(data.mitarbeiterAbgesendet === true, data.status);
 }
 
 const TITEL = "Personalfragebogen";
@@ -91,8 +83,12 @@ export default function FragebogenPage() {
 
   if (grund) return <LinkZustand titel={TITEL} art="grund" grund={grund} onErneut={erneut} />;
 
-  // Fragebogen bereits eingereicht (siehe istEingereicht)
+  // Nach der Abgabe: Statusseite (siehe istEingereicht). Ohne `stand`
+  // (aeltere Antwort) bleibt die schlichte Fertig-Karte.
   if (istEingereicht(data)) {
+    if (data?.stand) {
+      return <FragebogenStatusSeite titel={TITEL} unterzeile={data.organization.name} stand={data.stand} />;
+    }
     return (
       <LinkZustand titel={TITEL} unterzeile={data?.organization.name} art="fertig" ueberschrift="Fragebogen bereits eingereicht">
         Vielen Dank! Ihr Personalfragebogen ist bei der Personalabteilung eingegangen. Sie müssen nichts
