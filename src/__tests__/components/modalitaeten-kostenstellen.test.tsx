@@ -30,6 +30,7 @@
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import ModalitaetenPage from "@/app/modalitaeten/[token]/page";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -120,7 +121,7 @@ const stepTitel = () => document.querySelector("main h1")?.textContent ?? "";
 /** Die Bezeichnungsfelder der Aufteilung, in der Reihenfolge der Tabelle. */
 const zeilenFelder = () =>
   Array.from(
-    document.querySelectorAll<HTMLInputElement>('input[placeholder="z.B. 4711"]'),
+    document.querySelectorAll<HTMLInputElement>('input[placeholder="z. B. 4711"]'),
   );
 
 /** Der zuletzt abgeschickte Rumpf. */
@@ -157,7 +158,7 @@ describe("Kostenstellen: eine entfernte Zeile bleibt entfernt", () => {
     expect(stepTitel()).toBe("Zusätzliche Angaben");
     expect(zeilenFelder().map((f) => f.value)).toEqual(["4711"]);
 
-    await klicke("Entfernen");
+    await klicke("Kostenstelle 1 entfernen");
     expect(zeilenFelder()).toHaveLength(0);
     await klicke("Weiter");
 
@@ -183,7 +184,7 @@ describe("Kostenstellen: eine entfernte Zeile bleibt entfernt", () => {
       }),
     );
 
-    await klicke("Entfernen");
+    await klicke("Kostenstelle 1 entfernen");
     await klicke("Weiter");
 
     expect(stepTitel()).toBe("Zusammenfassung");
@@ -284,3 +285,34 @@ describe("Kostenstellen: „Weiter“ gesperrt, solange die Summe nicht 100 % er
   });
 });
 
+// =============================================
+// Bausteine (U5b): beschriftete Felder, benannte Knoepfe, axe
+// =============================================
+
+describe("Kostenstellen: in den Bausteinen des UX-Umbaus", () => {
+  it("Felder tragen ihre Beschriftung, „Entfernen“ nennt die Zeile, axe ohne Befund über den Schritt", async () => {
+    await zeige(
+      schritt4({
+        kostenstellen: [
+          { bezeichnung: "4711", anteil: 60 },
+          { bezeichnung: "4712", anteil: 30 },
+        ],
+      }),
+    );
+    expect(screen.getByRole("textbox", { name: "Kostenstelle 2" })).toHaveProperty("value", "4712");
+    expect(screen.getAllByRole("spinbutton", { name: "Anteil in %" })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Kostenstelle 2 entfernen" })).toBeTruthy();
+    // Die Summe sagt es in Worten, nicht nur in Rot.
+    expect(screen.getByText(/Es fehlen 10,00 %/)).toBeTruthy();
+
+    // Die uebrigen Angaben: beschriftete Zahlenfelder und Ankreuzfelder.
+    expect(screen.getByRole("spinbutton", { name: "Urlaubstage pro Jahr" })).toHaveProperty("value", "30");
+    expect(screen.getByRole("spinbutton", { name: "Dauer in Monaten" })).toHaveProperty("value", "6");
+    expect(screen.getByRole("checkbox", { name: "Zeiterfassung erforderlich" })).toHaveProperty("checked", true);
+
+    // axe ueber den ganzen Schritt. Es wartet auf echte Zeitgeber; die Datei
+    // laeuft sonst mit kuenstlicher Uhr.
+    jest.useRealTimers();
+    expect(await axeVerstoesse(document.querySelector("form")!)).toEqual([]);
+  });
+});

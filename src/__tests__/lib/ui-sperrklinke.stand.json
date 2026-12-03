@@ -136,7 +136,6 @@
     "app/fragebogen/[token]/steps/document-upload.tsx": 23,
     "app/fragebogen/[token]/steps/step9-masern.tsx": 3,
     "app/modalitaeten/[token]/steps/zusammenfassung.tsx": 3,
-    "app/modalitaeten/[token]/steps/zusatz.tsx": 1,
     "app/verify/civil-service-assessment/[verifyToken]/audit-view.tsx": 74,
     "app/verify/civil-service-assessment/[verifyToken]/page.tsx": 2,
     "app/vertrag-formular/[token]/page.tsx": 1,

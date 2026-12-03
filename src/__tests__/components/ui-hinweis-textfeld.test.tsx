@@ -152,6 +152,13 @@ describe("Textfeld", () => {
     expect(await axeVerstoesse(container)).toEqual([]);
   });
 
+  it("als Zahl: Zahlenfeld mit Beschriftung", async () => {
+    const { container } = render(<Textfeld label="Anteil in %" type="number" min={0} max={100} />);
+    const feld = screen.getByRole("spinbutton", { name: "Anteil in %" });
+    expect(feld).toHaveAttribute("type", "number");
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
   it("ohne Angabe ist es ein Textfeld", () => {
     render(<Textfeld label="Bemerkung" />);
     expect(screen.getByRole("textbox", { name: "Bemerkung" })).toHaveAttribute("type", "text");

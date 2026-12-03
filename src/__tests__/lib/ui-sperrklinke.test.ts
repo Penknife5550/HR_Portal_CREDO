@@ -218,8 +218,8 @@ const MUSTER: Muster[] = [
     name: "Tailwind-Palettenfarbe (bg-green-100, text-red-500 …)",
     zaehle: perRegex(new RegExp(`\\b(?:${FARB_PRAEFIXE})-(?:${PALETTE})-(?:50|[1-9]00|950)\\b`, "g")),
     // 1371 seit Paket A4 (S32): Schritt „Rückgaben einsammeln“ ohne Palettenfarben (tab-overview.tsx).
-    // 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
-    gesamt: 1315,
+    // 1314 seit U5b.7 (Kostenstellen), 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
+    gesamt: 1314,
     stattdessen: "Farb-Token aus globals.css; Zustaende ueber die Statuspille (Branch ux-umbau)",
   },
   {

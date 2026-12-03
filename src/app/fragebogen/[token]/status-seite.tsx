@@ -60,10 +60,18 @@ export function FragebogenStatusSeite({
         <Gruppe titel="Stand Ihres Vorgangs">
           {fragebogenStationen(stand).map((station) => (
             <Zeile key={station.titel} label={station.titel}>
-              {station.zustand === "datum" ? (
-                station.wert
+              {station.zustand === "laeuft" ? (
+                <Statuspille ton="wait">{station.wert}</Statuspille>
+              ) : station.zustand === "erledigt" ? (
+                // Erledigtes als Text mit Haken statt als Pille: „erledigt am
+                // TT.MM.JJJJ" braeche am Handy in der Pille um.
+                // Haken im Textfluss: Er bricht mit dem ersten Wort um.
+                <span>
+                  <Check aria-hidden="true" className="mr-1 inline h-4 w-4 align-[-3px] text-ok" />
+                  {station.wert}
+                </span>
               ) : (
-                <Statuspille ton={station.zustand === "erledigt" ? "ok" : "wait"}>{station.wert}</Statuspille>
+                station.wert
               )}
             </Zeile>
           ))}

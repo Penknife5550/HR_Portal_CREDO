@@ -2,13 +2,22 @@
 
 /** Einstellungsmodalitaeten: Schritt „Zusätzliche Angaben" (mit Kostenstellen-Aufteilung) (aus page.tsx herausgeloest, U5b). */
 import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
-import { useState, useRef } from "react";
-import { useForm } from "react-hook-form";
+import { AlertCircle, Check, Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { Hinweis } from "@/components/ui/hinweis";
+import { Textfeld } from "@/components/ui/textfeld";
+import { useId, useState, useRef } from "react";
+import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { zahlenFeld, zahlOderNull } from "@/lib/formular-zahlen";
 import { MAX_KOSTENSTELLEN_ZEILEN, VOLLE_HUNDERT_HUNDERTSTEL, hundertstel, kostenstellenListeSchema, prozentText, summeHundertstel, summenFehler } from "@/lib/validations/kostenstellen";
 import { supStep4Schema, type SupStep4Data } from "@/lib/validations/supervisor-data";
 import { type OrgOption, SAMMEL_FEHLER, MAX_LAENGE, ZeichenZaehler, type FelderMerker, zahlenfelderUmschalter, type KostenstellenZeileEingabe, leereKostenstellenZeile, kostenstellenAusBestand, kostenstellenMeldungen } from "../hilfen";
+
+/** Mehrzeilige Eingaben des Schritts — Farben wie `TEXTFELD_FARBEN`. */
+const FREITEXT_KLASSEN =
+  "w-full rounded-lg border border-ink-2 bg-card px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action";
 
 // =============================================
 // Step 4: Zusätzliche Angaben
@@ -203,10 +212,12 @@ export function SupStep4({
       onSubmit={handleSubmit(abschicken, () => setSammelFehler(SAMMEL_FEHLER))}
       className="space-y-5"
     >
-      <div className="space-y-3 rounded-lg border border-border p-4">
+      {/* Kostenstellen in den Bausteinen des UX-Umbaus (U5b): Textfeld mit
+          verknuepfter Beschriftung, Button, Hinweis — keine eigenen Klassen. */}
+      <section aria-labelledby="kostenstellen-titel" className="space-y-4 rounded-lg bg-card p-4 ring-1 ring-hairline">
         <div>
-          <p className="text-sm font-medium text-foreground">Kostenstellen</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <h2 id="kostenstellen-titel" className="text-sm font-semibold text-ink">Kostenstellen</h2>
+          <p className="mt-0.5 text-xs text-ink-2">
             Das Gehalt kann auf mehrere Kostenstellen aufgeteilt werden. Sind
             Zeilen eingetragen, müssen ihre Anteile zusammen genau 100 % ergeben.
             Wenn die Kostenstelle noch nicht feststeht, lassen Sie die Tabelle
@@ -215,90 +226,80 @@ export function SupStep4({
         </div>
 
         {zeilen.length > 0 && (
-          <div className="space-y-2">
+          <ul className="space-y-3" role="list">
             {zeilen.map((zeile, i) => (
-              <div
+              <li
                 key={i}
                 className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end"
               >
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">
-                    Kostenstelle {i + 1}
-                  </label>
-                  <input
-                    type="text"
-                    value={zeile.bezeichnung}
-                    maxLength={MAX_LAENGE.kostenstelle}
-                    placeholder="z.B. 4711"
-                    onChange={(e) =>
-                      setZeilen(
-                        zeilen.map((z, x) =>
-                          x === i ? { ...z, bezeichnung: e.target.value } : z,
-                        ),
-                      )
-                    }
-                    className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">
-                    Anteil %
-                  </label>
-                  <input
-                    type="number"
-                    value={zeile.anteil}
-                    step={0.01}
-                    min={0}
-                    max={100}
-                    onChange={(e) =>
-                      setZeilen(
-                        zeilen.map((z, x) =>
-                          x === i ? { ...z, anteil: e.target.value } : z,
-                        ),
-                      )
-                    }
-                    className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
-                  />
-                </div>
-                <button
-                  type="button"
+                <Textfeld
+                  label={`Kostenstelle ${i + 1}`}
+                  value={zeile.bezeichnung}
+                  maxLength={MAX_LAENGE.kostenstelle}
+                  placeholder="z. B. 4711"
+                  onChange={(e) =>
+                    setZeilen(
+                      zeilen.map((z, x) =>
+                        x === i ? { ...z, bezeichnung: e.target.value } : z,
+                      ),
+                    )
+                  }
+                />
+                <Textfeld
+                  label="Anteil in %"
+                  type="number"
+                  value={zeile.anteil}
+                  step={0.01}
+                  min={0}
+                  max={100}
+                  onChange={(e) =>
+                    setZeilen(
+                      zeilen.map((z, x) =>
+                        x === i ? { ...z, anteil: e.target.value } : z,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  variante="ghost"
+                  className="justify-self-start sm:justify-self-auto"
+                  aria-label={`Kostenstelle ${i + 1} entfernen`}
                   onClick={() => setZeilen(zeilen.filter((_, x) => x !== i))}
-                  className="justify-self-start rounded-lg border border-border px-3 py-2.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 sm:justify-self-auto"
                 >
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
                   Entfernen
-                </button>
-              </div>
+                </Button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={grenzeErreicht}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            groesse="sm"
+            aria-disabled={grenzeErreicht || undefined}
             onClick={() => setZeilen([...zeilen, leereKostenstellenZeile()])}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-muted-foreground"
           >
-            + Kostenstelle hinzufügen
-          </button>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Kostenstelle hinzufügen
+          </Button>
           {/* Der Rundungsrest per Klick auf die letzte Zeile — sonst muesste
               man 33,33/33,33/33,34 von Hand ausrechnen. */}
           {zeilen.length > 0 && differenz !== 0 && (
-            <button
-              type="button"
-              disabled={!restZuschlagbar}
+            <Button
+              groesse="sm"
+              aria-disabled={!restZuschlagbar || undefined}
               onClick={restZuschlagen}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-muted-foreground"
             >
               Rest der letzten Zeile zuschlagen
-            </button>
+            </Button>
           )}
         </div>
 
         {/* Die Grenze meldet das Formular, nicht erst der Server: Ein Knopf,
             der ohne Begruendung nicht mehr reagiert, ist keine Rueckmeldung. */}
         {grenzeErreicht && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-ink-2">
             Sie haben {MAX_KOSTENSTELLEN_ZEILEN} Kostenstellen erfasst — mehr
             können wir über dieses Formular nicht entgegennehmen. Bitte sprechen
             Sie uns auf weitere an.
@@ -307,123 +308,138 @@ export function SupStep4({
 
         {/* Die laufende Summe. Stimmt sie nicht, steht hier woertlich der Satz
             aus der Pruefdatei — denselben bekommt die Person beim Absenden zu
-            lesen, und derselbe kaeme vom Server. */}
+            lesen, und derselbe kaeme vom Server. Form statt nur Farbe. */}
         {zeilen.length > 0 &&
           (summenMeldung ? (
-            <p className="text-sm font-medium text-destructive">{summenMeldung}</p>
+            <p className="flex items-start gap-1.5 text-sm font-medium text-critical">
+              <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{summenMeldung}</span>
+            </p>
           ) : (
-            <p className="text-sm font-medium text-green-700">
-              Summe: {prozentText(summe)} % — vollständig aufgeteilt.
+            <p className="flex items-start gap-1.5 text-sm font-medium text-ok">
+              <Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>Summe: {prozentText(summe)} % — vollständig aufgeteilt.</span>
             </p>
           ))}
 
         {zeilen.length > 0 && differenz !== 0 && !restZuschlagbar && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-ink-2">
             Die letzte Zeile kann den Rest nicht tragen. Bitte passen Sie die
             Anteile von Hand an.
           </p>
         )}
 
-        <div className="space-y-2 pt-1">
-          <label className="text-sm font-medium text-foreground">
+        <div className="space-y-1.5 pt-1">
+          <label htmlFor="kostenstellen-bemerkung" className="block text-sm font-semibold text-ink">
             Bemerkung zur Kostenstellen-Aufteilung
           </label>
           <textarea
+            id="kostenstellen-bemerkung"
             {...register("kostenstellenBemerkung")}
             rows={2}
             maxLength={MAX_LAENGE.kostenstellenBemerkung}
-            placeholder="z.B. Aufteilung gilt ab dem zweiten Halbjahr"
-            className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
+            placeholder="z. B. Aufteilung gilt ab dem zweiten Halbjahr"
+            className={FREITEXT_KLASSEN}
           />
           <ZeichenZaehler
             wert={kostenstellenBemerkung}
             max={MAX_LAENGE.kostenstellenBemerkung}
           />
           {errors.kostenstellenBemerkung && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-critical">
               {errors.kostenstellenBemerkung.message}
             </p>
           )}
         </div>
 
         {zeilenFehler.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-            <p className="text-sm font-semibold text-destructive">
-              Bitte prüfen Sie die Kostenstellen:
-            </p>
-            <ul className="mt-1 list-disc pl-5 text-xs text-destructive">
+          <Hinweis ton="critical" titel="Bitte prüfen Sie die Kostenstellen" ebene={3}>
+            <ul className="list-disc space-y-0.5 pl-5">
               {zeilenFehler.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
-          </div>
+          </Hinweis>
         )}
-      </div>
+      </section>
 
-      <div className="rounded-lg border border-border bg-muted/50 p-4 space-y-3">
-        <label className="flex items-center gap-3">
-          <input
-            type="checkbox"
-            {...register("probezeit", {
+      {/* Die uebrigen Angaben als Gruppe (U5b): Ankreuzfelder in der Farbe
+          `action`, Zahlen ueber `Textfeld` mit verknuepfter Beschriftung. */}
+      <Gruppe titel="Vertragliche Regelungen">
+        <Zeile className="space-y-3">
+          <Ankreuzfeld
+            feld={register("probezeit", {
               onChange: (e) => probezeitUmschalten(e.target.checked),
             })}
-            className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+            label="Probezeit"
+            fehler={errors.probezeit?.message}
           />
-          <span className="text-sm font-medium text-foreground">Probezeit</span>
+          {probezeit && (
+            <Textfeld
+              label="Dauer in Monaten"
+              type="number"
+              min={0}
+              max={12}
+              className="ml-8 max-w-xs"
+              fehler={errors.probezeitMonate?.message}
+              {...register("probezeitMonate", zahlenFeld)}
+            />
+          )}
+        </Zeile>
+        <Zeile>
+          <Textfeld
+            label="Urlaubstage pro Jahr"
+            type="number"
+            min={0}
+            max={50}
+            className="max-w-xs"
+            fehler={errors.urlaubstageProJahr?.message}
+            {...register("urlaubstageProJahr", zahlenFeld)}
+          />
+        </Zeile>
+        <Zeile className="space-y-3">
+          <Ankreuzfeld
+            feld={register("masernschutzErforderlich")}
+            label="Masernschutz erforderlich"
+            fehler={errors.masernschutzErforderlich?.message}
+          />
+          {masern && (
+            <Ankreuzfeld
+              feld={register("masernschutzVorArbeitsbeginn")}
+              label="Muss vor Arbeitsbeginn vorliegen"
+              fehler={errors.masernschutzVorArbeitsbeginn?.message}
+              className="ml-8"
+            />
+          )}
+        </Zeile>
+        <Zeile>
+          <Ankreuzfeld
+            feld={register("zeiterfassung")}
+            label="Zeiterfassung erforderlich"
+            fehler={errors.zeiterfassung?.message}
+          />
+        </Zeile>
+      </Gruppe>
+
+      <div className="space-y-1.5">
+        <label htmlFor="zusatzvereinbarungen" className="block text-sm font-semibold text-ink">
+          Zusätzliche Vereinbarungen / Bemerkungen
         </label>
-        {errors.probezeit && <p className="text-xs text-destructive">{errors.probezeit.message}</p>}
-        {probezeit && (
-          <div className="ml-7 space-y-2">
-            <label className="text-xs text-muted-foreground">Dauer in Monaten</label>
-            <input type="number" {...register("probezeitMonate", zahlenFeld)} min={0} max={12} className="w-24 rounded-lg border border-input bg-background px-4 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring" />
-            {errors.probezeitMonate && <p className="text-xs text-destructive">{errors.probezeitMonate.message}</p>}
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-2">
-        <label className="text-sm font-medium text-foreground">Urlaubstage pro Jahr</label>
-        <input type="number" {...register("urlaubstageProJahr", zahlenFeld)} min={0} max={50} className="w-24 rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring" />
-        {errors.urlaubstageProJahr && <p className="text-xs text-destructive">{errors.urlaubstageProJahr.message}</p>}
-      </div>
-
-      <div className="space-y-3 rounded-lg border border-border p-4">
-        <label className="flex items-center gap-3">
-          <input type="checkbox" {...register("masernschutzErforderlich")} className="h-4 w-4 rounded border-border text-primary focus:ring-primary" />
-          <span className="text-sm font-medium text-foreground">Masernschutz erforderlich</span>
-        </label>
-        {errors.masernschutzErforderlich && <p className="text-xs text-destructive">{errors.masernschutzErforderlich.message}</p>}
-        {masern && (
-          <>
-            <label className="ml-7 flex items-center gap-3">
-              <input type="checkbox" {...register("masernschutzVorArbeitsbeginn")} className="h-4 w-4 rounded border-border text-primary focus:ring-primary" />
-              <span className="text-sm text-foreground">Muss vor Arbeitsbeginn vorliegen</span>
-            </label>
-            {errors.masernschutzVorArbeitsbeginn && <p className="ml-7 text-xs text-destructive">{errors.masernschutzVorArbeitsbeginn.message}</p>}
-          </>
-        )}
-      </div>
-
-      <div className="rounded-lg border border-border bg-muted/50 p-4">
-        <label className="flex items-center gap-3">
-          <input type="checkbox" {...register("zeiterfassung")} className="h-4 w-4 rounded border-border text-primary focus:ring-primary" />
-          <span className="text-sm font-medium text-foreground">Zeiterfassung erforderlich</span>
-        </label>
-        {errors.zeiterfassung && <p className="mt-2 text-xs text-destructive">{errors.zeiterfassung.message}</p>}
-      </div>
-
-      <div className="space-y-2">
-        <label className="text-sm font-medium text-foreground">Zusätzliche Vereinbarungen / Bemerkungen</label>
-        <textarea {...register("zusatzvereinbarungen")} rows={4} maxLength={MAX_LAENGE.zusatzvereinbarungen} placeholder={zusatzPlatzhalter} className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring" />
+        <textarea
+          id="zusatzvereinbarungen"
+          {...register("zusatzvereinbarungen")}
+          rows={4}
+          maxLength={MAX_LAENGE.zusatzvereinbarungen}
+          placeholder={zusatzPlatzhalter}
+          className={FREITEXT_KLASSEN}
+        />
         <ZeichenZaehler wert={zusatzvereinbarungen} max={MAX_LAENGE.zusatzvereinbarungen} />
-        {errors.zusatzvereinbarungen && <p className="text-xs text-destructive">{errors.zusatzvereinbarungen.message}</p>}
+        {errors.zusatzvereinbarungen && (
+          <p className="text-xs text-critical">{errors.zusatzvereinbarungen.message}</p>
+        )}
       </div>
 
-      {sammelFehler && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm font-medium text-destructive">
-          {sammelFehler}
-        </p>
-      )}
+      {sammelFehler && <Hinweis ton="critical" ansagen titel={sammelFehler} />}
 
       {/* Der Grund steht sichtbar ueber dem gesperrten Knopf (SchrittFuss) —
           ein Knopf, der ohne Erklaerung nicht reagiert, kommt im
@@ -435,5 +451,43 @@ export function SupStep4({
         sperrGrund={summeStimmt ? null : "Die Anteile der Kostenstellen müssen zusammen genau 100 % ergeben."}
       />
     </form>
+  );
+}
+
+/**
+ * Ein Ankreuzfeld mit Beschriftung daneben und Fehlertext darunter (nur in
+ * diesem Schritt; die Farbe `action` wie in der Zusammenfassung des
+ * Fragebogens). Der Fehler haengt ueber `aria-describedby` am Feld.
+ */
+function Ankreuzfeld({
+  feld,
+  label,
+  fehler,
+  className,
+}: {
+  feld: UseFormRegisterReturn;
+  label: string;
+  fehler?: string;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label className="flex items-start gap-3 text-sm font-medium text-ink">
+        <input
+          type="checkbox"
+          {...feld}
+          aria-invalid={fehler ? true : undefined}
+          aria-describedby={fehler ? `${id}-fehler` : undefined}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-action"
+        />
+        <span>{label}</span>
+      </label>
+      {fehler && (
+        <p id={`${id}-fehler`} className="ml-8 mt-1 text-xs text-critical">
+          {fehler}
+        </p>
+      )}
+    </div>
   );
 }

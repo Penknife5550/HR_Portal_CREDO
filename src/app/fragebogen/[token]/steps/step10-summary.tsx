@@ -845,7 +845,7 @@ export function Step10Summary({
             <div key={i}>
               <p>{abschnitt.text}</p>
               {abschnitt.punkte && (
-                <ul className="ml-5 mt-1 list-disc space-y-1 text-ink-2">
+                <ul className="ml-5 mt-1 list-disc space-y-1">
                   {abschnitt.punkte.map((punkt) => (
                     <li key={punkt}>{punkt}</li>
                   ))}

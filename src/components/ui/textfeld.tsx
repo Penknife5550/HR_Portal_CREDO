@@ -24,8 +24,9 @@
  *     nur als Farbe. Ein leerer Fehler (`""`, nur Leerraum) ist keiner.
  *   - Den Fokus auf einen neuen Fehler legt der Dialog (`fehler` am Dialog);
  *     das Feld selbst springt nicht.
- *   - Nur Text-artige Felder (`text`, `email`, `tel`, `url`). Datum und Auswahl
- *     sind eigene Bausteine und kommen mit ihrem ersten Aufrufer.
+ *   - Nur einzeilige Eingaben (`text`, `email`, `tel`, `url`, `number` — Zahl
+ *     seit den Kostenstellen der Modalitaeten, U5b). Datum und Auswahl sind
+ *     eigene Bausteine und kommen mit ihrem ersten Aufrufer.
  *   - Platzhalter in `ink-2`, nie `ink-3` (ein Platzhalter ist nach WCAG Text).
  *     Der Rand in `ink-2` haelt die 3:1 fuer Bedienelemente; `hairline` waere
  *     als Grenze des Felds kaum zu sehen.
@@ -47,7 +48,7 @@ export const TEXTFELD_FARBEN = {
   fehler: "text-critical",
 } as const;
 
-export type TextfeldTyp = "text" | "email" | "tel" | "url";
+export type TextfeldTyp = "text" | "email" | "tel" | "url" | "number";
 
 export interface TextfeldProps extends Omit<ComponentProps<"input">, "type" | "children"> {
   /** Sichtbare Beschriftung — Pflicht. */
