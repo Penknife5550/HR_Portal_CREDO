@@ -12,6 +12,7 @@ import { createStep3Schema, type Step3Data } from "@/lib/validations/personal-da
 import { formatIBAN } from "@/lib/utils/iban-validator";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { useEntwurf } from "../entwurf";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 /** Was gespeichert wird — bei „Weiter" und beim feldweisen Speichern. */
 function bankNutzlast(values: Partial<Step3Data>): Record<string, unknown> {
@@ -173,23 +174,7 @@ export function Step3Bank({ data, onNext, onBack, saving, fieldConfig, onEntwurf
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex justify-between pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

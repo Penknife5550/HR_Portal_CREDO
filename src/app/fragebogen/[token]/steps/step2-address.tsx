@@ -19,6 +19,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { createStep2Schema, type Step2Data } from "@/lib/validations/personal-data";
 import { FieldConfigHelper } from "@/lib/field-definitions";
 import { useEntwurf } from "../entwurf";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 interface StepProps {
   data: Record<string, unknown>;
@@ -218,23 +219,7 @@ export function Step2Address({ data, onNext, onBack, saving, fieldConfig, onEntw
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="flex justify-between pt-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-6 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-        >
-          {saving ? "Speichern..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

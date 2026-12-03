@@ -25,6 +25,7 @@ import {
   prozent,
 } from "@/lib/minijob-rentenversicherung";
 import { statusLabel } from "@/lib/minijob-status";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 
 /**
  * Wo der amtliche Wortlaut steht — verlinkt, nicht mitgeliefert.
@@ -497,22 +498,7 @@ export function Step11Rente({
         </p>
       )}
 
-      <div className="flex justify-between pt-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-        >
-          Zurück
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="rounded-lg bg-primary px-6 py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-50"
-        >
-          {saving ? "Wird gespeichert..." : "Weiter"}
-        </button>
-      </div>
+      <SchrittFuss onZurueck={onBack} laedt={saving} />
     </form>
   );
 }

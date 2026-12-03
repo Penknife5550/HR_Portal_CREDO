@@ -17,6 +17,7 @@ import { Fortschritt, fortschrittText } from "@/components/oeffentlich/fortschri
 import { FormularRahmen, speicherstandText } from "@/components/oeffentlich/formular-rahmen";
 import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
 import { LINK_GRUENDE, LINK_TEXTE } from "@/lib/oeffentliche-links";
 import { axeVerstoesse } from "../hilfen/axe";
 
@@ -149,3 +150,48 @@ describe("Fortschritt", () => {
     expect(screen.getByTitle("Schritt 1: Persönliche Angaben")).toBeDisabled();
   });
 });
+
+describe("SchrittFuss", () => {
+  it("Weiter sendet das Formular, Zurück ruft die Seite", async () => {
+    const senden = jest.fn((e: React.FormEvent) => e.preventDefault());
+    const zurueck = jest.fn();
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <form onSubmit={senden}>
+          <SchrittFuss onZurueck={zurueck} />
+        </form>
+      </main>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(senden).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Zurück" }));
+    expect(zurueck).toHaveBeenCalledTimes(1);
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("ohne onZurueck kein Zurück", () => {
+    render(<SchrittFuss />);
+    expect(screen.queryByRole("button", { name: "Zurück" })).toBeNull();
+  });
+
+  it("Sperrgrund: sichtbar, am Knopf beschrieben, und der Klick sendet nicht", () => {
+    const senden = jest.fn((e: React.FormEvent) => e.preventDefault());
+    render(
+      <form onSubmit={senden}>
+        <SchrittFuss weiterText="Absenden" sperrGrund="Noch offen: Ort" />
+      </form>,
+    );
+    const knopf = screen.getByRole("button", { name: "Absenden" });
+    expect(knopf).toHaveAttribute("aria-disabled", "true");
+    expect(knopf).toHaveAccessibleDescription("Noch offen: Ort");
+    fireEvent.click(knopf);
+    expect(senden).not.toHaveBeenCalled();
+  });
+
+  it("leerer Sperrgrund sperrt nicht", () => {
+    render(<SchrittFuss sperrGrund="  " />);
+    expect(screen.getByRole("button", { name: "Weiter" })).not.toHaveAttribute("aria-disabled");
+  });
+});
+

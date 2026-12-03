@@ -28,6 +28,7 @@ import {
 } from "./entwurf";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { Hinweis } from "@/components/ui/hinweis";
+import { BestaetigungsDialog } from "@/components/ui/dialog";
 import {
   getActiveSteps,
   resolveResumeStep,
@@ -807,6 +808,10 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
         token={token}
         requiredDocuments={initialData.requiredDocuments ?? undefined}
         antragErzeugbar={initialData.organization.betriebsnummerVorhanden !== false}
+        aendernFuer={(schluessel) => {
+          const ziel = activeSteps.findIndex((s) => s.key === schluessel);
+          return ziel >= 0 && ziel <= maxErreicht ? () => springeZu(ziel) : undefined;
+        }}
       />
     ),
   };
@@ -845,15 +850,15 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
         </Hinweis>
       )}
 
-      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-hairline">
-        <div className="border-b border-hairline px-6 py-4">
+      <div className="rounded-xl bg-card ring-1 ring-hairline">
+        <div className="border-b border-hairline px-4 py-4 sm:px-6">
           <h1 className="text-lg font-semibold text-ink wrap-break-word">{activeStep?.title ?? ""}</h1>
           <p className="mt-0.5 text-sm text-ink-2">{activeStep?.description ?? ""}</p>
         </div>
 
         {/* Step-Inhalt. Der Ref liest vor einem Sprung die Eingabefelder
             dieser Maske aus — siehe `leseEingaben`. */}
-        <div className="p-6" ref={inhaltRef}>
+        <div className="p-4 sm:p-6" ref={inhaltRef}>
           {activeStep?.key ? stepComponents[activeStep.key] : null}
         </div>
       </div>
@@ -868,46 +873,18 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
           geaendert hat: Ein Sprung, der stillschweigend Eingaben verwirft,
           waere schlimmer als die alte, gesperrte Leiste — eine Rueckfrage bei
           jedem Klick waere aber genau die Muehsal, die hier abgeschafft wird. */}
-      {sprungZiel !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sprung-titel"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setSprungZiel(null);
-          }}
-        >
-          <div className="w-full max-w-md rounded-xl bg-card p-6 shadow-2xl">
-            <h2 id="sprung-titel" className="text-base font-bold text-foreground">
-              Eingaben auf dieser Seite gehen verloren
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Sie haben auf dieser Seite etwas eingetragen oder geändert.
-              Gespeichert wird erst mit „Weiter“ am Ende der Seite. Wenn Sie
-              jetzt zu „{activeSteps[sprungZiel]?.title ?? "einem anderen Schritt"}“
-              wechseln, sind diese Eingaben weg.
-            </p>
-            <div className="mt-5 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setSprungZiel(null)}
-                className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                Hier bleiben
-              </button>
-              <button
-                type="button"
-                onClick={() => wechsleZu(sprungZiel)}
-                className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent"
-              >
-                Ohne Speichern wechseln
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <BestaetigungsDialog
+        offen={sprungZiel !== null}
+        onAbbrechen={() => setSprungZiel(null)}
+        onBestaetigen={() => sprungZiel !== null && wechsleZu(sprungZiel)}
+        titel="Eingaben auf dieser Seite gehen verloren"
+        bestaetigenText="Ohne Speichern wechseln"
+        abbrechenText="Hier bleiben"
+      >
+        Was Sie auf dieser Seite eingetragen oder geändert haben, ist noch nicht gespeichert. Wenn Sie
+        jetzt zu „{sprungZiel !== null ? activeSteps[sprungZiel]?.title : "einem anderen Schritt"}“
+        wechseln, ist es weg.
+      </BestaetigungsDialog>
 
     </FormularRahmen>
   );

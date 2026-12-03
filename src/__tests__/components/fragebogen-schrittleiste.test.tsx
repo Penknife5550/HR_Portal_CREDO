@@ -121,7 +121,8 @@ const stepTitel = () => document.querySelector("main h1")?.textContent ?? "";
 const leiste = (nr: number, titel: string) =>
   screen.getByTitle(`Schritt ${nr}: ${titel}`) as HTMLButtonElement;
 
-const dialog = () => screen.queryByRole("dialog");
+// Rueckfragen sind seit U5b der BestaetigungsDialog (role „alertdialog“).
+const dialog = () => screen.queryByRole("alertdialog");
 
 /** Koerper der PUT-Sendungen (andere Abrufe zaehlen nicht). */
 const puts = () =>
@@ -708,3 +709,63 @@ describe("Schrittleiste: die Zusammenfassung laedt nach, ohne Alarm zu schlagen"
     expect(stepTitel()).toBe("Zusammenfassung");
   });
 });
+
+// =============================================
+// 6. Zusammenfassung: „Ändern" und Sperrgrund (U5b)
+// =============================================
+
+describe("Zusammenfassung: Ändern und Sperrgrund", () => {
+  const MIT_ANGABEN = {
+    currentStep: 10,
+    firstName: "Lena",
+    lastName: "Beispiel",
+    street: "Musterweg",
+    houseNumber: "12",
+    zipCode: "32423",
+    city: "Minden",
+  };
+
+  it("fuehrt mit „Ändern“ zum Schritt des Abschnitts", async () => {
+    await act(async () => {
+      zeige(MIT_ANGABEN);
+    });
+    expect(stepTitel()).toBe("Zusammenfassung");
+    expect(screen.getByRole("heading", { level: 2, name: "Adresse & Kontakt" })).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Adresse & Kontakt ändern" }));
+    });
+    expect(stepTitel()).toBe("Adresse & Kontakt");
+  });
+
+  it("bietet „Ändern“ nur fuer Schritte an, die es in dieser Vorlage gibt", async () => {
+    await act(async () => {
+      zeige(MIT_ANGABEN);
+    });
+    // Die Vorlage der Tests kennt nur Persönliche Angaben, Adresse und Bank.
+    expect(screen.queryByRole("button", { name: "Einrichtung ändern" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Persönliche Angaben ändern" })).toBeTruthy();
+  });
+
+  it("sagt neben dem gesperrten Absenden, was noch fehlt", async () => {
+    await act(async () => {
+      zeige(MIT_ANGABEN);
+    });
+    const knopf = screen.getByRole("button", { name: "Verbindlich absenden" });
+    expect(knopf.getAttribute("aria-disabled")).toBe("true");
+    const grund = screen.getByText("Noch offen: Ort, Erklärung bestätigen, Datenschutz zustimmen");
+    expect(knopf.getAttribute("aria-describedby")).toBe(grund.id);
+
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText(/^Ort/), { target: { value: "Minden" } });
+    });
+    expect(screen.getByText("Noch offen: Erklärung bestätigen, Datenschutz zustimmen")).toBeTruthy();
+
+    // Gesperrt heisst: Der Klick oeffnet keine Rueckfrage.
+    await act(async () => {
+      fireEvent.click(knopf);
+    });
+    expect(dialog()).toBeNull();
+  });
+});
+
