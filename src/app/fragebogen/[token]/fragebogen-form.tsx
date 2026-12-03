@@ -18,14 +18,8 @@ import {
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
 import { Fortschritt } from "@/components/oeffentlich/fortschritt";
-import {
-  ENTWURF_PAUSE_MS,
-  ENTWURF_SCHRITTE,
-  ENTWURF_WIEDERHOLUNG_MS,
-  bemaengelteFelder,
-  ohneFelder,
-  wiederholbar,
-} from "./entwurf";
+import { ENTWURF_SCHRITTE } from "./entwurf";
+import { useEntwurfSpeicher } from "@/components/oeffentlich/entwurf-speicher";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { Hinweis } from "@/components/ui/hinweis";
 import { BestaetigungsDialog } from "@/components/ui/dialog";
@@ -172,6 +166,17 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     [initialData.stepsConfig]
   );
 
+  // =============================================
+  // Feldweises Speichern (U5b, nur ENTWURF_SCHRITTE — siehe entwurf.ts und
+  // src/components/oeffentlich/entwurf-speicher.ts)
+  // =============================================
+  const entwurf = useEntwurfSpeicher({
+    url: `/api/fragebogen/${token}`,
+    onUebernommen: (daten) => setFormData((bisher) => ({ ...bisher, ...daten })),
+    onGespeichert: () => setGespeichertUm(new Date()),
+  });
+  const entwurfFehlerAus = entwurf.fehlerAus;
+
   // Auto-Save: Step-Daten an API senden. `nextStepNumber` ist die Registry-Nummer.
   const saveStepData = useCallback(
     async (stepData: Record<string, unknown>, nextStepNumber: number) => {
@@ -198,7 +203,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
         }
 
         setGespeichertUm(new Date());
-        setEntwurfFehler(false);
+        entwurfFehlerAus();
         return true;
       } catch {
         setFehler(
@@ -210,112 +215,14 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
         setSaving(false);
       }
     },
-    [token]
+    [token, entwurfFehlerAus]
   );
-
-  // =============================================
-  // Feldweises Speichern (U5b, nur ENTWURF_SCHRITTE — siehe entwurf.ts)
-  // =============================================
-  /** Noch nicht gesendete Aenderungen des aktuellen Schritts. */
-  const entwurfRef = useRef<Record<string, unknown> | null>(null);
-  const entwurfUhrRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Kette der Sendungen — eine aeltere landet nie nach einer neueren. */
-  const entwurfKetteRef = useRef<Promise<void>>(Promise.resolve());
-  const [entwurfLaeuft, setEntwurfLaeuft] = useState(false);
-  const [entwurfFehler, setEntwurfFehler] = useState(false);
-
-  const entwurfUhrStoppen = () => {
-    if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
-    entwurfUhrRef.current = null;
-  };
-
-  /** Alles Gesammelte jetzt senden. Lokal gilt es sofort (Sprung, Zurueck). */
-  const entwurfSenden = useCallback((): Promise<void> => {
-    if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
-    entwurfUhrRef.current = null;
-    const daten = entwurfRef.current;
-    if (!daten) return entwurfKetteRef.current;
-    entwurfRef.current = null;
-    setFormData((bisher) => ({ ...bisher, ...daten }));
-
-    const senden = async (body: Record<string, unknown>) => {
-      try {
-        const res = await fetch(`/api/fragebogen/${token}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        return { ok: res.ok, status: res.status, koerper: res.ok ? null : await res.json().catch(() => null) };
-      } catch {
-        return { ok: false, status: 0, koerper: null };
-      }
-    };
-
-    const lauf = async () => {
-      setEntwurfLaeuft(true);
-      let antwort = await senden(daten);
-      // Unvollstaendige Felder (etwa ein geleerter Pflichtname) weist der
-      // Server ab — dann der Rest ohne sie; sie prueft „Weiter".
-      if (antwort.status === 400) {
-        const rest = ohneFelder(daten, bemaengelteFelder(antwort.koerper));
-        antwort = Object.keys(rest).length && Object.keys(rest).length < Object.keys(daten).length
-          ? await senden(rest)
-          : antwort;
-      }
-      setEntwurfLaeuft(false);
-      if (antwort.ok) {
-        setGespeichertUm(new Date());
-        setEntwurfFehler(false);
-        return;
-      }
-      setEntwurfFehler(true);
-      if (wiederholbar(antwort.status)) {
-        entwurfRef.current = { ...daten, ...(entwurfRef.current ?? {}) };
-        if (!entwurfUhrRef.current) {
-          entwurfUhrRef.current = setTimeout(() => void entwurfSenden(), ENTWURF_WIEDERHOLUNG_MS);
-        }
-      }
-    };
-    entwurfKetteRef.current = entwurfKetteRef.current.then(lauf);
-    return entwurfKetteRef.current;
-  }, [token]);
-
-  const handleEntwurf = useCallback(
-    (werte: Record<string, unknown>) => {
-      entwurfRef.current = { ...(entwurfRef.current ?? {}), ...werte };
-      if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
-      entwurfUhrRef.current = setTimeout(() => void entwurfSenden(), ENTWURF_PAUSE_MS);
-    },
-    [entwurfSenden]
-  );
-
-  // Wer die Seite schliesst, verliert die letzte Pause nicht.
-  useEffect(() => {
-    const weg = () => {
-      const daten = entwurfRef.current;
-      if (!daten) return;
-      entwurfRef.current = null;
-      void fetch(`/api/fragebogen/${token}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(daten),
-        keepalive: true,
-      }).catch(() => undefined);
-    };
-    window.addEventListener("pagehide", weg);
-    return () => {
-      window.removeEventListener("pagehide", weg);
-      if (entwurfUhrRef.current) clearTimeout(entwurfUhrRef.current);
-    };
-  }, [token]);
 
   // Weiter zum naechsten Step
   const handleNext = async (stepData: Record<string, unknown>) => {
     // „Weiter" schickt die Werte des Schritts vollstaendig — Gesammeltes
     // entfaellt, eine laufende Sendung wird abgewartet (Reihenfolge).
-    entwurfUhrStoppen();
-    entwurfRef.current = null;
-    await entwurfKetteRef.current;
+    await entwurf.verwerfen();
     const merged = { ...formData, ...stepData };
     setFormData(merged);
 
@@ -514,7 +421,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     // jetzt hinaus und gilt sofort lokal.
     const schluessel = activeSteps[currentStep]?.key;
     if (schluessel && ENTWURF_SCHRITTE.has(schluessel)) {
-      void entwurfSenden();
+      void entwurf.senden();
       wechsleZu(index);
       return;
     }
@@ -773,7 +680,7 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
     onNext: handleNext,
     onBack: handleBack,
     saving,
-    onEntwurf: handleEntwurf,
+    onEntwurf: entwurf.melden,
     questionnaireType: initialData.questionnaireType,
     organization: initialData.organization,
   };
@@ -824,9 +731,9 @@ export function FragebogenForm({ token, initialData }: FragebogenFormProps) {
       unterzeile={initialData.organization.name}
       kopfKlebt
       speicherstand={
-        saving || entwurfLaeuft
+        saving || entwurf.laeuft
           ? { art: "speichert" }
-          : entwurfFehler
+          : entwurf.fehler
             ? { art: "fehler" }
             : gespeichertUm
               ? { art: "gespeichert", um: gespeichertUm }

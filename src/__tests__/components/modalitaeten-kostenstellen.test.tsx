@@ -256,3 +256,31 @@ describe("Kostenstellen: der Rueckfall auf die Alt-Spalte", () => {
     expect(zeilenFelder()).toHaveLength(0);
   });
 });
+
+// =============================================
+// Fussleiste (U5b): gesperrt mit sichtbarem Grund
+// =============================================
+
+describe("Kostenstellen: „Weiter“ gesperrt, solange die Summe nicht 100 % ergibt", () => {
+  it("nennt den Grund am Knopf, und weder Klick noch Enter im Feld senden", async () => {
+    await zeige(
+      schritt4({
+        kostenstellen: [{ bezeichnung: "4711", anteil: 60 }],
+      }),
+    );
+    const weiter = screen.getByRole("button", { name: "Weiter" });
+    expect(weiter.getAttribute("aria-disabled")).toBe("true");
+    const grund = document.getElementById(weiter.getAttribute("aria-describedby") ?? "");
+    expect(grund?.textContent).toBe("Die Anteile der Kostenstellen müssen zusammen genau 100 % ergeben.");
+
+    await klicke("Weiter");
+    // Enter in einem Feld loest das Absenden des Formulars aus — auch dann
+    // darf nichts hinausgehen (`abschicken` prueft die Summe selbst).
+    await act(async () => {
+      fireEvent.submit(zeilenFelder()[0].form!);
+    });
+    expect(gesendet).toHaveLength(0);
+    expect(stepTitel()).toBe("Zusätzliche Angaben");
+  });
+});
+
