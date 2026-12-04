@@ -1,7 +1,7 @@
 # Server-Update 10/2026 (3) — UX-Umbau: U0, U1, Pilot Vertragsende, Mailtext (Ablaufplan)
 
-> **Stand:** **ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf; offen: 6.1 Folgetag
-> samt erstem scharfem Lauf der Wartung). Ablaufplan vom 19.10.2026, Werte aus Etappe 1 eingetragen am 02.12.2026 — Etappe 1 von
+> **Stand:** **ausgeführt am 02.12.2026** (Protokoll direkt unter diesem Kopf; 6.1 am 04.12.2026
+> ohne Befund, erster Lauf der Wartung nach Zeitplan am 04.12.2026). Ablaufplan vom 19.10.2026, Werte aus Etappe 1 eingetragen am 02.12.2026 — Etappe 1 von
 > Self-Service S0 lief am 02.12.2026 ([`deploy-selfservice-s0-2026-10.md`](deploy-selfservice-s0-2026-10.md),
 > Protokoll im Kopf). Seit `7d595e5` kam nur Doku dazu; die festen Stände gelten unverändert.
 > Ausführbar, sobald Pull Request #8 gemergt ist (Abschnitt 0, Punkt 1). Entscheidungen vom 02.12.2026:
@@ -78,8 +78,8 @@ Entwurf geholt und gemergt (`94aef59`, 11:04 UTC).
 | 5.3 Adressen | 11:25 (12:25) | `/dashboard` 308 → `/vorgaenge`; `?tab=contract-end` 308 → `/vorgaenge/vertragsende`; `/dashboard/bem` 308 → `/bem`; Vertragsende-Link 308 → `/vorgaenge/vertragsende/0000…?tab=dokumente`; `/vorgaenge` 307 → `/login`; `/bem/einwilligung/probe` 200 — alle Ziele relativ; Kopfzeilen der Weiterleitung nur `HTTP/2 308` und `location` (**kein** HSTS, keine CSP, kein `cache-control` — auch Caddy ergänzt nichts); `robots.txt` `2`; Webhook `{"error":"Konfigurationsfehler"}` `HTTP 500` | Befund zu 10, Punkt 3: die 308-Antwort trägt keine Sicherheitsköpfe |
 | 5.4 Probe im Browser | nach 11:25 | Rückmeldung des Projektverantwortlichen „sehr gut“; Schalter „Neue Ansicht ausprobieren“ in einem Vertragsende-Vorgang gefunden (Punkte 3/4) | Einzelergebnisse der Punkte 1–10 nicht gemeldet; Punkt 9 (Sachbearbeitung) nicht gemeldet |
 | 5.5 HR Bescheid | nach 5.4 | Mail an das Personalbüro, **Kurzfassung von Claude** statt der Ankündigung aus `pilot-ankuendigung.md` (Kopf, Adressen, Vertragsende-Vorschau, „Text ansehen“, Rückmeldung bis **16.12.2026**, Hinweis auf die Berichtsmail der Wartung) | Versandzeit nicht gemeldet; Bilder nicht angehängt |
-| 6.1 Folgetag | — | **offen** (03.12.2026) | |
-| 6.2 Wartung | 12:33 (13:33) | Ausgangslage `wartung` aus (1.8). „Probelauf jetzt“: „ohne Befund · von Hand · Probelauf · Bericht versendet“; Würde löschen: Versandprotokoll **13**, Lauf-Protokolle **0**, Personalstamm-Protokolle **0** — wie erwartet. Danach **scharf eingeschaltet** (03:30, ohne Probelauf; vom Projektverantwortlichen gemeldet) | Prüfung des ersten Laufs am 03.12.2026 |
+| 6.1 Folgetag | 04.12. (vom Projektverantwortlichen gemeldet) | `texte` **10**, `darf_nicht` **0**; `kennung_offen` **0**; Log „Mailtext konnte nicht gespeichert werden“ **0**; „Text ansehen“ an einer Onboarding-Mail vom 04.12.: Dialog in Ordnung, Logo erscheint | — |
+| 6.2 Wartung | 12:33 (13:33) | Ausgangslage `wartung` aus (1.8). „Probelauf jetzt“: „ohne Befund · von Hand · Probelauf · Bericht versendet“; Würde löschen: Versandprotokoll **13**, Lauf-Protokolle **0**, Personalstamm-Protokolle **0** — wie erwartet. Danach **scharf eingeschaltet** gemeldet (03:30, ohne Probelauf) | **Nachtrag 04.12.:** Das Einschalten war nicht gespeichert, am 03.12. kein Lauf. Eingeschaltet am 03.12.2026 (`aktiv` t, `probelauf` f); erster Lauf nach Zeitplan 04.12.2026 02:30 UTC: `ZEITPLAN`, kein Probelauf, `OK`, Gelöscht: Versandprotokoll **24**, Lauf-Protokolle 0, Personalstamm-Protokolle 0, kein Bericht (nicht nötig) |
 
 **Sicherungen auf dem Server:**
 
@@ -146,7 +146,7 @@ Image `hr_portal_credo-app:latest` =
 `sha256:ab4327b364fe4944b15501ebc109f9abee3ee1a269cf9ef3c11b5bd6f57e0a62` (gebaut
 2026-12-02T11:12:00Z), Container `hr-portal-app` angelegt `2026-12-02T11:22:53Z`; Rückfall-Etiketten
 `hr-portal-app:0e1d8de` (`7eb037c5658b`, Stand Etappe 1) und `hr-portal-app:0974b7f` (`64e1319792ff`,
-nur danach); Merker 13; Läufe: fünf eingeschaltet um 07:00, `wartung` seit 02.12.2026 scharf um 03:30; S0 **ruhend**
+nur danach); Merker 13; Läufe: fünf eingeschaltet um 07:00, `wartung` seit 03.12.2026 scharf um 03:30 (6.2); S0 **ruhend**
 (`mit_schluessel` 0). Ab jetzt fest: nur Stände ausrollen, die `a43aa25`, `0e1d8de` **und** `7d595e5`
 enthalten (CLAUDE.md, „Feste Anker für Deploy und Rückfall“).
 
@@ -1865,8 +1865,8 @@ Das Protokoll hier eintragen (Kopfzeile „Stand“ ergänzen) und nachführen:
 
 **Stand 02.12.2026 (nach dem Deploy):** Punkt 1 läuft (Rückmeldung bis 16.12.2026); Punkt 2 entfällt;
 Punkt 3: gemessen, die 308-Antwort trägt keinerlei Sicherheitsköpfe, auch nicht von Caddy (5.3);
-Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. Dazu offen aus dem Protokoll:
-6.1 am Folgetag (6.2 „Wartung“ am 02.12.2026 erledigt).
+Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. 6.1 am 04.12.2026 ohne Befund; „Wartung“ läuft seit 04.12.2026
+(eingeschaltet am 03.12., 6.2, Nachtrag).
 
 10. **Drei Mailvorlagen mit fest eingetipptem `/dashboard`-Link** (1.7): `offboarding-task-completed`,
     `offboarding-created`, `offboarding-completed` (in der Datenbank gespeichert, aktiv). Sie gehen über
