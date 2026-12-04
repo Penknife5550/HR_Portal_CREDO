@@ -26,7 +26,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { decrypt } from "@/lib/encryption";
-import { canAccessProcess, PORTAL_ROLES, HR_EDIT_ROLES } from "@/lib/permissions";
+import { canAccessProcess, PORTAL_ROLES, HR_EDIT_ROLES, ADMIN_ROLES } from "@/lib/permissions";
 import { LINK_STATUS, pruefungNichtMoeglichGrund } from "@/lib/onboarding-spuren";
 import { statusAenderungSchema } from "@/lib/validations/onboarding";
 import { MELDUNGEN, onboardingEmpfaengerEinrichtung, ohneLinkSchluessel } from "@/lib/abteilungsaufgaben";
@@ -252,6 +252,17 @@ export async function PATCH(
       );
     }
     const { status, bestaetigt } = parsed.data;
+
+    // Pruefen und Abschliessen nur Leitung und Admin (Vier-Augen, Entscheidung
+    // 04.12.2026, Feinplan Onboarding F2). Die Oberflaeche zeigt beide Knoepfe
+    // seit jeher nur diesen Rollen; bis dahin liess der Server die ganze
+    // Sachbearbeitung durch. EXPIRED bleibt bei HR_EDIT_ROLES.
+    if ((status === "REVIEWED" || status === "COMPLETED") && !ADMIN_ROLES.includes(session.role)) {
+      return NextResponse.json(
+        { error: "Prüfen und Abschließen darf nur die Personalleitung." },
+        { status: 403 }
+      );
+    }
 
     // Die Link-Status (INVITED bis SUPERVISOR_SUBMITTED) ergeben sich aus den
     // beiden Spuren und werden per `statusAbgleichen` abgeleitet. Von Hand

@@ -560,3 +560,27 @@ describe("Abgeleitete Status und Eingaben", () => {
     expect((await patch({ status: "REVIEWED" })).status).toBe(403);
   });
 });
+
+describe("Prüfen und Abschließen nur Leitung und Admin (F2, 04.12.2026)", () => {
+  const SACHBEARBEITUNG = { ...ADMIN, role: "HR_SACHBEARBEITER" };
+
+  it.each(["REVIEWED", "COMPLETED"])("%s: Sachbearbeitung 403, nichts gelesen, nichts geschrieben", async (status) => {
+    mockSession.mockResolvedValue(SACHBEARBEITUNG);
+    mockPrisma.onboardingProcess.findUnique.mockResolvedValue(vorgang({ status: "REVIEWED" }));
+    const res = await patch({ status });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("Prüfen und Abschließen darf nur die Personalleitung.");
+    expect(mockPrisma.onboardingProcess.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.onboardingProcess.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("EXPIRED bleibt der Sachbearbeitung erlaubt", async () => {
+    mockSession.mockResolvedValue(SACHBEARBEITUNG);
+    expect((await patch({ status: "EXPIRED" })).status).toBe(200);
+  });
+
+  it.each(["SUPER_ADMIN", "HR_LEITUNG"])("%s darf prüfen", async (role) => {
+    mockSession.mockResolvedValue({ ...ADMIN, role });
+    expect((await patch({ status: "REVIEWED" })).status).toBe(200);
+  });
+});
