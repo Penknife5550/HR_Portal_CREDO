@@ -26,7 +26,7 @@
  */
 
 import { render } from "@testing-library/react";
-import { KostenstellenAufteilung } from "@/app/(portal)/dashboard/[id]/detail-content";
+import { KostenstellenAufteilung } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-modalitaeten";
 
 type SupervisorDaten = Parameters<typeof KostenstellenAufteilung>[0]["sd"];
 

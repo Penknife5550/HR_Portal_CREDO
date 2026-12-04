@@ -61,7 +61,8 @@ import {
 } from "@/components/ausgaben/ausgaben-dialoge";
 import { AUSGABEN_ZEILE_TEXTE, hatAusgabenFelder } from "@/components/ausgaben/ausgaben-zeile";
 import { bearbeitenGrund, bearbeitenStart, festeOptionen } from "@/components/ausstattung/ausstattung-dialoge";
-import { DetailContent, type DetailData } from "@/app/(portal)/dashboard/[id]/detail-content";
+import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { ausgabenAktionSchema } from "@/lib/validations/ausgaben";
 import {
   MELDUNGEN_AUSGABEN,

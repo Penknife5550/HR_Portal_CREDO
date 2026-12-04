@@ -56,12 +56,9 @@ import {
 } from "@/components/ausstattung/ausstattung-dialoge";
 import { AufgabeZusatz, EntfaelltHaken, ZUSATZ_TEXTE, istEntfallen } from "@/components/ausstattung/aufgabe-zusatz";
 import { useState } from "react";
-import {
-  DetailContent,
-  TabChecklist,
-  type ChecklistItemData,
-  type DetailData,
-} from "@/app/(portal)/dashboard/[id]/detail-content";
+import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { TabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
+import { type ChecklistItemData, type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { ausstattungAktionSchema } from "@/lib/validations/ausstattung";
 import {
   BEMERKUNG_HINWEIS,
