@@ -6,7 +6,7 @@
  * Verdrahtungsnachweis: Der Tab „Übersicht" eines Onboardings zeigt BEIDE
  * Spuren nebeneinander (Paket 2).
  *
- * Die Regeln selbst stehen rein in `dashboard/[id]/uebersicht-schritte.ts` und
+ * Die Regeln selbst stehen rein in `vorgaenge/onboarding/[id]/uebersicht-schritte.ts` und
  * werden dort geprueft (`onboarding-uebersicht-schritte.test.ts`). Hier geht es
  * nur um die Frage, ob `TabOverview` sie tatsaechlich an den Stepper reicht —
  * und ob die Karte „Status-Übersicht" aus derselben Quelle gespeist wird.
@@ -15,7 +15,7 @@
  * @testing-library/jest-dom.
  */
 import { render, screen } from "@testing-library/react";
-import { TabOverview } from "@/app/(portal)/dashboard/[id]/detail-content";
+import { TabOverview } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-uebersicht";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

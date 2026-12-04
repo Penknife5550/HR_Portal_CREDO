@@ -36,7 +36,8 @@ import {
   austrittAbschlussSenden,
   type AbschlussDialogProps,
 } from "@/components/ausstattung/abschluss-dialog";
-import { DetailContent, type DetailData } from "@/app/(portal)/dashboard/[id]/detail-content";
+import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import {
   KOPF_ID,
   OffboardingDetailContent,

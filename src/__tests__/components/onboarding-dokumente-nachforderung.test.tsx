@@ -40,15 +40,11 @@
  */
 import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import {
-  AblaufAbzeichen,
-  DetailContent,
-  TabDocuments,
-  TabOverview,
-  fristAenderungUebernehmen,
-  reiterAusSuche,
-  type DetailData,
-} from "@/app/(portal)/dashboard/[id]/detail-content";
+import { AblaufAbzeichen } from "@/app/(portal)/vorgaenge/onboarding/[id]/nachweise";
+import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { TabDocuments } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-dokumente";
+import { TabOverview } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-uebersicht";
+import { fristAenderungUebernehmen, reiterAusSuche, type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import {
   aktionsTexte,
   uebersichtBauen,

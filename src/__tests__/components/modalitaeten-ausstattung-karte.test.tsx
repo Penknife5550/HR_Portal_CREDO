@@ -26,7 +26,7 @@
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { KARTE_TEXTE, ModalitaetenAusstattungKarte } from "@/components/ausstattung/modalitaeten-ausstattung-karte";
-import { TabSupervisor } from "@/app/(portal)/dashboard/[id]/detail-content";
+import { TabSupervisor } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-modalitaeten";
 import {
   MELDUNGEN,
   ausstattungsUebersichtBauen,

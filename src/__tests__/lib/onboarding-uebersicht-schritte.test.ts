@@ -1,7 +1,7 @@
 /**
  * Die Schritte der HR-Uebersicht (Onboarding, Paket 2).
  *
- * Geprueft wird die REINE Datei `dashboard/[id]/uebersicht-schritte.ts`, nicht
+ * Geprueft wird die REINE Datei `vorgaenge/onboarding/[id]/uebersicht-schritte.ts`, nicht
  * ein Render von `TabOverview`: Die fuenf Konstellationen sind Datenfaelle, und
  * ueber einen Render gepruefte Datenfaelle machen jeden unbeteiligten Umbau in
  * der 3400-Zeilen-Datei zum Testbruch.
@@ -17,7 +17,7 @@ import {
   spurenChips,
   type SchritteStand,
   type SchrittAktionen,
-} from "@/app/(portal)/dashboard/[id]/uebersicht-schritte";
+} from "@/app/(portal)/vorgaenge/onboarding/[id]/uebersicht-schritte";
 import {
   abteilungsZeilenBauen,
   onboardingVersandSperre,
