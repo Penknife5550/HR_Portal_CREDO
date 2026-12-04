@@ -3,11 +3,16 @@
  *
  * GET  – Alle Notizen eines Onboarding-Vorgangs laden
  * POST – Neue Notiz erstellen
+ *
+ * Nur PORTAL_ROLES (der n8n-Schluessel meldet sich als SERVICE an und las hier
+ * frueher die Notizen jeder Einstellung) und nur mit Zugriff auf den Mandanten
+ * des Vorgangs; unbekannt und fremd = dieselbe 404 (Feinplan Onboarding F9).
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { canAccessProcess, PORTAL_ROLES } from "@/lib/permissions";
 
 // =============================================
 // GET /api/onboarding/:id/notes
@@ -25,15 +30,18 @@ export async function GET(
         { status: 401 }
       );
     }
+    if (!PORTAL_ROLES.includes(session.role)) {
+      return NextResponse.json({ error: "Keine Berechtigung" }, { status: 403 });
+    }
 
     const { id } = await params;
 
     // Pruefen ob Onboarding existiert
     const onboarding = await prisma.onboardingProcess.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     });
-    if (!onboarding) {
+    if (!onboarding || !(await canAccessProcess(session, onboarding.organizationId))) {
       return NextResponse.json(
         { error: "Vorgang nicht gefunden" },
         { status: 404 }
@@ -76,6 +84,9 @@ export async function POST(
         { status: 401 }
       );
     }
+    if (!PORTAL_ROLES.includes(session.role)) {
+      return NextResponse.json({ error: "Keine Berechtigung" }, { status: 403 });
+    }
 
     const { id } = await params;
     const body = await request.json();
@@ -92,9 +103,9 @@ export async function POST(
     // Pruefen ob Onboarding existiert
     const onboarding = await prisma.onboardingProcess.findUnique({
       where: { id },
-      select: { id: true },
+      select: { id: true, organizationId: true },
     });
-    if (!onboarding) {
+    if (!onboarding || !(await canAccessProcess(session, onboarding.organizationId))) {
       return NextResponse.json(
         { error: "Vorgang nicht gefunden" },
         { status: 404 }
