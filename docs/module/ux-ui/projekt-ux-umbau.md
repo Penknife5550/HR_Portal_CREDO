@@ -2070,6 +2070,13 @@ Mailtext: 10 Texte, keiner zu einer übersprungenen, Test- oder BEM-Mail, keine 
 Das Einschalten vom 02.12. war nicht gespeichert, nachgeholt am 03.12.; erster Lauf nach Zeitplan am
 04.12. um 03:30, OK, 24 Zeilen des Versandprotokolls gelöscht. Protokoll im Ablaufplan vom 02.12.
 
+### 04.12.2026 – Deploy U5a, U5b, Vertragsende nur neu
+
+Vom 07./08.12. vorgezogen, nach dem Ablaufplan `deploy-ux-u5-2026-12.md`, erfolgreich. Repo `a625732`, Code-Stand
+`3742dca`, Image `5650fab6544a`, kein Schema-Delta (Vorschau und Start „bereits deckungsgleich“),
+Stillstand rund 2 Minuten, Sicherung `vor-deploy-ux-u5-manuell.sql`. Rückfall-Etikett
+`hr-portal-app:7d595e5` = `ab4327b364fe`. HR per Mail informiert, Handbuch als PDF.
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

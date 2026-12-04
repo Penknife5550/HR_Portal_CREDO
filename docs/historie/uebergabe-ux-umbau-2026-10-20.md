@@ -2,7 +2,8 @@
 
 > **Stand:** 02.12.2026 · Pull Request [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8)
 > gemergt (`94aef59`) · Code-Stand `7d595e5` · **deployt am 02.12.2026** (Protokoll im Kopf von
-> [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · 6.1 und Wartung am 04.12.2026 ohne Befund
+> [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · 6.1 und Wartung am 04.12.2026 ohne Befund · **U5a, U5b, Vertragsende nur neu deployt am
+> 04.12.2026** (Code-Stand `3742dca`, [`deploy-ux-u5-2026-12.md`](deploy-ux-u5-2026-12.md))
 > **Arbeitsblock:** 19./20.10.2026 auf dem Windows-Rechner (Klon unter
 > `C:\Users\driesen.FES\Projekte\HR_Portal_CREDO`, außerhalb von OneDrive)
 > **Zweck:** In einer neuen Sitzung — auf diesem oder einem anderen Rechner — ohne Vorwissen
@@ -25,8 +26,9 @@
 
 1. ~~6.2 Lauf „Wartung“~~ **erledigt** (Probelauf 02.12.2026 wie erwartet; scharf erst ab 03.12.2026, erster Lauf 04.12.2026 ohne Befund). Am selben
    Tag 43 Onboarding-, 6 Offboarding- und 7 Vertragsende-Testfälle gelöscht (Nachtrag im Protokoll des Ablaufplans).
-2. ~~6.1~~ **erledigt 04.12.2026 ohne Befund** (Protokoll im Ablaufplan). Nächster Deploy: U5a, U5b und
-   Vertragsende nur neu, 07./08.12.2026, Ablaufplan `deploy-ux-u5-2026-12.md`.
+2. ~~6.1~~ **erledigt 04.12.2026 ohne Befund** (Protokoll im Ablaufplan). ~~Deploy U5a, U5b und
+   Vertragsende nur neu~~ **erledigt 04.12.2026** (`deploy-ux-u5-2026-12.md`, Rückfall auf
+   `hr-portal-app:7d595e5`). Beobachten: erste Abgaben von Fragebogen und Modalitäten (Plan 6.1).
 3. Offen nach dem Deploy (Plan 10): drei Mailvorlagen mit festem `/dashboard`-Link (Punkt 10),
    308 ohne Sicherheitsköpfe (Punkt 3).
 4. ~~S0-Plan 10, Punkte 11 und 13~~ **erledigt 02.12.2026** (n8n-Exporte aus Git, Testskripte gelöscht,
@@ -34,8 +36,8 @@
    Abschnitt 7, 8.1 und 8.4 auf den neuen Stand bringen (Rückfall stufenweise, Code-Stand `7d595e5`,
    Image `ab4327…`), dann Etappe 2 von S0 nach den Freigaben F1–F11, nicht am selben Tag wie ein
    anderer Deploy.
-5. Nach dem 16.12.2026: Rückmeldungen auswerten, Entscheidung „neue Ansicht wird Vorgabe, Onboarding
-   folgt“ (Feinplan Pilot, Abschnitt 8).
+5. ~~Entscheidung Pilot~~ **erledigt 03.12.2026** (neue Vertragsende-Ansicht ist die einzige). Als
+   Nächstes: Onboarding-Ansicht (Feinplan), U5c, U5d.
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

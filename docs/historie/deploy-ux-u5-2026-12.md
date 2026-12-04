@@ -1,7 +1,7 @@
 # Server-Update 12/2026 (1) — UX-Umbau: U5a, U5b, Vertragsende nur noch neu (Ablaufplan)
 
-> **Stand:** Plan vom 03.12.2026, **noch nicht ausgeführt.** Termin: 07.12. oder 08.12.2026, nicht am
-> selben Tag wie Etappe 2 von S0 und nicht am 16.12.2026.
+> **Stand:** **ausgeführt am 04.12.2026, erfolgreich** (Protokoll direkt unter diesem Kopf). Plan vom
+> 03.12.2026, ursprünglich für den 07./08.12.2026 vorgesehen.
 > **Server:** `fes-vm-ubuntudocker`, `/vol/container/HR_Portal_CREDO`, `https://hr.fes-credo.de`
 > **Ausgangsstand (nach dem UX-Deploy vom 02.12.2026):**
 > - Repo `main` `94aef59` mit Code-Stand `7d595e5`.
@@ -33,7 +33,31 @@
 
 ## Protokoll
 
-*(wird nach dem Deploy eingetragen — Vorlage in Abschnitt 9)*
+**Ausgeführt am 04.12.2026** (vorgezogen vom 07./08.12.; Freitag, mit Rücksprache), **erfolgreich.**
+Ausgeführt vom Projektverantwortlichen, begleitet von Claude. Uhrzeiten in UTC (deutsche Zeit + 1 h).
+
+| Schritt | Ergebnis | Abweichung |
+|---|---|---|
+| 0.3 | 6.1 des letzten Deploys am 04.12. ohne Befund; Build und Browserprobe am Dev-Server am 03.12. ohne Befund; HR per Mail informiert (Du-Form, Handbuch als PDF) | Ankündigung am selben Tag statt am Vortag |
+| 1.1 | `94aef59`; `7d595e5` enthalten; Code-Stand `7d595e5`; `status` nur `?? backups/…`, `?? temp/`, `?? vorlagen-update.sql`; kein Override | — |
+| 1.2 | drei Container `Up`, app und db `(healthy)`; Container `2026-12-02T11:22:53.754003659Z`, Image `sha256:ab4327b364fe…`; `laufend` = `latest` | — |
+| 1.3 | Drift `0` | — |
+| 1.4 | `775 1001 n8n backups`; Schreibtest `OK` | — |
+| 1.5 | Docker 53 GB frei, Projektordner 359 GB; Images wie erwartet, dazu ältere Etiketten `6124936`, `ae490ba`, `b6e1c8a` | — |
+| 1.6 | `personen` 0, `onboarding` 26, `vertragsende` 99, `frageboegen` 26, `merker` 13; Läufe: fünf um 07:00 und `wartung` (03:30) an, alle `tagErledigt` 2026-12-04 | — |
+| 2.1 | Etikett `hr-portal-app:7d595e5` = `sha256:ab4327b364fe4944b15501ebc109f9abee3ee1a269cf9ef3c11b5bd6f57e0a62`; `0e1d8de` = `sha256:7eb037c5658b…` | Beim ersten Versuch nicht ausgeführt, vor 3.1 nachgeholt und geprüft |
+| 3.1 | `Updating 94aef59..a625732`, Fast-forward, 137 Dateien; keine Betriebsdatei in der Liste | Erster Aufruf nicht ausgeführt; die Prüfungen 3.2 scheiterten lesend (`bad revision`), dann wiederholt |
+| 3.2 | oben `a625732` (Merge PR #18); `a43aa25`, `0e1d8de`, `7d595e5`, `3742dca` enthalten; nach `3742dca` nur Doku; `26` / `8`; Betriebsdateien `0`; `status` wie 1.1 | — |
+| 3.3 | Build ohne `ERROR` (`grep` 0), `✓ Compiled successfully in 48s`; neues Image `sha256:5650fab6544a27d1db6e7116cfdfd10fee4eed1e34b06ba1c736aa980775d7e9`, erstellt `2026-12-04T11:13:05Z` | — |
+| 3.4 | Vorschau `0` (kein Schema-Delta) | — |
+| 4.1 | angehalten; `vor-deploy-ux-u5-manuell.sql` 2.477.874 Bytes, `dump complete` 1 | Kleiner als am 02.12. (2,89 MB): 56 Testfälle gelöscht, Wartung räumte 24 Protokollzeilen ab |
+| 4.2/4.3 | gestartet; Log: „bereits deckungsgleich“, dreimal System-Vorlage „ist aktuell“, „bereits geseeded (7 User …)“, `[Zeitplaner] Uhr gestartet`, `✓ Ready in 178ms`; keine Entrypoint-Sicherung (wie erwartet) | — |
+| 5.1–5.3 | vom Projektverantwortlichen als wie erwartet gemeldet („läuft alles und passt“): Health, Image `5650fab6544a…`, Drift, Bestand, Adressen | Einzelwerte nicht übermittelt |
+| 5.4/5.5 | — | nicht gesondert gemeldet |
+
+**Danach:** Ab jetzt läuft Code-Stand `3742dca` (Repo `a625732`). Rückfall nur auf
+`hr-portal-app:7d595e5` (Abschnitt 7.3, ohne Datenverlust); die Sicherung `vor-deploy-ux-u5-manuell.sql`
+bleibt im Ordner `backups/`.
 
 ---
 
