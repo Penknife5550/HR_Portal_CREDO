@@ -2,7 +2,7 @@
 
 > **Stand:** 02.12.2026 · Pull Request [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8)
 > gemergt (`94aef59`) · Code-Stand `7d595e5` · **deployt am 02.12.2026** (Protokoll im Kopf von
-> [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · Wartung scharf · offen: 6.1 Folgetag
+> [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · 6.1 und Wartung am 04.12.2026 ohne Befund
 > **Arbeitsblock:** 19./20.10.2026 auf dem Windows-Rechner (Klon unter
 > `C:\Users\driesen.FES\Projekte\HR_Portal_CREDO`, außerhalb von OneDrive)
 > **Zweck:** In einer neuen Sitzung — auf diesem oder einem anderen Rechner — ohne Vorwissen
@@ -23,11 +23,10 @@
 
 **Nächste Schritte, in dieser Reihenfolge:**
 
-1. ~~6.2 Lauf „Wartung“~~ **erledigt 02.12.2026** (Probelauf wie erwartet, scharf um 03:30). Am selben
+1. ~~6.2 Lauf „Wartung“~~ **erledigt** (Probelauf 02.12.2026 wie erwartet; scharf erst ab 03.12.2026, erster Lauf 04.12.2026 ohne Befund). Am selben
    Tag 43 Onboarding-, 6 Offboarding- und 7 Vertragsende-Testfälle gelöscht (Nachtrag im Protokoll des Ablaufplans).
-2. **6.1 am 03.12.2026** (Abfragen im Plan): gespeicherte Mailtexte, `darf_nicht` `0`,
-   `kennung_offen` `0`, „Text ansehen“ an einer Mail von heute; am Folgetag der Wartung „Letzter Lauf“
-   ohne „· Probelauf“.
+2. ~~6.1~~ **erledigt 04.12.2026 ohne Befund** (Protokoll im Ablaufplan). Nächster Deploy: U5a, U5b und
+   Vertragsende nur neu, 07./08.12.2026, Ablaufplan `deploy-ux-u5-2026-12.md`.
 3. Offen nach dem Deploy (Plan 10): drei Mailvorlagen mit festem `/dashboard`-Link (Punkt 10),
    308 ohne Sicherheitsköpfe (Punkt 3).
 4. ~~S0-Plan 10, Punkte 11 und 13~~ **erledigt 02.12.2026** (n8n-Exporte aus Git, Testskripte gelöscht,

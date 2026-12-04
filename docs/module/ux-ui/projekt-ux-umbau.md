@@ -2063,6 +2063,13 @@ Schemaänderung. Probe auf `main` `2c40fed`: `npm run build` grün. Dev-Server:
   Springen mit ungespeicherten Eingaben ist nicht im Browser geprüft, nur durch die Tests
   (`fragebogen-schrittleiste`, `modalitaeten-entwurf`).
 
+### 04.12.2026 – 6.1 vom Deploy des 02.12. ohne Befund
+
+Mailtext: 10 Texte, keiner zu einer übersprungenen, Test- oder BEM-Mail, keine Kennung außerhalb
+`/vorgaenge/<modul>/<id>`, kein Fehler im Log; „Text ansehen“ in Ordnung, Logo erscheint. Lauf „Wartung“:
+Das Einschalten vom 02.12. war nicht gespeichert, nachgeholt am 03.12.; erster Lauf nach Zeitplan am
+04.12. um 03:30, OK, 24 Zeilen des Versandprotokolls gelöscht. Protokoll im Ablaufplan vom 02.12.
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

@@ -26,8 +26,8 @@
 > über U5b mit sieben Befunden, alle behoben.
 > **Probe vor dem Termin (0.3 Punkt 2, 03.12.2026):** `npm run build` grün, Browserprobe am Dev-Server ohne Befund
 > (Logbuch `projekt-ux-umbau.md`, 03.12.2026). Die Rückfrage beim Springen mit ungespeicherten Eingaben ist nur
-> durch die Tests belegt, nicht im Browser. **Noch offen:** 0.3 Punkt 1 (6.1 vom letzten Deploy), am Vortag
-> Punkt 3 (HR mit Handbuch informieren) und Punkt 4 (Zeitfenster).
+> durch die Tests belegt, nicht im Browser. 0.3 Punkt 1 (6.1 vom letzten Deploy) am 04.12.2026 ohne Befund.
+> **Noch offen:** am Vortag Punkt 3 (HR mit Handbuch informieren) und Punkt 4 (Zeitfenster).
 > **Muster:** [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md). Die dort geprüften Befehle
 > stehen hier wortgleich, nur Namen und Erwartungen sind angepasst.
 
