@@ -475,7 +475,7 @@ describe("Checkliste und Abschluss", () => {
 describe("Abgesagt (EXPIRED) aus jeder Lage", () => {
   it.each(ABGESAGT_PROBEN.map((p) => [p.name, p] as const))("%s", (_name, { s }) => {
     const p = prozess(s);
-    expect(p.ende).toBe("abgebrochen");
+    expect(p.ende).toBe("abgesagt");
     expect(p.jetztDran).toBeNull();
     expect(p.schritte.some((x) => x.status === "aktiv")).toBe(false);
     expect(p.schritte.some((x) => x.status === "uebersprungen")).toBe(false);
@@ -773,7 +773,8 @@ describe("Befunde der Durchsicht (Tag 1)", () => {
   it("neuer Fragebogen-Link (F11): ohne Bearbeitungsrecht nur der Satz; nach der Abgabe und bei HR-Status nirgends", () => {
     const abgelaufen = stand({ status: "IN_PROGRESS", tokenExpiresAt: GESTERN });
     const ohne = prozess(abgelaufen, EINRICHTUNGSLEITUNG).jetztDran;
-    expect(ohne?.satz).toBe("Fragebogen-Link ist abgelaufen – neuen senden");
+    // Ohne Knopf kein Auftrag im Satz (Code-Review 07.12.2026).
+    expect(ohne?.satz).toBe("Fragebogen-Link ist abgelaufen");
     expect(ohne?.aktion).toBeUndefined();
     expect(onboardingMenue(abgelaufen, EINRICHTUNGSLEITUNG, JETZT)).not.toContain("fragebogen-link-neu-senden");
     for (const s of [
@@ -802,7 +803,7 @@ describe("Befunde der Durchsicht (Tag 1)", () => {
     const p = prozess(s);
     expect(status(p)).toMatchObject({ pruefen: "erledigt", checkliste: "erledigt", abschluss: "erledigt" });
     expect(p.schritte[5].datum).toBe(GESTERN);
-    expect(p.ende).toBe("abgebrochen");
+    expect(p.ende).toBe("abgesagt");
   });
 
   it("Fragebogen begonnen, Schritt nicht mehr in der Vorlage (Position 0): „in Bearbeitung“ mit Titel", () => {

@@ -1,193 +1,145 @@
 "use client";
 
 /**
- * Reiter „Vorgesetzter“ (Einstellungsmodalitaeten) der Onboarding-Detailseite.
+ * Reiter „Modalitäten“ der Onboarding-Detailseite (bis Tag 3 des Feinplans
+ * „Vorgesetzter“; F7: Die Führungskraft ist eine Person, der Reiter zeigt ihr
+ * Formular).
  *
- * Aus `dashboard/[id]/detail-content.tsx` herausgeloest (UX-Umbau, Tag 0 des
- * Feinplans Onboarding, docs/module/ux-ui/onboarding-feinplan.md) — ohne
- * inhaltliche Aenderung.
+ * Die Angaben der Führungskraft als Gruppen und Zeilen (`Gruppe`/`Zeile`),
+ * darunter die Karte „Ausstattung & Zugänge“ (nur lesend, nur HR). Den Link
+ * selbst kopiert und sendet man hier nicht mehr: Kopieren steht im Menü „…“,
+ * Senden und Erneuern in „Jetzt dran“ bzw. in der Gruppe „Führungskraft“ der
+ * Übersicht — eine Handlung, ein Ort (Feinplan 3.3).
+ *
+ * Datumsangaben über `formatDatumDE` (deutsche Zeit), sichtbare Texte mit
+ * Umlauten (3.5: „Sachbezüge“ statt „Sachbezuege“).
  */
 
-import Link from "next/link";
-import { CopyButton } from "@/components/copy-button";
-import { getBefristungSachgrundLabel, getBefristungsartLabel } from "@/lib/constants";
-import { FELD_BEZEICHNUNGEN } from "@/lib/formular-fehler";
-import { vorgesetzteAbgesendet, vorgesetztenLinkAbgelaufen } from "@/lib/onboarding-spuren";
-import { anteilText, kostenstellenAnzeige, summeText } from "@/lib/kostenstellen-anzeige";
+import { ClipboardList } from "lucide-react";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { Leerzustand } from "@/components/ui/leerzustand";
 import { ModalitaetenAusstattungKarte } from "@/components/ausstattung/modalitaeten-ausstattung-karte";
-import { Card, FieldRow } from "./bausteine";
-import { formatBoolean, formatCurrency, formatDate, formatNumber } from "./formate";
-import { LinkIcon } from "./symbole";
+import { getBefristungSachgrundLabel, getBefristungsartLabel } from "@/lib/constants";
+import { formatDatumDE } from "@/lib/format";
+import { FELD_BEZEICHNUNGEN } from "@/lib/formular-fehler";
+import { anteilText, kostenstellenAnzeige, summeText } from "@/lib/kostenstellen-anzeige";
+import { vorgesetzteAbgesendet } from "@/lib/onboarding-spuren";
+import { formatBoolean, formatCurrency, formatNumber } from "./formate";
 import type { DetailData } from "./typen";
 
-// =============================================
-// Tab 4: Vorgesetzter (Einstellungsmodalitaeten)
-// =============================================
-
-/**
- * Leiste mit dem Modalitaeten-Link im Reiter „Vorgesetzter".
- *
- * Ist der Link abgelaufen (und die Modalitaeten noch offen), steht statt
- * „Kopieren" der Hinweis, wo ein neuer entsteht: Ein abgelaufener Link hilft
- * der Fuehrungskraft nicht mehr, und ohne neuen Link bleibt die Pruefung
- * gesperrt (`bereitZurPruefung`).
- */
-function ModalitaetenLinkLeiste({
-  link,
-  abgelaufenAm,
-}: {
-  link: string;
-  abgelaufenAm: string | null;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-[#009AC6]/30 bg-[#009AC6]/5 p-4">
-      <LinkIcon className="h-5 w-5 text-[#009AC6]" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-foreground">Modalitaeten-Formular</p>
-        <p className="truncate text-xs text-muted-foreground">{link}</p>
-        {abgelaufenAm && (
-          <p className="mt-1 text-xs text-destructive">
-            Link abgelaufen am {abgelaufenAm}. Einen neuen Link erzeugen Sie im Reiter
-            „Übersicht“ unter „Vorgesetzten-Link“.
-          </p>
-        )}
-      </div>
-      {!abgelaufenAm && <CopyButton text={link} label="Link kopieren" />}
-    </div>
-  );
+/** Hat die Führungskraft schon etwas eingetragen? Die Spur statt `isComplete` (Altfall). */
+function hatAngaben(data: DetailData): boolean {
+  const sd = data.supervisorData;
+  if (!sd) return false;
+  return vorgesetzteAbgesendet(data) || sd.currentStep > 0 || Boolean(sd.betriebsstaette);
 }
 
-/**
- * Reiter „Vorgesetzter“. Exportiert fuer den Verdrahtungstest der fuenften
- * Karte „Ausstattung & Zugänge“ (modalitaeten-ausstattung-karte.test.tsx).
- */
-export function TabSupervisor({
+export function ReiterModalitaeten({
   data,
-  appUrl,
   onZurCheckliste,
 }: {
   data: DetailData;
-  appUrl: string;
   /** Verweis der Karte „Ausstattung & Zugänge“ auf den Reiter Checkliste. */
   onZurCheckliste: () => void;
 }) {
   const sd = data.supervisorData;
-  const modalitaetenLink = data.supervisorToken ? `${appUrl}/modalitaeten/${data.supervisorToken}` : null;
-  const abgelaufenAm =
-    !vorgesetzteAbgesendet(data) && vorgesetztenLinkAbgelaufen(data)
-      ? formatDate(data.supervisorTokenExpiresAt)
-      : null;
 
-  // Die Spur statt `sd.isComplete` — sonst zeigte der Altfall „Zeitstempel ohne
-  // isComplete" hier „Noch keine Daten", obwohl die Modalitaeten vorliegen.
-  if (!sd || (!vorgesetzteAbgesendet(data) && sd.currentStep === 0 && !sd.betriebsstaette)) {
+  if (!sd || !hatAngaben(data)) {
     return (
-      <div className="space-y-4">
-        {modalitaetenLink && (
-          <ModalitaetenLinkLeiste link={modalitaetenLink} abgelaufenAm={abgelaufenAm} />
-        )}
-        <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-card py-16">
-          <svg className="mb-4 h-16 w-16 text-border" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-          </svg>
-          <p className="mb-1 text-base font-medium text-foreground">Noch keine Daten</p>
-          <p className="text-sm text-muted-foreground">
-            Der Vorgesetzte hat noch keine Daten eingegeben.
-          </p>
-        </div>
-      </div>
+      <Leerzustand mitFlaeche symbol={ClipboardList} titel="Noch keine Modalitäten">
+        {data.supervisorToken
+          ? "Die Führungskraft hat im Formular noch nichts eingetragen."
+          : "Die Führungskraft bekommt das Formular mit dem Modalitäten-Link."}
+      </Leerzustand>
     );
   }
 
+  const eingereicht = vorgesetzteAbgesendet(data);
+
   return (
     <div className="space-y-6">
-      {/* Link bar */}
-      {modalitaetenLink && (
-        <ModalitaetenLinkLeiste link={modalitaetenLink} abgelaufenAm={abgelaufenAm} />
-      )}
-
-      {/* Sektion 1: Stelle & Vertrag */}
-      <Card title="Stelle & Vertrag">
-        <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-          <FieldRow label="Betriebsstätte" value={sd.betriebsstaette} />
-          <FieldRow label={FELD_BEZEICHNUNGEN.stellenbeschreibung} value={sd.stellenbeschreibung} />
-          <FieldRow label="Vertragsbeginn" value={formatDate(sd.vertragsbeginn)} />
-          <FieldRow label="Befristet" value={formatBoolean(sd.befristet)} />
-          {sd.befristet && (
-            <>
-              <FieldRow label="Art der Befristung" value={getBefristungsartLabel(sd.befristungsart)} />
-              {sd.befristungsart === "ZWECK" ? (
-                <>
-                  <FieldRow label="Vertragsende" value="Zweckbefristung – kein festes Datum" />
-                  <FieldRow label="Ende bei" value={sd.befristungZweck} />
-                  <FieldRow
-                    label="Voraussichtliches Ende"
-                    value={sd.vertragsendeVoraussichtlich ? `${formatDate(sd.vertragsendeVoraussichtlich)} (unverbindlich)` : null}
-                  />
-                </>
-              ) : (
-                <FieldRow label="Vertragsende" value={formatDate(sd.vertragsende)} />
-              )}
-              <FieldRow label="Befristung Sachgrund" value={getBefristungSachgrundLabel(sd.befristungSachgrund)} />
-            </>
-          )}
-        </div>
-      </Card>
-
-      {/* Sektion 2: Arbeitszeit & Arbeitgeber */}
-      <Card title="Arbeitszeit & Arbeitgeber">
-        <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-          <FieldRow label="Vollzeit" value={formatBoolean(sd.vollzeit)} />
-          <FieldRow label="Wochenstunden" value={formatNumber(sd.wochenstunden, "Std.")} />
-          <FieldRow label="Tage pro Woche" value={formatNumber(sd.tageProWoche)} />
-          <FieldRow label="Hauptarbeitgeber-ID" value={sd.hauptarbeitgeberId} />
-          <FieldRow label="Hauptarbeitgeber Std." value={formatNumber(sd.hauptarbeitgeberStunden, "Std.")} />
-          <FieldRow label="Nebenarbeitgeber-ID" value={sd.nebenarbeitgeberId} />
-          <FieldRow label="Nebenarbeitgeber Std." value={formatNumber(sd.nebenarbeitgeberStunden, "Std.")} />
-          <FieldRow label="SV-pflichtig" value={formatBoolean(sd.svPflichtig)} />
-          <FieldRow label="Minijob" value={formatBoolean(sd.minijob)} />
-          <FieldRow label="Ehrenamt" value={formatBoolean(sd.ehrenamt)} />
-        </div>
-      </Card>
-
-      {/* Sektion 3: Vergütung */}
-      <Card title="Vergütung">
-        <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-          <FieldRow label="Vergütungsmodell" value={sd.verguetungsmodell} />
-          <FieldRow label="Entgeltgruppe" value={sd.entgeltgruppe} />
-          <FieldRow label="Stufe" value={sd.stufe} />
-          <FieldRow label="Festgehalt" value={formatCurrency(sd.festgehalt)} />
-          <FieldRow label="Stundenlohn" value={formatCurrency(sd.stundenlohn)} />
-          <FieldRow label="Bemerkung Vergütung" value={sd.bemerkungVerguetung} />
-          <FieldRow label="Jahressonderzahlung" value={formatBoolean(sd.jahressonderzahlung)} />
-          <FieldRow label="Sonderzahlung %" value={formatNumber(sd.sonderzahlungProzent, "%")} />
-          <FieldRow label="Sachbezuege" value={formatBoolean(sd.sachbezuege)} />
-          <FieldRow label="Sachbezuege Betrag" value={formatCurrency(sd.sachbezuegeBetrag)} />
-          <FieldRow label="Zulage" value={formatBoolean(sd.zulage)} />
-          <FieldRow label="Zulage Betrag" value={formatCurrency(sd.zulageBetrag)} />
-        </div>
-      </Card>
-
-      {/* Sektion 4: Weitere Angaben */}
-      <Card title="Weitere Angaben">
-        <KostenstellenAufteilung sd={sd} />
-        <div className="grid gap-x-8 gap-y-2 sm:grid-cols-2">
-          <FieldRow label="Probezeit" value={formatBoolean(sd.probezeit)} />
-          <FieldRow label="Probezeit Monate" value={formatNumber(sd.probezeitMonate, "Monate")} />
-          <FieldRow label="Urlaubstage/Jahr" value={formatNumber(sd.urlaubstageProJahr, "Tage")} />
-          <FieldRow label="Masernschutz erforderlich" value={formatBoolean(sd.masernschutzErforderlich)} />
-          <FieldRow label="Masernschutz vor Arbeitsbeginn" value={formatBoolean(sd.masernschutzVorArbeitsbeginn)} />
-          <FieldRow label="Zeiterfassung" value={formatBoolean(sd.zeiterfassung)} />
-        </div>
-        {sd.zusatzvereinbarungen && (
-          <div className="mt-4 border-t border-border pt-3">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Zusatzvereinbarungen</p>
-            <p className="whitespace-pre-wrap text-sm text-foreground">{sd.zusatzvereinbarungen}</p>
-          </div>
+      <Gruppe
+        titel="Stelle und Vertrag"
+        beschreibung={
+          eingereicht
+            ? data.supervisorSubmittedAt
+              ? `Eingereicht am ${formatDatumDE(data.supervisorSubmittedAt)}`
+              : "Eingereicht"
+            : "Noch nicht eingereicht – die Angaben können sich ändern."
+        }
+      >
+        <Zeile label="Betriebsstätte">{sd.betriebsstaette}</Zeile>
+        <Zeile label={FELD_BEZEICHNUNGEN.stellenbeschreibung}>{sd.stellenbeschreibung}</Zeile>
+        <Zeile label="Vertragsbeginn">{formatDatumDE(sd.vertragsbeginn)}</Zeile>
+        <Zeile label="Befristet">{formatBoolean(sd.befristet)}</Zeile>
+        {sd.befristet && (
+          <>
+            <Zeile label="Art der Befristung">{getBefristungsartLabel(sd.befristungsart)}</Zeile>
+            {sd.befristungsart === "ZWECK" ? (
+              <>
+                <Zeile label="Vertragsende">Zweckbefristung – kein festes Datum</Zeile>
+                <Zeile label="Ende bei">{sd.befristungZweck}</Zeile>
+                <Zeile label="Voraussichtliches Ende">
+                  {sd.vertragsendeVoraussichtlich
+                    ? `${formatDatumDE(sd.vertragsendeVoraussichtlich)} (unverbindlich)`
+                    : null}
+                </Zeile>
+              </>
+            ) : (
+              <Zeile label="Vertragsende">{formatDatumDE(sd.vertragsende)}</Zeile>
+            )}
+            <Zeile label="Sachgrund der Befristung">{getBefristungSachgrundLabel(sd.befristungSachgrund)}</Zeile>
+          </>
         )}
-      </Card>
+      </Gruppe>
 
-      {/* Sektion 5: Ausstattung & Zugaenge (Paket A2) — nur lesend, nur HR */}
+      <Gruppe titel="Arbeitszeit und Arbeitgeber">
+        <Zeile label="Vollzeit">{formatBoolean(sd.vollzeit)}</Zeile>
+        <Zeile label="Wochenstunden">{formatNumber(sd.wochenstunden, "Std.")}</Zeile>
+        <Zeile label="Tage pro Woche">{formatNumber(sd.tageProWoche)}</Zeile>
+        <Zeile label="Hauptarbeitgeber-ID">{sd.hauptarbeitgeberId}</Zeile>
+        <Zeile label="Stunden beim Hauptarbeitgeber">{formatNumber(sd.hauptarbeitgeberStunden, "Std.")}</Zeile>
+        <Zeile label="Nebenarbeitgeber-ID">{sd.nebenarbeitgeberId}</Zeile>
+        <Zeile label="Stunden beim Nebenarbeitgeber">{formatNumber(sd.nebenarbeitgeberStunden, "Std.")}</Zeile>
+        <Zeile label="SV-pflichtig">{formatBoolean(sd.svPflichtig)}</Zeile>
+        <Zeile label="Minijob">{formatBoolean(sd.minijob)}</Zeile>
+        <Zeile label="Ehrenamt">{formatBoolean(sd.ehrenamt)}</Zeile>
+      </Gruppe>
+
+      <Gruppe titel="Vergütung">
+        <Zeile label="Vergütungsmodell">{sd.verguetungsmodell}</Zeile>
+        <Zeile label="Entgeltgruppe">{sd.entgeltgruppe}</Zeile>
+        <Zeile label="Stufe">{sd.stufe}</Zeile>
+        <Zeile label="Festgehalt">{formatCurrency(sd.festgehalt)}</Zeile>
+        <Zeile label="Stundenlohn">{formatCurrency(sd.stundenlohn)}</Zeile>
+        <Zeile label="Bemerkung zur Vergütung">{sd.bemerkungVerguetung}</Zeile>
+        <Zeile label="Jahressonderzahlung">{formatBoolean(sd.jahressonderzahlung)}</Zeile>
+        <Zeile label="Sonderzahlung">{formatNumber(sd.sonderzahlungProzent, "%")}</Zeile>
+        <Zeile label="Sachbezüge">{formatBoolean(sd.sachbezuege)}</Zeile>
+        <Zeile label="Sachbezüge Betrag">{formatCurrency(sd.sachbezuegeBetrag)}</Zeile>
+        <Zeile label="Zulage">{formatBoolean(sd.zulage)}</Zeile>
+        <Zeile label="Zulage Betrag">{formatCurrency(sd.zulageBetrag)}</Zeile>
+      </Gruppe>
+
+      <Gruppe titel="Weitere Angaben">
+        <Zeile>
+          <KostenstellenAufteilung sd={sd} />
+        </Zeile>
+        <Zeile label="Probezeit">{formatBoolean(sd.probezeit)}</Zeile>
+        <Zeile label="Probezeit in Monaten">{formatNumber(sd.probezeitMonate, "Monate")}</Zeile>
+        <Zeile label="Urlaubstage im Jahr">{formatNumber(sd.urlaubstageProJahr, "Tage")}</Zeile>
+        <Zeile label="Masernschutz erforderlich">{formatBoolean(sd.masernschutzErforderlich)}</Zeile>
+        <Zeile label="Masernschutz vor Arbeitsbeginn">{formatBoolean(sd.masernschutzVorArbeitsbeginn)}</Zeile>
+        <Zeile label="Zeiterfassung">{formatBoolean(sd.zeiterfassung)}</Zeile>
+        {sd.zusatzvereinbarungen && (
+          <Zeile>
+            <p className="text-ink-2">Zusatzvereinbarungen</p>
+            <p className="mt-1 whitespace-pre-wrap">{sd.zusatzvereinbarungen}</p>
+          </Zeile>
+        )}
+      </Gruppe>
+
+      {/* Ausstattung & Zugaenge (Paket A2) — nur lesend, nur HR (ohne Uebersicht nichts). */}
       <ModalitaetenAusstattungKarte uebersicht={data.ausstattung} onZurCheckliste={onZurCheckliste} />
     </div>
   );
@@ -203,7 +155,7 @@ export function TabSupervisor({
  * geaenderten Bestandsvorgang die laengst ersetzte alte Kostenstelle — und
  * genau die gab HR dann an die Lohnbuchhaltung weiter.
  *
- * Eigene, exportierte Komponente statt JSX mitten in TabSupervisor: So laesst
+ * Eigene, exportierte Komponente statt JSX mitten im Reiter: So laesst
  * sich die Anzeige pruefen, ohne die ganze Detailseite mit Router, Sitzung und
  * Nachladen aufzubauen (src/__tests__/components/kostenstellen-aufteilung.test.tsx).
  */
@@ -238,7 +190,7 @@ export function KostenstellenAufteilung({
             <li className="flex items-baseline justify-between gap-3 px-3 py-1.5">
               <span className="text-xs text-muted-foreground">Summe</span>
               <span
-                className={`text-xs font-medium ${aufteilung.summeStimmt ? "text-muted-foreground" : "text-credo-rot"}`}
+                className={`text-xs font-medium ${aufteilung.summeStimmt ? "text-muted-foreground" : "text-critical"}`}
               >
                 {summeText(aufteilung.summe)}
                 {aufteilung.summeStimmt ? "" : " – ergibt nicht 100 %"}

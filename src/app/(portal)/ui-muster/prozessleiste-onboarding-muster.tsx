@@ -8,8 +8,8 @@
  * Gespeist aus dem ECHTEN Adapter (`onboardingProzessStand`) mit festen
  * Beispieldaten, festem `JETZT` und den Rechten der Personalleitung (eine Lage
  * mit denen der Sachbearbeitung: ohne Knopf „Als geprüft markieren"). Die Knoepfe
- * sind gespielt (ein Klick zeigt nur einen Hinweis); die Texte dazu stehen hier
- * (`AKTION_TEXT`), spaeter auf der Seite.
+ * sind gespielt (ein Klick zeigt nur einen Hinweis); die Texte kommen von der
+ * Seite (`AKTION_TEXT` in `vorgaenge/onboarding/[id]/typen.ts`).
  *
  * Die Kompaktzeile ist nur an EINER Leiste einschaltbar und standardmaessig aus:
  * Sie bleibt stehen, solange diese Leiste oben aus dem Bild ist — auf der
@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Prozessleiste } from "@/components/ui/prozessleiste";
 import { toast } from "@/components/ui/toast";
+import { AKTION_TEXT } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import {
   onboardingProzessStand,
   type OnboardingAktion,
@@ -31,21 +32,6 @@ const JETZT = new Date("2026-12-07T10:00:00Z");
 
 const LEITUNG: OnboardingRechte = { bearbeiten: true, pruefenUndAbschliessen: true, exportieren: true };
 const SACHBEARBEITUNG: OnboardingRechte = { bearbeiten: true, pruefenUndAbschliessen: false, exportieren: true };
-
-/** Handlungsschluessel → Text des Knopfs. Was einen Dialog oeffnet, endet auf „…". */
-const AKTION_TEXT: Record<OnboardingAktion, string> = {
-  "modalitaeten-link-senden": "Modalitäten-Link senden …",
-  "modalitaeten-link-neu-senden": "Neuen Modalitäten-Link senden …",
-  "fragebogen-link-neu-senden": "Neuen Fragebogen-Link senden …",
-  "fragebogen-link-kopieren": "Fragebogen-Link kopieren",
-  "modalitaeten-link-kopieren": "Modalitäten-Link kopieren",
-  pruefen: "Als geprüft markieren …",
-  "abteilungen-informieren": "Abteilungen informieren …",
-  "zur-checkliste": "Zur Checkliste",
-  abschliessen: "Vorgang abschließen …",
-  "csv-export": "CSV für LOGA",
-  absagen: "Vorgang als abgesagt markieren …",
-};
 
 function vorgang(teil: Partial<OnboardingStand>): OnboardingStand {
   return {

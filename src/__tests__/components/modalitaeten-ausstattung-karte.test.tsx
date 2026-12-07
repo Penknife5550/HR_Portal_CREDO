@@ -26,7 +26,7 @@
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { KARTE_TEXTE, ModalitaetenAusstattungKarte } from "@/components/ausstattung/modalitaeten-ausstattung-karte";
-import { TabSupervisor } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-modalitaeten";
+import { ReiterModalitaeten } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-modalitaeten";
 import {
   MELDUNGEN,
   ausstattungsUebersichtBauen,
@@ -269,7 +269,7 @@ describe("ModalitaetenAusstattungKarte", () => {
   });
 });
 
-describe("Reiter „Vorgesetzter“ (Verdrahtung)", () => {
+describe("Reiter „Modalitäten“ (Verdrahtung)", () => {
   function reiter(ausstattung: AusstattungsUebersicht | null, onZurCheckliste = jest.fn()) {
     const data = {
       id: "onb-1",
@@ -289,25 +289,27 @@ describe("Reiter „Vorgesetzter“ (Verdrahtung)", () => {
       ausstattung,
     };
     render(
-      <TabSupervisor
-        data={data as unknown as React.ComponentProps<typeof TabSupervisor>["data"]}
-        appUrl="https://hr.example.org"
+      <ReiterModalitaeten
+        data={data as unknown as React.ComponentProps<typeof ReiterModalitaeten>["data"]}
         onZurCheckliste={onZurCheckliste}
       />,
     );
     return onZurCheckliste;
   }
 
-  it("die fünfte Karte steht nach „Weitere Angaben“, der Verweis wechselt in den Reiter Checkliste", () => {
+  it("die Karte steht nach der Gruppe „Weitere Angaben“, der Verweis wechselt in den Reiter Checkliste", () => {
     const zurCheckliste = reiter(uebersicht());
 
-    const titel = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent?.trim());
+    const titel = screen
+      .getAllByRole("heading")
+      .filter((h) => h.tagName === "H2" || h.tagName === "H3")
+      .map((h) => h.textContent?.trim());
     expect(titel.slice(-2)).toEqual(["Weitere Angaben", "Ausstattung & Zugänge"]);
     fireEvent.click(screen.getByRole("button", { name: KARTE_TEXTE.verweis }));
     expect(zurCheckliste).toHaveBeenCalledTimes(1);
   });
 
-  it("ohne Übersicht (keine HR-Rolle) bleibt es bei vier Karten", () => {
+  it("ohne Übersicht (keine HR-Rolle) bleibt es bei den vier Gruppen", () => {
     reiter(null);
 
     expect(document.querySelector('[data-karte="ausstattung"]')).toBeNull();

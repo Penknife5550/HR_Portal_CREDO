@@ -1,438 +1,264 @@
 "use client";
 
 /**
- * Reiter „Übersicht“ der Onboarding-Detailseite.
+ * Reiter „Übersicht“ der Onboarding-Detailseite (Feinplan Onboarding 3.3).
  *
- * Aus `dashboard/[id]/detail-content.tsx` herausgeloest (UX-Umbau, Tag 0 des
- * Feinplans Onboarding, docs/module/ux-ui/onboarding-feinplan.md) — ohne
- * inhaltliche Aenderung.
+ * Vier Gruppen:
+ *   - Person: Name, E-Mail, Einrichtung, Arbeitsort (mit „Ändern…“, solange
+ *     der Modalitäten-Link nicht erzeugt ist — dieselbe Regel wie
+ *     `PATCH …/arbeitsort`), eingeladen am.
+ *   - Führungskraft: Adresse, Link gültig bis bzw. abgelaufen, Stand der
+ *     Modalitäten. Der EINE Knopf hier ist „An andere Adresse senden …“ —
+ *     nur bei gültigem Link: Fehlt der Link oder ist er abgelaufen, steht das
+ *     Senden in „Jetzt dran“ (eine Handlung, ein Ort).
+ *   - Stand: Fragebogen, Modalitäten, Nachweise, Checkliste je eine Zeile —
+ *     ersetzt die Karte „Status-Übersicht“ mit vier Kacheln.
+ *   - Notizen: Speichern mit Fehler als Toast (bisher verschluckt).
+ *
+ * Die Gruppen rechnen nichts Neues: Spuren aus `onboarding-spuren.ts`,
+ * Fortschritte aus `formatProgress`/`modalitaetenFortschritt`, Checkliste aus
+ * `checklistFortschritt`, Ablauf des Links wie der Adapter
+ * (`modalitaetenLinkAbgelaufen`, ohne Ablaufdatum = abgelaufen).
  */
 
-import Link from "next/link";
-import { CopyButton } from "@/components/copy-button";
-import { ProcessWorkflowStepper } from "@/components/process-workflow-stepper";
-import { formatProgress } from "@/lib/fragebogen-steps";
-import { istHrStatus, mitarbeiterAbgesendet, mitarbeiterName, vorgesetzteAbgesendet, vorgesetztenLinkAbgelaufen } from "@/lib/onboarding-spuren";
-import { formatModalitaetenFortschritt, modalitaetenFortschritt } from "@/lib/validations/supervisor-data";
-import { onboardingWorkflowSchritte, spurenChips } from "./uebersicht-schritte";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { TEXTFELD_FARBEN } from "@/components/ui/textfeld";
+import { toast } from "@/components/ui/toast";
 import { ArbeitsortFeld } from "@/components/ausstattung/arbeitsort-feld";
-import { arbeitsortSperrGrund, checklistFortschritt } from "@/lib/ausstattung";
-import { Card, FieldRow, StatusMiniCard } from "./bausteine";
-import { formatDate, formatDateTime } from "./formate";
-import { DownloadIcon } from "./symbole";
-import type { DetailData, LinkMeldung, NoteData, TabId } from "./typen";
+import { PERSONENGRUPPEN, arbeitsortSperrGrund, checklistFortschritt, type Personengruppe } from "@/lib/ausstattung";
+import { formatDatumDE, formatZeitpunktDE } from "@/lib/format";
+import { formatProgress } from "@/lib/fragebogen-steps";
+import {
+  darfVorgesetzteSchreiben,
+  istHrStatus,
+  mitarbeiterAbgesendet,
+  mitarbeiterName,
+  vorgesetzteAbgesendet,
+} from "@/lib/onboarding-spuren";
+import { modalitaetenLinkAbgelaufen } from "@/lib/prozess/onboarding";
+import { cn } from "@/lib/utils";
+import { formatModalitaetenFortschritt, modalitaetenFortschritt } from "@/lib/validations/supervisor-data";
+import type { DetailData } from "./typen";
 
-// =============================================
-// Tab 1: Uebersicht
-// =============================================
+const NOTIZ_FEHLER = "Die Notiz konnte nicht gespeichert werden.";
+const VERBINDUNGSFEHLER = "Verbindungsfehler. Bitte erneut versuchen.";
 
-/** Exportiert fuer den Komponententest (Stepper-Schritt „Checkliste abarbeiten"). */
-export function TabOverview({
-  data,
-  appUrl,
-  supervisorEmail,
-  setSupervisorEmail,
-  generatingLink,
-  generateSupervisorLink,
-  linkResult,
-  linkMeldung,
-  notes,
-  newNote,
-  setNewNote,
-  savingNote,
-  addNote,
-  onboardingId,
-  setActiveTab,
-  oeffnePaketDialog,
-  oeffneAbteilungenDialog,
-  darfBearbeiten,
-  onArbeitsortGeaendert,
-}: {
+/** „Eingereicht am …“ bzw. der Fortschritt. */
+function fragebogenStand(data: DetailData): string {
+  if (mitarbeiterAbgesendet(data)) {
+    return data.submittedAt ? `Eingereicht am ${formatDatumDE(data.submittedAt)}` : "Eingereicht";
+  }
+  return formatProgress(data.fragebogenFortschritt);
+}
+
+function modalitaetenStand(data: DetailData): string {
+  if (vorgesetzteAbgesendet(data)) {
+    return data.supervisorSubmittedAt ? `Eingereicht am ${formatDatumDE(data.supervisorSubmittedAt)}` : "Eingereicht";
+  }
+  if (!data.supervisorToken) return "Noch kein Link gesendet";
+  return formatModalitaetenFortschritt(modalitaetenFortschritt(data.supervisorData));
+}
+
+/** „3 Dokumente“, dazu der Kurzstand einer laufenden Nachforderung und fehlende Pflichtnachweise. */
+function nachweisStand(data: DetailData, offeneNachweise: number): string {
+  const teile = [`${data.documents.length} ${data.documents.length === 1 ? "Dokument" : "Dokumente"}`];
+  if (offeneNachweise > 0) {
+    teile.push(offeneNachweise === 1 ? "1 Pflichtnachweis fehlt" : `${offeneNachweise} Pflichtnachweise fehlen`);
+  }
+  if (data.unterlagen?.kurzstand) teile.push(`Nachforderung: ${data.unterlagen.kurzstand}`);
+  return teile.join(" · ");
+}
+
+export interface ReiterUebersichtProps {
   data: DetailData;
-  appUrl: string;
-  supervisorEmail: string;
-  setSupervisorEmail: (v: string) => void;
-  generatingLink: boolean;
-  generateSupervisorLink: () => void;
-  linkResult: string | null;
-  /** Fehler oder Hinweis zum Vorgesetzten-Link (z. B. Mail nicht versendet). */
-  linkMeldung: LinkMeldung | null;
-  notes: NoteData[];
-  newNote: string;
-  setNewNote: (v: string) => void;
-  savingNote: boolean;
-  addNote: () => void;
-  onboardingId: string;
-  setActiveTab: (tab: TabId) => void;
-  oeffnePaketDialog: () => void;
-  /** Wechselt in den Tab Checkliste und oeffnet „Abteilungen informieren". */
-  oeffneAbteilungenDialog: () => void;
-  /**
-   * `HR_EDIT_ROLES` — ohne dieses Recht zeigt die Uebersicht keine
-   * schreibenden Knoepfe (Stepper und Karte „Vorgesetzten-Link"). Die Routen
-   * lehnen mit 403 ab; ein Knopf, der nur diesen Fehler erzeugt, ist keiner.
-   */
+  jetzt: Date;
+  /** Handlungen frei (Recht UND aktueller Stand). */
   darfBearbeiten: boolean;
-  /** Nach „Arbeitsort ändern…“: Vorgang neu laden. Ohne (etwa im Test) bleibt die Anzeige stehen. */
-  onArbeitsortGeaendert?: () => void | Promise<void>;
-}) {
-  const fragebogenLink = `${appUrl}/fragebogen/${data.token}`;
-  const modalitaetenLink = data.supervisorToken
-    ? `${appUrl}/modalitaeten/${data.supervisorToken}`
-    : null;
+  /** Die Seite wartet auf den neuen Stand: Knöpfe gesperrt, aber fokussierbar. */
+  gesperrt: boolean;
+  /** Fehlende Pflichtnachweise (`offenePflichtnachweise`), rechnet die Seite. */
+  offeneNachweise: number;
+  /** „An andere Adresse senden …“ — öffnet den Dialog „Neuen Modalitäten-Link senden?“. */
+  onModalitaetenLinkNeu: () => void;
+  /** Nach dem Speichern einer Notiz bzw. des Arbeitsorts: still neu laden. */
+  onGeaendert: () => void | Promise<void>;
+}
 
-  const supervisorLinkExists = !!data.supervisorToken;
-
-  // Neuer Vorgesetzten-Link: moeglich, solange die Modalitaeten offen sind und
-  // HR den Vorgang nicht geprueft/abgeschlossen/abgelaufen gesetzt hat — genau
-  // die Bedingungen, unter denen die Route einen Link ersetzt (sonst 409).
-  // Angeboten wird er, wenn der alte abgelaufen ist oder HR eine andere
-  // Adresse eintraegt (falscher Empfaenger). Frueher gab es bei vorhandenem
-  // Link nur „Kopieren": Ein abgelaufener, nie benutzter Link sperrte den
-  // Vorgang dauerhaft, weil `bereitZurPruefung` auf die Modalitaeten wartet.
-  const linkAbgelaufen = vorgesetztenLinkAbgelaufen(data);
-  const neuerLinkMoeglich =
-    supervisorLinkExists && !vorgesetzteAbgesendet(data) && !istHrStatus(data.status);
-  const andereAdresse =
-    supervisorEmail.trim().toLowerCase() !== (data.supervisorEmail ?? "").trim().toLowerCase();
-  const neuenLinkErzeugenAktiv =
-    neuerLinkMoeglich && !!supervisorEmail.trim() && (linkAbgelaufen || andereAdresse);
-
-  // Die Schritte selbst stehen rein und getestet in `./uebersicht-schritte`.
-  // Sie lesen ausschliesslich die Spuren-Funktionen (`mitarbeiterAbgesendet`,
-  // `vorgesetzteAbgesendet`, `bereitZurPruefung`) — die Modalitaeten-Spur
-  // haengt dort an KEINER Stelle am Fragebogen.
-  const workflowSteps = onboardingWorkflowSchritte(data, {
-    darfBearbeiten,
-    fragebogenLink,
-    modalitaetenLink,
-    supervisorAdresseEingetragen: !!supervisorEmail.trim(),
-    linkWirdErzeugt: generatingLink,
-    vorgesetztenLinkErzeugen: generateSupervisorLink,
-    abteilungenInformieren: oeffneAbteilungenDialog,
-    csvExport: () => {
-      window.location.href = `/api/onboarding/${onboardingId}/export?format=csv`;
-    },
-    // Oeffnet denselben Dialog wie die Karte — und wechselt dorthin, damit
-    // sichtbar bleibt, wo der Versand zuhause ist.
-    dokumenteVersenden: () => {
-      setActiveTab("documents");
-      oeffnePaketDialog();
-    },
-  });
-
-  // Speist die Karte „Status-Übersicht" — dieselbe Quelle wie die Chips im
-  // Kopf der Seite (E10).
-  const chips = spurenChips(data);
-  // Ohne entfallene Aufgaben (F2) — dieselbe Rechnung wie Reiter und Checkliste.
-  const checklisteStand = checklistFortschritt(data.checklistItems);
+export function ReiterUebersicht({
+  data,
+  jetzt,
+  darfBearbeiten,
+  gesperrt,
+  offeneNachweise,
+  onModalitaetenLinkNeu,
+  onGeaendert,
+}: ReiterUebersichtProps) {
+  const checkliste = checklistFortschritt(data.checklistItems);
+  const linkAbgelaufen = Boolean(data.supervisorToken) && modalitaetenLinkAbgelaufen(data, jetzt);
+  // Nur solange die Route einen Link annimmt UND der bisherige gilt — sonst
+  // steht das Senden in „Jetzt dran“.
+  const andereAdresseMoeglich =
+    darfBearbeiten && Boolean(data.supervisorToken) && !linkAbgelaufen && darfVorgesetzteSchreiben(data);
 
   return (
     <div className="space-y-6">
-      {/* ===== WORKFLOW STEPPER ===== */}
-      <ProcessWorkflowStepper steps={workflowSteps} />
-
-      {/* 2-Column Grid */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Left Column */}
-        <div className="space-y-6">
-          {/* Person Card */}
-          <Card title="Person">
-            <FieldRow label="E-Mail" value={data.email} />
-            <FieldRow label="Name" value={mitarbeiterName(data) ?? "\u2014"} />
-            <FieldRow
-              label="Einrichtung"
-              value={`${data.organization.name} (${data.organization.mandantNumber})`}
-            />
+        <Gruppe titel="Person">
+          <Zeile label="Name">{mitarbeiterName(data)}</Zeile>
+          <Zeile label="E-Mail">{data.email}</Zeile>
+          {/* Der Fragebogentyp des Vorgangs (stand frueher als Rohwert im Kopf);
+              daran haengen Pflichtnachweise, Checkliste und Minijob-Ablauf. */}
+          <Zeile label="Personengruppe">
+            {PERSONENGRUPPEN[data.questionnaireType as Personengruppe] ?? data.questionnaireType}
+          </Zeile>
+          <Zeile label="Einrichtung">{`${data.organization.name} (${data.organization.mandantNumber})`}</Zeile>
+          <Zeile>
             {/* Arbeitsort (E-A10): aenderbar nur mit Bearbeitungsrecht, solange
                 der Modalitaeten-Link nicht erzeugt ist und kein HR-Status
                 vorliegt — dieselbe Regel wie PATCH …/arbeitsort. */}
             <ArbeitsortFeld
-              onboardingId={onboardingId}
+              onboardingId={data.id}
               einrichtung={data.organization}
               arbeitsort={data.arbeitsort}
               aenderbar={
                 darfBearbeiten &&
-                !arbeitsortSperrGrund({
-                  linkErzeugt: !!data.supervisorToken,
-                  hrStatus: istHrStatus(data.status),
-                })
+                !gesperrt &&
+                !arbeitsortSperrGrund({ linkErzeugt: Boolean(data.supervisorToken), hrStatus: istHrStatus(data.status) })
               }
-              onGeaendert={onArbeitsortGeaendert ?? (() => {})}
+              onGeaendert={onGeaendert}
             />
-            <FieldRow label="Eingeladen am" value={formatDate(data.invitedAt)} />
-            {data.submittedAt && <FieldRow label="Eingereicht am" value={formatDate(data.submittedAt)} />}
-          </Card>
+          </Zeile>
+          <Zeile label="Eingeladen am">{formatDatumDE(data.invitedAt)}</Zeile>
+        </Gruppe>
 
-          {/* Personalfragebogen Card */}
-          <Card title="Personalfragebogen">
-            <FieldRow
-              label="Status"
-              value={
-                // Die Spur, nicht `isComplete`: Im Altfall „Zeitstempel ohne
-                // isComplete" stand hier „in Bearbeitung", waehrend Server und
-                // Statuszeile „eingereicht" sagten.
-                mitarbeiterAbgesendet(data)
-                  ? data.submittedAt
-                    ? `Eingereicht am ${formatDate(data.submittedAt)}`
-                    : "Eingereicht"
-                  : formatProgress(data.fragebogenFortschritt)
-              }
-            />
-            <div className="mt-3">
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">Fragebogen-Link</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={fragebogenLink}
-                  className="min-w-0 flex-1 rounded-md border border-input bg-muted px-3 py-1.5 font-mono text-xs text-foreground outline-none"
-                />
-                <CopyButton text={fragebogenLink} />
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Right Column */}
-        <div className="space-y-6">
-          {/* Supervisor Link Card */}
-          <Card title="Vorgesetzten-Link">
-            {/* Ueber beiden Zweigen: Nach dem Erzeugen laedt die Seite neu und
-                wechselt in den „Link vorhanden"-Zweig — ein Hinweis wie „E-Mail
-                nicht versendet" muss dort noch zu sehen sein. */}
-            {linkMeldung && (
-              <p
-                role={linkMeldung.art === "fehler" ? "alert" : "status"}
-                className={`mb-3 rounded-md border px-3 py-2 text-xs ${
-                  linkMeldung.art === "fehler"
-                    ? "border-destructive/30 bg-destructive/5 text-destructive"
-                    : "border-border bg-muted text-muted-foreground"
-                }`}
+        <Gruppe
+          titel="Führungskraft"
+          aktion={
+            andereAdresseMoeglich ? (
+              <Button
+                variante="ghost"
+                groesse="sm"
+                aria-disabled={gesperrt || undefined}
+                onClick={onModalitaetenLinkNeu}
               >
-                {linkMeldung.text}
-              </p>
-            )}
-            {data.supervisorToken ? (
-              <div className="space-y-3">
-                <FieldRow
-                  label="Status"
-                  value={
-                    // `currentStep` ist ein 0-basierter INDEX — roh angezeigt
-                    // stand hier „Schritt 0 von 5", waehrend die Fuehrungskraft
-                    // „Schritt 1 / 5" sah. `modalitaetenFortschritt` rechnet um
-                    // und kennt den Fall „noch nicht begonnen" wieder.
-                    vorgesetzteAbgesendet(data)
-                      ? data.supervisorSubmittedAt
-                        ? `Eingereicht am ${formatDate(data.supervisorSubmittedAt)}`
-                        : "Eingereicht"
-                      : formatModalitaetenFortschritt(
-                          modalitaetenFortschritt(data.supervisorData),
-                        )
-                  }
-                />
-                {data.supervisorEmail && <FieldRow label="E-Mail Vorgesetzter" value={data.supervisorEmail} />}
-                {neuerLinkMoeglich && data.supervisorTokenExpiresAt && (
-                  <FieldRow
-                    label={linkAbgelaufen ? "Link abgelaufen am" : "Link gültig bis"}
-                    value={formatDate(data.supervisorTokenExpiresAt)}
-                  />
-                )}
-                <div className="mt-2">
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Modalitaeten-Link</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={modalitaetenLink || ""}
-                      className="min-w-0 flex-1 rounded-md border border-input bg-muted px-3 py-1.5 font-mono text-xs text-foreground outline-none"
-                    />
-                    {modalitaetenLink && <CopyButton text={modalitaetenLink} />}
-                  </div>
-                </div>
-                {/* Neuer Link: bei abgelaufenem Link oder anderer Adresse. Die
-                    Route ersetzt den Token; was die Fuehrungskraft schon
-                    eingetragen hat, bleibt stehen. Nur mit Bearbeitungsrecht
-                    (die Route verlangt HR_EDIT_ROLES). */}
-                {neuerLinkMoeglich && darfBearbeiten && (
-                  <div className="space-y-2 border-t border-border pt-3">
-                    <p className={`text-xs ${linkAbgelaufen ? "text-destructive" : "text-muted-foreground"}`}>
-                      {linkAbgelaufen
-                        ? "Der Link ist abgelaufen – die Führungskraft kann damit nichts mehr absenden. Erzeugen Sie einen neuen Link; bereits eingetragene Angaben bleiben erhalten."
-                        : "Falscher Empfänger? Mit einer anderen Adresse wird ein neuer Link erzeugt, der bisherige wird damit ungültig."}
-                    </p>
-                    <div className="flex gap-2">
-                      <input
-                        type="email"
-                        aria-label="E-Mail der Führungskraft"
-                        value={supervisorEmail}
-                        onChange={(e) => setSupervisorEmail(e.target.value)}
-                        placeholder="vorgesetzter@einrichtung.de"
-                        className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-credo-blau focus:ring-1 focus:ring-credo-blau"
-                        onKeyDown={(e) => e.key === "Enter" && neuenLinkErzeugenAktiv && generateSupervisorLink()}
-                      />
-                      <button
-                        onClick={generateSupervisorLink}
-                        disabled={generatingLink || !neuenLinkErzeugenAktiv}
-                        className="shrink-0 rounded-md bg-credo-gruen px-4 py-2 text-sm font-medium text-white transition-all hover:bg-[#5a9420] active:scale-95 disabled:opacity-50"
-                      >
-                        {generatingLink ? "..." : "Neuen Link erzeugen"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : !darfBearbeiten ? (
-              // Ohne Bearbeitungsrecht nur der Stand — kein Formular, das beim
-              // Absenden an der Rollenpruefung der Route scheitert.
-              <p className="text-xs text-muted-foreground">
-                Noch kein Vorgesetzten-Link generiert.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  Noch kein Vorgesetzten-Link generiert. Geben Sie die E-Mail des Vorgesetzten ein.
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="email"
-                    value={supervisorEmail}
-                    onChange={(e) => setSupervisorEmail(e.target.value)}
-                    placeholder="vorgesetzter@einrichtung.de"
-                    className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-credo-blau focus:ring-1 focus:ring-credo-blau"
-                    onKeyDown={(e) => e.key === "Enter" && generateSupervisorLink()}
-                  />
-                  <button
-                    onClick={generateSupervisorLink}
-                    disabled={generatingLink || !supervisorEmail.trim()}
-                    className="shrink-0 rounded-md bg-credo-gruen px-4 py-2 text-sm font-medium text-white transition-all hover:bg-[#5a9420] active:scale-95 disabled:opacity-50"
-                  >
-                    {generatingLink ? "..." : "Generieren"}
-                  </button>
-                </div>
-                {linkResult && (
-                  <div className="rounded-md border border-credo-gruen/30 bg-credo-gruen/5 p-3">
-                    <p className="mb-2 text-xs font-medium text-credo-gruen">Link erstellt!</p>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        readOnly
-                        value={linkResult}
-                        className="min-w-0 flex-1 rounded-md border border-input bg-muted px-3 py-1.5 font-mono text-xs outline-none"
-                      />
-                      <CopyButton text={linkResult} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
-          {/* Quick Status Card */}
-          <Card title="Status-Übersicht">
-            <div className="grid grid-cols-2 gap-3">
-              {/* DIESELBE Quelle wie die Chips im Kopf (`spurenChips`): Zwei
-                  Rechnungen ueber denselben Stand liefen frueher auseinander —
-                  die Karte kannte „Ausstehend", der Stepper „Schritt 1 von 5". */}
-              <StatusMiniCard
-                label="Fragebogen"
-                value={chips[0].kurz}
-                done={chips[0].ton === "fertig"}
-              />
-              <StatusMiniCard
-                label="Vorgesetzter"
-                value={chips[1].kurz}
-                done={chips[1].ton === "fertig"}
-              />
-              {/* Mit laufender Nachforderung darunter ihr Kurzstand, fertig aus
-                  der Uebersicht („1 von 3 angenommen · 1 zu prüfen · Frist …").
-                  Dann ist die Karte auch nicht gruen: Es fehlt noch etwas. */}
-              <StatusMiniCard
-                label="Dokumente"
-                value={`${data.documents.length} Datei${data.documents.length !== 1 ? "en" : ""}`}
-                done={data.documents.length > 0 && !data.unterlagen?.laufend}
-                zusatz={data.unterlagen?.kurzstand ? `Nachforderung: ${data.unterlagen.kurzstand}` : null}
-              />
-              <StatusMiniCard
-                label="Checkliste"
-                value={
-                  data.checklistItems.length > 0
-                    ? `${checklisteStand.erledigt}/${checklisteStand.gesamt}`
-                    : "Keine"
-                }
-                done={checklisteStand.alleErledigt}
-              />
-            </div>
-          </Card>
-        </div>
+                An andere Adresse senden …
+              </Button>
+            ) : undefined
+          }
+        >
+          <Zeile label="E-Mail">{data.supervisorEmail}</Zeile>
+          {data.supervisorToken && !vorgesetzteAbgesendet(data) && (
+            <Zeile label={linkAbgelaufen ? "Link abgelaufen" : "Link gültig bis"}>
+              {linkAbgelaufen
+                ? data.supervisorTokenExpiresAt
+                  ? `am ${formatDatumDE(data.supervisorTokenExpiresAt)}`
+                  : "ja"
+                : formatDatumDE(data.supervisorTokenExpiresAt)}
+            </Zeile>
+          )}
+          <Zeile label="Modalitäten">{modalitaetenStand(data)}</Zeile>
+        </Gruppe>
       </div>
 
-      {/* Notes Section */}
-      <Card title="Notizen">
-        {/* Add Note */}
-        <div className="mb-4">
-          <div className="flex gap-2">
-            <textarea
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
-              placeholder="Neue Notiz hinzufügen..."
-              rows={2}
-              className="min-w-0 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-credo-blau focus:ring-1 focus:ring-credo-blau"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) addNote();
-              }}
-            />
-            <button
-              onClick={addNote}
-              disabled={savingNote || !newNote.trim()}
-              className="shrink-0 self-end rounded-md bg-credo-gruen px-4 py-2 text-sm font-medium text-white transition-all hover:bg-[#5a9420] active:scale-95 disabled:opacity-50"
-            >
-              {savingNote ? "..." : "Speichern"}
-            </button>
-          </div>
-          <p className="mt-1 text-[10px] text-muted-foreground">Strg+Enter zum Speichern</p>
-        </div>
+      <Gruppe titel="Stand">
+        <Zeile label="Fragebogen">{fragebogenStand(data)}</Zeile>
+        <Zeile label="Modalitäten">{modalitaetenStand(data)}</Zeile>
+        <Zeile label="Nachweise">{nachweisStand(data, offeneNachweise)}</Zeile>
+        <Zeile label="Checkliste">
+          {checkliste.gesamt > 0 ? `${checkliste.erledigt} von ${checkliste.gesamt} erledigt` : "Keine Aufgaben"}
+        </Zeile>
+      </Gruppe>
 
-        {/* Note List */}
-        {notes.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">Noch keine Notizen vorhanden.</p>
-        ) : (
-          <div className="space-y-3">
-            {notes.map((note) => (
-              <div key={note.id} className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="whitespace-pre-wrap text-sm text-foreground">{note.content}</p>
-                <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
-                  <span className="font-medium">
-                    {note.createdBy.firstName} {note.createdBy.lastName}
-                  </span>
-                  <span>&middot;</span>
-                  <span>{formatDateTime(note.createdAt)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {/* Export Buttons */}
-      <div className="flex gap-3">
-        <a
-          href={`/api/onboarding/${onboardingId}/export?format=csv`}
-          download
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-all hover:bg-muted hover:shadow-sm active:scale-[0.98]"
-        >
-          <DownloadIcon className="h-4 w-4 text-muted-foreground" />
-          CSV Export
-        </a>
-        <a
-          href={`/api/onboarding/${onboardingId}/export?format=json`}
-          download
-          className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-2.5 text-sm font-medium text-foreground transition-all hover:bg-muted hover:shadow-sm active:scale-[0.98]"
-        >
-          <DownloadIcon className="h-4 w-4 text-muted-foreground" />
-          JSON Export
-        </a>
-      </div>
+      <Notizen data={data} onGeaendert={onGeaendert} />
     </div>
+  );
+}
+
+// =============================================
+// Notizen
+// =============================================
+
+function Notizen({ data, onGeaendert }: { data: DetailData; onGeaendert: () => void | Promise<void> }) {
+  const [text, setText] = useState("");
+  const [speichert, setSpeichert] = useState(false);
+  const wert = text.trim();
+
+  async function speichern(e?: FormEvent) {
+    e?.preventDefault();
+    if (!wert || speichert) return;
+    setSpeichert(true);
+    try {
+      const res = await fetch(`/api/onboarding/${encodeURIComponent(data.id)}/notes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: wert }),
+      });
+      if (!res.ok) {
+        const daten = (await res.json().catch(() => null)) as { error?: unknown } | null;
+        toast.fehler(typeof daten?.error === "string" && daten.error.trim() ? daten.error : NOTIZ_FEHLER);
+        return;
+      }
+      setText("");
+      toast.ok("Notiz gespeichert.");
+      await onGeaendert();
+    } catch {
+      toast.fehler(VERBINDUNGSFEHLER);
+    } finally {
+      setSpeichert(false);
+    }
+  }
+
+  return (
+    <Gruppe titel="Notizen">
+      <Zeile>
+        <form noValidate onSubmit={speichern} className="space-y-2">
+          <label htmlFor={`notiz-${data.id}`} className="block text-sm font-medium text-ink">
+            Neue Notiz
+          </label>
+          <textarea
+            id={`notiz-${data.id}`}
+            value={text}
+            rows={2}
+            readOnly={speichert}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void speichern();
+            }}
+            aria-describedby={`notiz-${data.id}-hilfe`}
+            className={cn(
+              "block w-full resize-y rounded-lg border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+              TEXTFELD_FARBEN.feld,
+            )}
+          />
+          <div className="flex items-center justify-between gap-3">
+            <p id={`notiz-${data.id}-hilfe`} className="text-xs text-ink-2">
+              Strg+Enter speichert.
+            </p>
+            <Button
+              type="submit"
+              groesse="sm"
+              laedt={speichert}
+              aria-disabled={!wert || undefined}
+            >
+              {speichert ? "Wird gespeichert …" : "Notiz speichern"}
+            </Button>
+          </div>
+        </form>
+      </Zeile>
+      {data.notes.length === 0 ? (
+        <Zeile className="text-ink-2">Noch keine Notizen.</Zeile>
+      ) : (
+        data.notes.map((notiz) => (
+          <Zeile key={notiz.id}>
+            <p className="whitespace-pre-wrap">{notiz.content}</p>
+            <p className="mt-1 text-xs text-ink-2">
+              {notiz.createdBy.firstName} {notiz.createdBy.lastName} · {formatZeitpunktDE(notiz.createdAt)}
+            </p>
+          </Zeile>
+        ))
+      )}
+    </Gruppe>
   );
 }

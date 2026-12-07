@@ -22,7 +22,6 @@ import { documentTypeLabel } from "@/lib/required-documents";
 import { statusLabel } from "@/lib/minijob-status";
 import { formatBytes } from "@/lib/format";
 import { mitarbeiterName } from "@/lib/onboarding-spuren";
-import { onboardingKurzschritte } from "./uebersicht-schritte";
 import { ProtokollUpload } from "@/components/ausgaben/protokoll-upload";
 import { PROTOKOLL_UPLOAD_TYP } from "@/lib/ausgaben";
 import { formatDate } from "./formate";
@@ -100,37 +99,6 @@ function OnboardingExportSection({ onboardingId }: { onboardingId: string }) {
           </button>
         ))}
       </div>
-    </div>
-  );
-}
-
-// ---- Schritt-Anzeige im Dokumente-Hub ("Sie sind hier") ----
-//
-// Die Stationen kommen aus `onboardingKurzschritte` (rein, getestet). Neu ist,
-// dass ZWEI Stationen gleichzeitig hervorgehoben sein koennen: Solange weder
-// Fragebogen noch Modalitaeten da sind, ist HR an zwei Stellen zugleich.
-function StepHinweis({ data }: { data: DetailData }) {
-  const { schritte, aktuell } = onboardingKurzschritte(data);
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card px-4 py-3">
-      <span className="mr-1 text-xs text-muted-foreground">Sie sind hier:</span>
-      {schritte.map((s, i) => (
-        <span key={s.label} className="flex items-center gap-1.5">
-          {i > 0 && <span className="text-border">&rsaquo;</span>}
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-              aktuell.has(i)
-                ? "bg-credo-blau/10 text-credo-blau"
-                : s.done
-                  ? "text-credo-gruen"
-                  : "text-muted-foreground"
-            }`}
-          >
-            {s.done && !aktuell.has(i) && <CheckIcon className="h-3 w-3" />}
-            {s.label}
-          </span>
-        </span>
-      ))}
     </div>
   );
 }
@@ -344,9 +312,6 @@ export function TabDocuments({
 
   return (
     <div className="space-y-6">
-      {/* Prozessschritt-Anzeige */}
-      <StepHinweis data={data} />
-
       {/* Dokumente erstellen */}
       <OnboardingErstellenSection
         onboardingId={onboardingId}

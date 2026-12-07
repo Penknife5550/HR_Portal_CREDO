@@ -41,7 +41,7 @@
  */
 
 const mockPrisma = {
-  onboardingProcess: { findMany: jest.fn(), update: jest.fn() },
+  onboardingProcess: { findMany: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
   auditLog: { create: jest.fn() },
   emailLog: { deleteMany: jest.fn() },
 };
@@ -139,6 +139,7 @@ beforeEach(() => {
   process.env.CRON_SECRET = SECRET;
   mockPrisma.onboardingProcess.findMany.mockResolvedValue([]);
   mockPrisma.onboardingProcess.update.mockResolvedValue({});
+  mockPrisma.onboardingProcess.updateMany.mockResolvedValue({ count: 1 });
   mockPrisma.auditLog.create.mockResolvedValue({});
   mockPrisma.emailLog.deleteMany.mockResolvedValue({ count: 0 });
   mockTriggerWebhooks.mockResolvedValue({ status: "SENT" });
@@ -182,8 +183,10 @@ describe("Mitarbeiter-Erinnerung", () => {
     const daten = await res.json();
 
     expect(daten.employeeReminders).toBe(1);
-    expect(mockPrisma.onboardingProcess.update).toHaveBeenCalledWith({
-      where: { id: "ob2" },
+    // Bedingt auf den gelesenen Token: Ein neuer Fragebogen-Link (F11)
+    // dazwischen behaelt seinen eigenen Merker.
+    expect(mockPrisma.onboardingProcess.updateMany).toHaveBeenCalledWith({
+      where: { id: "ob2", token: maVorgang().token },
       data: { lastEmployeeReminderAt: expect.any(Date) },
     });
     expect(mockPrisma.auditLog.create.mock.calls[0][0].data.action).toBe(
@@ -201,7 +204,7 @@ describe("Mitarbeiter-Erinnerung", () => {
 
     expect(daten.employeeReminders).toBe(0);
     expect(daten.notSent).toBe(1);
-    expect(mockPrisma.onboardingProcess.update).not.toHaveBeenCalled();
+    expect(mockPrisma.onboardingProcess.updateMany).not.toHaveBeenCalled();
     expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
   });
 
@@ -218,8 +221,8 @@ describe("Mitarbeiter-Erinnerung", () => {
 
     expect(daten.employeeReminders).toBe(0);
     expect(daten.notSent).toBe(1);
-    expect(mockPrisma.onboardingProcess.update).toHaveBeenCalledWith({
-      where: { id: "ob2" },
+    expect(mockPrisma.onboardingProcess.updateMany).toHaveBeenCalledWith({
+      where: { id: "ob2", token: maVorgang().token },
       data: { lastEmployeeReminderAt: expect.any(Date) },
     });
     expect(mockPrisma.auditLog.create).not.toHaveBeenCalled();
@@ -234,7 +237,7 @@ describe("Mitarbeiter-Erinnerung", () => {
     const daten = await (await POST(req())).json();
 
     expect(daten.notSent).toBe(1);
-    expect(mockPrisma.onboardingProcess.update).not.toHaveBeenCalled();
+    expect(mockPrisma.onboardingProcess.updateMany).not.toHaveBeenCalled();
   });
 });
 

@@ -56,8 +56,9 @@ import {
 } from "@/components/ausstattung/ausstattung-dialoge";
 import { AufgabeZusatz, EntfaelltHaken, ZUSATZ_TEXTE, istEntfallen } from "@/components/ausstattung/aufgabe-zusatz";
 import { useState } from "react";
-import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
-import { TabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
+import { OnboardingDetailAnsicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { onboardingRechte } from "../hilfen/onboarding-rechte";
+import { ReiterCheckliste as TabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
 import { type ChecklistItemData, type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { ausstattungAktionSchema } from "@/lib/validations/ausstattung";
 import {
@@ -90,6 +91,7 @@ jest.mock("next/link", () => ({
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   usePathname: () => "/dashboard/onb-1",
 }));
 
@@ -1087,17 +1089,18 @@ describe("Detailseite: Reiter Checkliste", () => {
     jest.restoreAllMocks();
   });
 
-  it("Reiter-Zähler, Kopfzeile und Balken zählen ohne entfallene Aufgaben (1/3)", async () => {
+  it("Kopfzeile und Balken zählen ohne entfallene Aufgaben (1/3)", async () => {
     fetchVorgang();
     window.history.replaceState(null, "", "/?tab=checkliste");
     await act(async () => {
-      render(<DetailContent onboardingId={VORGANG} user={USER} />);
+      render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(USER.role)} />);
     });
-    await screen.findAllByText("2027-GYM-003");
-    expect(document.querySelector('[data-pille="checkliste"]')?.textContent).toBe("1/3");
+    await screen.findAllByText(/2027-GYM-003/);
+    // Der Reiter selbst traegt seit der neuen Seite keinen Zaehler mehr; die
+    // Gruppe „Stand“ der Uebersicht zaehlt ebenso ohne entfallene (eigener Test).
     const fortschritt = document.querySelector('[data-fortschritt="checkliste"]') as HTMLElement;
     expect(fortschritt.textContent).toContain("1 von 3 Aufgaben erledigt");
-    expect(fortschritt.textContent).toContain("33%");
+    expect(fortschritt.textContent).toContain("33 %");
     // Die Karte steht zwischen Fortschritt und Liste; die entfallene Aufgabe hat einen gesperrten Haken.
     expect(kartenEl()).not.toBeNull();
     const chemie = document.querySelector('[data-aufgabe="i-chemie"]') as HTMLElement;
@@ -1110,9 +1113,9 @@ describe("Detailseite: Reiter Checkliste", () => {
     const f = fetchVorgang();
     window.history.replaceState(null, "", "/?tab=checkliste");
     await act(async () => {
-      render(<DetailContent onboardingId={VORGANG} user={USER} />);
+      render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(USER.role)} />);
     });
-    await screen.findAllByText("2027-GYM-003");
+    await screen.findAllByText(/2027-GYM-003/);
     const vorher = f.mock.calls.length;
     await klick(knopf(hinweisEl("IT"), /^Zur Kenntnis genommen/));
     const neu = f.mock.calls.slice(vorher);
@@ -1145,6 +1148,7 @@ describe("Reiter Checkliste ohne Vorlage: die erste Aufgabe entsteht aus einer A
     return (
       <TabChecklist
         checklistItems={items}
+        darfAbhaken
         togglingItems={new Set()}
         toggleChecklistItem={jest.fn()}
         editingNoteId={null}

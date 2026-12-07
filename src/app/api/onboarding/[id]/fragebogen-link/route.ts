@@ -24,15 +24,26 @@
  *     und nur bei SENT/SKIPPED — dieselbe Regel wie der Lauf (`merkerSetzen`).
  *     Die zugestellte Einladung zaehlt als Kontakt; der Lauf erinnert wieder
  *     nach seinem ueblichen Abstand, nicht schon am naechsten Morgen (sein
- *     Anker `invitedAt` ist laengst alt). Bei FAILED bleibt der Merker, und der
- *     naechste Lauf stellt den neuen Link zu — sonst stuende eine Woche lang
- *     „erinnert“ im Vorgang, ohne dass etwas ankam. Bedingt auf den neuen
- *     Token: Ein noch neuerer Link gewinnt.
+ *     Anker `invitedAt` ist laengst alt). Bei FAILED bleibt der Merker — sonst
+ *     stuende eine Woche lang „erinnert“ im Vorgang, ohne dass etwas ankam.
+ *     Den neuen Link stellt der Lauf aber nur zu, wenn der Vorgang ohnehin
+ *     faellig ist (eingeladen vor mehr als 7 Tagen, letzte Erinnerung aelter
+ *     als 7 Tage); verlassen darf sich HR darauf nicht. Bedingt auf den neuen
+ *     Token: Ein noch neuerer Link gewinnt (der Lauf setzt seinen Merker
+ *     ebenso bedingt auf den gelesenen Token).
  *   - Status bleibt unberuehrt (die Spur aendert sich nicht), Protokoll im
  *     selben Commit, ohne Token.
  *   - MAIL NACH DEM COMMIT ueber `triggerWebhooks` — derselbe Weg wie beim
- *     Anlegen. Ein Fehlschlag rollt nichts zurueck: Die Antwort meldet
- *     `mailVersand`, HR kann den Link dann aus dem Menue kopieren.
+ *     Anlegen. Ein Fehlschlag rollt nichts zurueck (Entscheidung 07.12.2026
+ *     nach dem Code-Review): Ein SMTP-Timeout meldet FAILED auch bei
+ *     angenommener Mail, ein Rueckbau machte dann den zugestellten Link tot.
+ *     Die Antwort meldet `mailVersand`; bei FAILED/SKIPPED gibt HR den Link
+ *     selbst weiter (Menue „kopieren“). Der alte Link ist sofort tot, auch
+ *     fuer eine Person, die gerade ausfuellt — das sagt die Rueckfrage der
+ *     Seite vorher.
+ *   - WEBHOOKS: `onboarding-created` feuert ein zweites Mal (wie beim Anlegen).
+ *     Vor dem Deploy prueft der Ablaufplan lesend, ob dort ein Webhook aktiv
+ *     ist (Feinplan, Abschnitt 8).
  */
 
 import { NextResponse } from "next/server";

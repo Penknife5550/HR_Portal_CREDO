@@ -9,8 +9,10 @@
  * inhaltliche Aenderung.
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Hinweis } from "@/components/ui/hinweis";
 import { alsEntfallenVermerkt, nachweisStandText, offeneNachweiseAktion, warnbalkenAktion, type NachforderungDialogAnfrage, type NachweisAktion, type UnterlagenUebersicht } from "@/lib/unterlagen";
 import { documentTypeLabel, offeneNachweise, pflichtEingabenAusVorgang } from "@/lib/required-documents";
 import { ABLAUF_KATEGORIE_META, ablaufAmpel, ablaufKalendertag, dringendeNachweisLagen, istFristpflichtig, nachweisLagen } from "@/lib/dokument-fristen";
@@ -88,11 +90,31 @@ import type { DetailData, DocumentData, FristAenderung } from "./typen";
  * die eigene Spur der Person, dazu REVIEWED und COMPLETED fuer Bestandsakten
  * ohne Zeitstempel — dort steht auch, warum die Link-Status NICHT zaehlen.
  */
+/**
+ * Die fehlenden Pflichtnachweise eines Vorgangs — erst ab Abgabe des
+ * Fragebogens (siehe Kopf, „Erst ab Abgabe"), sonst leer. Dieselbe Rechnung
+ * wie der Kasten; die Rueckfrage „Angaben geprüft?“ nennt ihre Zahl.
+ */
+export function offenePflichtnachweise(data: DetailData): string[] {
+  if (!nachweiseAbgegeben(data)) return [];
+  const pd = data.personalData;
+  return offeneNachweise(
+    pflichtEingabenAusVorgang({
+      required: data.requiredDocuments,
+      anzahlKinder: pd?.children.length ?? 0,
+      organisationstyp: data.organization.type,
+      personalData: pd,
+    }),
+    data.documents.map((d) => d.type),
+  );
+}
+
 export function OffeneNachweiseKasten({
   data,
   onZuDenDokumenten,
   onNachfordern = null,
   onZurNachforderung = null,
+  gesperrt = false,
 }: {
   data: DetailData;
   onZuDenDokumenten: (() => void) | null;
@@ -106,21 +128,11 @@ export function OffeneNachweiseKasten({
   onNachfordern?: ((anfrage: NachforderungDialogAnfrage) => void) | null;
   /** Zur Karte der laufenden Nachforderung im Reiter „Dokumente". */
   onZurNachforderung?: (() => void) | null;
+  /** Die Seite wartet auf den neuen Stand: der Knopf zum Nachfordern ist gesperrt (Verweise nicht). */
+  gesperrt?: boolean;
 }) {
-  const pd = data.personalData;
   const abgegeben = nachweiseAbgegeben(data);
-
-  const offen = abgegeben
-    ? offeneNachweise(
-        pflichtEingabenAusVorgang({
-          required: data.requiredDocuments,
-          anzahlKinder: pd?.children.length ?? 0,
-          organisationstyp: data.organization.type,
-          personalData: pd,
-        }),
-        data.documents.map((d) => d.type),
-      )
-    : [];
+  const offen = offenePflichtnachweise(data);
 
   // `nachweisLagen` gruppiert je Nachweisart und liefert `ampel: null` genau
   // dann, wenn fuer diese Art ueberhaupt kein Ablaufdatum erfasst ist — ein
@@ -164,14 +176,29 @@ export function OffeneNachweiseKasten({
   });
 
   return (
-    <div className="mb-6 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4" data-kasten="offene-nachweise">
-      <p className="text-sm font-bold text-amber-800">Offene Nachweise</p>
-
+    <Hinweis
+      ton="wait"
+      titel="Offene Nachweise"
+      data-kasten="offene-nachweise"
+      aktion={nachweisKnopf({
+        block: "kasten-knoepfe",
+        nachfordern:
+          anfrage && onNachfordern
+            ? {
+                text: anfrage.modus === "ergaenzen" ? "Unterlagen ergänzen …" : "Unterlagen nachfordern …",
+                onClick: () => onNachfordern(anfrage),
+              }
+            : null,
+        zurKarte,
+        onZuDenDokumenten,
+        gesperrt,
+      })}
+    >
       {offen.length > 0 && (
         <>
-          <p className="mt-2 text-sm text-foreground" data-zeile="kasten-satz">
-            Diese Pflichtunterlagen durften nachgereicht werden und liegen bis
-            heute nicht vor.{wegSatz && ` ${wegSatz}`}
+          <p data-zeile="kasten-satz">
+            Diese Pflichtunterlagen durften nachgereicht werden und liegen bis heute nicht vor.
+            {wegSatz && ` ${wegSatz}`}
           </p>
           <ul className="mt-2 space-y-1">
             {/* Je Nachweis der Stand der Nachforderung, fertig aus der
@@ -180,19 +207,18 @@ export function OffeneNachweiseKasten({
             {offen.map((typ) => {
               const stand = nachweisStandText(typ, unterlagen);
               return (
-                <li key={typ} className="text-sm text-foreground" data-nachweis={typ}>
+                <li key={typ} data-nachweis={typ}>
                   <span className="font-semibold">{documentTypeLabel(typ)}</span>
-                  {stand && <span className="text-amber-900" data-zeile="stand">{` — ${stand}`}</span>}
+                  {stand && <span data-zeile="stand">{` — ${stand}`}</span>}
                 </li>
               );
             })}
           </ul>
           {offen.includes("MASERNSCHUTZ") && (
-            <p className="mt-2 text-sm text-foreground">
-              Bleibt der Masernschutz-Nachweis dauerhaft aus, muss die
-              Personalabteilung das dem Gesundheitsamt melden — das
-              Infektionsschutzgesetz verlangt die Meldung, nicht das Anhalten
-              des Vorgangs.
+            <p className="mt-2">
+              Bleibt der Masernschutz-Nachweis dauerhaft aus, muss die Personalabteilung das dem
+              Gesundheitsamt melden — das Infektionsschutzgesetz verlangt die Meldung, nicht das
+              Anhalten des Vorgangs.
             </p>
           )}
         </>
@@ -200,57 +226,71 @@ export function OffeneNachweiseKasten({
 
       {ohneFrist.length > 0 && (
         <>
-          <p className={`text-sm text-foreground ${offen.length > 0 ? "mt-4" : "mt-2"}`}>
-            Für diese Nachweise ist kein Ablaufdatum erfasst. Sie werden damit
-            nicht überwacht — weder der Warnbalken noch die nächtliche
-            Erinnerung erfassen sie. Ist der Nachweis unbefristet (etwa eine
-            Niederlassungserlaubnis), klicken Sie an der Unterlage im Reiter
-            „Dokumente“ auf „Unbefristet“; ist er befristet, tragen Sie dort
-            das Ablaufdatum nach.
+          <p className={offen.length > 0 ? "mt-3" : undefined}>
+            Für diese Nachweise ist kein Ablaufdatum erfasst. Sie werden damit nicht überwacht — weder
+            der Warnbalken noch die nächtliche Erinnerung erfassen sie. Ist der Nachweis unbefristet
+            (etwa eine Niederlassungserlaubnis), klicken Sie an der Unterlage im Reiter „Dokumente“ auf
+            „Unbefristet“; ist er befristet, tragen Sie dort das Ablaufdatum nach.
           </p>
           <ul className="mt-2 space-y-1">
             {ohneFrist.map((typ) => (
-              <li key={typ} className="text-sm font-semibold text-foreground">
+              <li key={typ} className="font-semibold">
                 {documentTypeLabel(typ)}
               </li>
             ))}
           </ul>
         </>
       )}
-
-      {(anfrage || zurKarte || onZuDenDokumenten) && (
-        <div className="mt-3 flex flex-wrap gap-1.5" data-block="kasten-knoepfe">
-          {anfrage && (
-            <button
-              type="button"
-              onClick={() => onNachfordern?.(anfrage)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-credo-blau px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-credo-blau/90"
-            >
-              {anfrage.modus === "ergaenzen" ? "Ergänzen…" : "Unterlagen nachfordern…"}
-            </button>
-          )}
-          {zurKarte && (
-            <button
-              type="button"
-              onClick={zurKarte}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-credo-gelb bg-credo-gelb/20 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-credo-gelb/30"
-            >
-              Zur Nachforderung
-            </button>
-          )}
-          {onZuDenDokumenten && (
-            <button
-              type="button"
-              onClick={onZuDenDokumenten}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-            >
-              Zu den Dokumenten
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+    </Hinweis>
   );
+}
+
+/**
+ * Der EINE Knopf eines Nachweis-Hinweises (`Hinweis`: hoechstens ein Knopf).
+ * Vorrang: der Dialog (er wechselt selbst in den Reiter „Dokumente“, wo die
+ * Karte der Nachforderung steht), sonst „Zur Nachforderung“, sonst „Zu den
+ * Dokumenten“. Gesperrt wird nur der Dialog — Verweise bleiben frei, wie im
+ * Seitenkopf. Der Verweis „Zu den Dokumenten“ bleibt auch im Reiter selbst
+ * stehen (wie bei den uebrigen Hinweisen): Verschwaende er mit dem Klick, fiele
+ * der Fokus auf <body>. Jeder Knopf traegt einen eigenen `key`: Wird aus
+ * „Unterlagen nachfordern …“ nach dem Anfordern „Zur Nachforderung“, ist das
+ * ein NEUES Element — sonst gaebe der Dialog den Fokus an einen Knopf mit
+ * anderer Bedeutung zurueck statt an sein Ersatzziel (die Karte).
+ */
+function nachweisKnopf({
+  block,
+  nachfordern,
+  zurKarte,
+  onZuDenDokumenten,
+  gesperrt,
+}: {
+  block: string;
+  nachfordern: { text: string; onClick: () => void } | null;
+  zurKarte: (() => void) | null;
+  onZuDenDokumenten: (() => void) | null;
+  gesperrt: boolean;
+}): ReactNode {
+  let knopf: ReactNode = null;
+  if (nachfordern) {
+    knopf = (
+      <Button key="nachfordern" groesse="sm" aria-disabled={gesperrt || undefined} onClick={nachfordern.onClick}>
+        {nachfordern.text}
+      </Button>
+    );
+  } else if (zurKarte) {
+    knopf = (
+      <Button key="karte" groesse="sm" variante="secondary" onClick={zurKarte}>
+        Zur Nachforderung
+      </Button>
+    );
+  } else if (onZuDenDokumenten) {
+    knopf = (
+      <Button key="dokumente" groesse="sm" variante="secondary" onClick={onZuDenDokumenten}>
+        Zu den Dokumenten
+      </Button>
+    );
+  }
+  return knopf ? <div data-block={block}>{knopf}</div> : null;
 }
 
 /**
@@ -344,6 +384,7 @@ export function NachweisFristenWarnung({
   unterlagen = null,
   onNachfordern = null,
   onZurNachforderung = null,
+  gesperrt = false,
 }: {
   documents: DocumentData[];
   onZuDenDokumenten: (() => void) | null;
@@ -353,6 +394,8 @@ export function NachweisFristenWarnung({
   onNachfordern?: ((anfrage: NachforderungDialogAnfrage) => void) | null;
   /** Zur Karte der laufenden Nachforderung im Reiter „Dokumente". */
   onZurNachforderung?: (() => void) | null;
+  /** Die Seite wartet auf den neuen Stand: der Knopf zum Anfordern ist gesperrt. */
+  gesperrt?: boolean;
 }) {
   const lagen = dringendeNachweisLagen(documents);
   if (lagen.length === 0) return null;
@@ -370,68 +413,41 @@ export function NachweisFristenWarnung({
   });
   // „Bleibt bedienbar" nur vor einem Weg — nicht vor dem Grund, warum es
   // keinen gibt (etwa ein eingestellter Vorgang).
-  const gesperrt = mitRecht && !aktion.aufforderung;
-  const balkenSatz = wegSatz && !gesperrt ? `Der Vorgang bleibt bedienbar. ${wegSatz}` : wegSatz;
+  const wegGesperrt = mitRecht && !aktion.aufforderung;
+  const balkenSatz = wegSatz && !wegGesperrt ? `Der Vorgang bleibt bedienbar. ${wegSatz}` : wegSatz;
 
   const abgelaufen = lagen.some((l) => l.ampel?.kategorie === "ABGELAUFEN");
 
-  const rahmen = abgelaufen
-    ? "border-credo-rot/40 bg-credo-rot/5"
-    : "border-amber-300 bg-amber-50";
-  const ueberschrift = abgelaufen
-    ? "⚠ Nachweis abgelaufen"
-    : "Nachweis läuft in Kürze ab";
-  const titelFarbe = abgelaufen ? "text-credo-rot" : "text-amber-800";
-
   return (
-    <div className={`mb-6 rounded-2xl border-2 p-4 ${rahmen}`} data-kasten="nachweis-fristen">
-      <p className={`text-sm font-bold ${titelFarbe}`}>{ueberschrift}</p>
-      <ul className="mt-2 space-y-1">
+    <Hinweis
+      ton={abgelaufen ? "critical" : "wait"}
+      titel={abgelaufen ? "Nachweis abgelaufen" : "Nachweis läuft in Kürze ab"}
+      data-kasten="nachweis-fristen"
+      aktion={nachweisKnopf({
+        block: "warnbalken-knoepfe",
+        nachfordern:
+          anfrage && onNachfordern
+            ? { text: "Verlängerten Nachweis anfordern …", onClick: () => onNachfordern(anfrage) }
+            : null,
+        zurKarte,
+        onZuDenDokumenten,
+        gesperrt,
+      })}
+    >
+      <ul className="space-y-1">
         {lagen.map((l) => (
-          <li key={l.typ} className="text-sm text-foreground">
-            <span className="font-semibold">{documentTypeLabel(l.typ)}:</span>{" "}
-            {l.ampel?.text}
+          <li key={l.typ}>
+            <span className="font-semibold">{documentTypeLabel(l.typ)}:</span> {l.ampel?.text}
           </li>
         ))}
       </ul>
       {abgelaufen && (
-        <p className="mt-2 text-sm text-foreground" data-zeile="balken-satz">
-          Eine Beschäftigung ohne gültigen Aufenthaltstitel ist für den Arbeitgeber
-          bußgeldbewehrt (§ 404 SGB III, § 98 AufenthG).{balkenSatz && ` ${balkenSatz}`}
+        <p className="mt-2" data-zeile="balken-satz">
+          Eine Beschäftigung ohne gültigen Aufenthaltstitel ist für den Arbeitgeber bußgeldbewehrt (§ 404
+          SGB III, § 98 AufenthG).{balkenSatz && ` ${balkenSatz}`}
         </p>
       )}
-      {(anfrage || zurKarte || onZuDenDokumenten) && (
-        <div className="mt-3 flex flex-wrap gap-1.5" data-block="warnbalken-knoepfe">
-          {anfrage && (
-            <button
-              type="button"
-              onClick={() => onNachfordern?.(anfrage)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-credo-blau px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-credo-blau/90"
-            >
-              Verlängerten Nachweis anfordern…
-            </button>
-          )}
-          {zurKarte && (
-            <button
-              type="button"
-              onClick={zurKarte}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-credo-gelb bg-credo-gelb/20 px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-credo-gelb/30"
-            >
-              Zur Nachforderung
-            </button>
-          )}
-          {onZuDenDokumenten && (
-            <button
-              type="button"
-              onClick={onZuDenDokumenten}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
-            >
-              Zu den Dokumenten
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+    </Hinweis>
   );
 }
 

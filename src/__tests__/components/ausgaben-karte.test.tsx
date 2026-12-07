@@ -61,7 +61,8 @@ import {
 } from "@/components/ausgaben/ausgaben-dialoge";
 import { AUSGABEN_ZEILE_TEXTE, hatAusgabenFelder } from "@/components/ausgaben/ausgaben-zeile";
 import { bearbeitenGrund, bearbeitenStart, festeOptionen } from "@/components/ausstattung/ausstattung-dialoge";
-import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { OnboardingDetailAnsicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { onboardingRechte } from "../hilfen/onboarding-rechte";
 import { type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { ausgabenAktionSchema } from "@/lib/validations/ausgaben";
 import {
@@ -99,6 +100,7 @@ jest.mock("next/link", () => ({
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   usePathname: () => "/dashboard/onb-1",
 }));
 
@@ -916,9 +918,9 @@ describe("Detailseite: abgeschlossener Vorgang, Übergabe nachtragen", () => {
     global.fetch = f as unknown as typeof fetch;
     window.history.replaceState(null, "", "/?tab=checkliste");
     await act(async () => {
-      render(<DetailContent onboardingId={VORGANG} user={USER} />);
+      render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(USER.role)} />);
     });
-    await screen.findAllByText("2026-GYM-003");
+    await screen.findAllByText(/2026-GYM-003/);
     expect(kartenEl().dataset.zustand).toBe("NUR_LESEN");
 
     const vorher = f.mock.calls.length;

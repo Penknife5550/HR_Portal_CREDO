@@ -6,6 +6,7 @@
  * inhaltliche Aenderung.
  */
 
+import type { OnboardingAktion, OnboardingRechte } from "@/lib/prozess/onboarding";
 import type { AbteilungsUebersichtDaten, ErledigtVon, Fuehrungskraft } from "@/lib/abteilungsaufgaben";
 import type { UnterlagenUebersicht } from "@/lib/unterlagen";
 import type { FragebogenFortschritt } from "@/lib/fragebogen-steps";
@@ -399,54 +400,82 @@ export interface DetailData {
 }
 
 // =============================================
-// Constants
+// Reiter
 // =============================================
 
-// `alias`: der deutsche Name des Reiters fuer `?tab=` (siehe `reiterAusSuche`).
+/**
+ * Die Reiter der Detailseite (Feinplan Onboarding 3.3, F7). `id` ist der Wert
+ * in der Adresse (`?tab=`), deutsch wie beim Vertragsende; `aliase` sind die
+ * Namen, die frueher galten (Lesezeichen, `portalLink` aelterer Mails:
+ * `?tab=dokumente`, die englischen Ids der alten Seite). „Vorgesetzter“ heisst
+ * jetzt „Modalitäten“, „Fragebogen-Daten“ „Fragebogen“.
+ *
+ * Die Schritte der Prozessleiste oeffnen Reiter ueber
+ * `ONBOARDING_SCHRITT_REITER` (`src/lib/prozess/onboarding.ts`) — ein Test
+ * haelt beide gleich.
+ */
 export const TABS = [
-  { id: "overview", label: "Übersicht", alias: "uebersicht" },
-  { id: "questionnaire", label: "Fragebogen-Daten", alias: "fragebogen" },
-  { id: "documents", label: "Dokumente", alias: "dokumente" },
-  { id: "checklist", label: "Checkliste", alias: "checkliste" },
-  { id: "supervisor", label: "Vorgesetzter", alias: "vorgesetzter" },
+  { id: "uebersicht", label: "Übersicht", aliase: ["overview"] },
+  { id: "fragebogen", label: "Fragebogen", aliase: ["questionnaire", "fragebogen-daten"] },
+  { id: "modalitaeten", label: "Modalitäten", aliase: ["supervisor", "vorgesetzter"] },
+  { id: "dokumente", label: "Dokumente", aliase: ["documents"] },
+  { id: "checkliste", label: "Checkliste", aliase: ["checklist"] },
   // Mailprotokoll des Vorgangs (nur HR_EDIT_ROLES, wie die Route).
-  { id: "mails", label: "E-Mails", alias: "emails" },
+  { id: "e-mails", label: "E-Mails", aliase: ["mails", "emails"] },
 ] as const;
 
 export type TabId = (typeof TABS)[number]["id"];
 
 /**
- * `?tab=` → Reiter: die interne Id oder der deutsche Name, beides aus `TABS`
- * abgeleitet — ein neuer Reiter ist damit ohne zweite Liste erreichbar. Eine
- * Map statt eines Objekts: `?tab=constructor` darf nicht auf
+ * `?tab=` → Reiter: die Id oder ein frueherer Name, beides aus `TABS`
+ * abgeleitet. Eine Map statt eines Objekts: `?tab=constructor` darf nicht auf
  * `Object.prototype` treffen.
  */
 const REITER_AUS_SUCHE: ReadonlyMap<string, TabId> = new Map<string, TabId>(
-  TABS.flatMap((t): [string, TabId][] => [
-    [t.id, t.id],
-    [t.alias, t.id],
-  ]),
+  TABS.flatMap((t): [string, TabId][] => [[t.id, t.id], ...t.aliase.map((a): [string, TabId] => [a, t.id])]),
 );
 
 /**
- * Der Reiter aus `?tab=…` (`window.location.search`), sonst `null` — dann
- * bleibt es bei „Übersicht". Unbekannte Werte werden ignoriert, nie als
- * Fehler gezeigt. Rein und exportiert fuer den Test.
+ * Der Reiter aus `?tab=…` (die Suche der Adresse, mit oder ohne „?"), sonst
+ * `null` — dann bleibt es bei „Übersicht". Unbekannte Werte werden ignoriert,
+ * nie als Fehler gezeigt. „E-Mails“ nur mit Bearbeitungsrecht (der Reiter
+ * fehlt sonst; die Route antwortet ohnehin 403).
  *
- * Gesetzt wird der Parameter von `portalLink` der HR-Mails zu „Unterlagen
- * nachfordern": Der Modul-Baustein (`portalPfad`) zeigt auf
- * den Vorgang mit `?tab=dokumente` — „Im Portal prüfen" landet so gleich bei
- * der Karte, nicht in der „Übersicht" (Schritt 11, Abweichung von
- * Feinplanung 8.2).
+ * Gesetzt wird der Parameter etwa von `portalLink` der HR-Mails zu
+ * „Unterlagen nachfordern" (`?tab=dokumente`) und vom Sammelmail-Link der
+ * Ausstattung (`?tab=checkliste`).
  */
-export function reiterAusSuche(suche: string): TabId | null {
+export function reiterAusSuche(suche: string, darfBearbeiten = true): TabId | null {
   const wert = new URLSearchParams(suche).get("tab");
   if (!wert) return null;
-  return REITER_AUS_SUCHE.get(wert.trim().toLowerCase()) ?? null;
+  const reiter = REITER_AUS_SUCHE.get(wert.trim().toLowerCase()) ?? null;
+  if (reiter === "e-mails" && !darfBearbeiten) return null;
+  return reiter;
 }
 
 /**
- * Rueckmeldung zum Vorgesetzten-Link: ein Fehler (rot — Ablehnung, Mail nicht
- * versendet) oder ein neutraler Hinweis (der bestehende Link gilt weiter).
+ * Handlungsschluessel des Adapters (`OnboardingAktion`) → Text des Knopfs bzw.
+ * Menuepunkts. Was einen Dialog oeffnet, endet auf „…“ (Regel des
+ * Seitenkopfs). Die Musterseite der Prozessleiste liest dieselbe Tabelle.
  */
-export type LinkMeldung = { art: "fehler" | "hinweis"; text: string };
+/**
+ * Rechte der Seite: die des Adapters und dazu `abhaken` (`CHECKLIST_ROLES`,
+ * wie `PATCH …/checklist/[itemId]`) — der Adapter kennt die Checkliste nicht.
+ */
+export interface SeitenRechte extends OnboardingRechte {
+  abhaken: boolean;
+}
+
+export const AKTION_TEXT: Record<OnboardingAktion, string> = {
+  "modalitaeten-link-senden": "Modalitäten-Link senden …",
+  "modalitaeten-link-neu-senden": "Neuen Modalitäten-Link senden …",
+  "fragebogen-link-neu-senden": "Neuen Fragebogen-Link senden …",
+  "fragebogen-link-kopieren": "Fragebogen-Link kopieren",
+  "modalitaeten-link-kopieren": "Modalitäten-Link kopieren",
+  pruefen: "Als geprüft markieren …",
+  "abteilungen-informieren": "Abteilungen informieren …",
+  "zur-checkliste": "Zur Checkliste",
+  abschliessen: "Vorgang abschließen …",
+  "csv-export": "CSV für LOGA",
+  absagen: "Vorgang als abgesagt markieren …",
+};

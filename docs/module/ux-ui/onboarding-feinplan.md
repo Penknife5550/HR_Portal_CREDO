@@ -303,7 +303,7 @@ hat sie früher angenommen.
 | 1 | `ProzessStand` erweitern, Adapter Onboarding, Katalog, Gegenprobe gegen die Routen | Regeln stehen |
 | 2 | Prozessleiste: parallel, Fortschritt, Kompaktzeile (F4); Musterseite, Kontrast | Leiste auf `/ui-muster` |
 | 2b | Neuer Fragebogen-Link (F11, Abschnitt 11), eigener PR | Route, Mail, Handlung im Adapter |
-| 3 | Seite: Kopf, Leiste, Hinweise, Reiter Übersicht und Modalitäten | neue Ansicht zeigt einen Vorgang |
+| 3 | Seite: Kopf, Leiste, Hinweise, Reiter Übersicht und Modalitäten; vorgezogen: Dialoge, `?tab=` (Logbuch, Abschnitt 5) | neue Ansicht zeigt einen Vorgang und ersetzt die alte |
 | 4 | Reiter Fragebogen und Checkliste (Aufgabenliste), Einbindung der bestehenden Karten | alle Reiter |
 | 5 | Handlungen und Dialoge, `?tab=`, Sperre nach Handlungen | kann alles, was die alte kann |
 | 6 | Testdaten je Lage, Seitentest, Abnahme in drei Breiten, Rollen, Tastatur | Befunde |
@@ -334,7 +334,10 @@ in `main` per Pull Request.
 
 Kein Schema-Delta, keine Umgebungsvariable. Eine Vorlage ist zurückzusetzen: `onboarding-created`
 („Text auf Standard zurücksetzen“, Abschnitt 11 — sonst fehlt beim neuen Fragebogen-Link der Satz, dass
-der bisherige nicht mehr gilt). Der Vorab-Fix kann mit dem
+der bisherige nicht mehr gilt). Vorher lesend prüfen, ob ein Webhook auf `onboarding-created` aktiv ist —
+jeder neue Fragebogen-Link löst ihn ein zweites Mal aus, als wäre der Vorgang neu angelegt (Code-Review
+07.12.2026): `SELECT event, url, "isActive" FROM webhook_configs WHERE "isActive" AND event = 'onboarding-created';`.
+Gibt es einen Treffer, vor dem Deploy mit dem Auftraggeber klären (eigenes Ereignis oder Webhook anpassen). Der Vorab-Fix kann mit dem
 nächsten Deploy oder mit Tag 0 hinausgehen. Ablaufplan nach dem
 Muster von `deploy-ux-u5-2026-12.md` (Rückfall auf das Image davor, ohne Datenverlust). Vorher das
 Personalbüro mit dem Handbuch informieren; Rückmeldungen wie im Pilot.
@@ -423,18 +426,26 @@ abgelaufenem Link in „Jetzt dran“ und bei gültigem im Menü. Gebaut auf dem
 - **Erinnerung:** abweichend vom Vorschlag `lastEmployeeReminderAt` = jetzt statt `null` — aber erst nach
   dem Versand und nur bei SENT/SKIPPED (dieselbe Regel wie der Lauf, `merkerSetzen`), bedingt auf den
   neuen Token. Der Anker des Laufs (`invitedAt`) ist bei einem abgelaufenen Link längst alt; mit `null` käme
-  die erste Erinnerung schon am nächsten Morgen. So zählt die zugestellte Einladung als Kontakt; scheitert
-  die Mail, stellt der nächste Lauf den neuen Link zu.
+  die erste Erinnerung schon am nächsten Morgen. So zählt die zugestellte Einladung als Kontakt. Scheitert
+  die Mail, stellt der Lauf den neuen Link nur zu, wenn der Vorgang ohnehin fällig ist (eingeladen vor mehr
+  als 7 Tagen, letzte Erinnerung älter als 7 Tage) — HR gibt ihn dann selbst weiter. Der Lauf setzt seinen
+  Merker seit dem Code-Review bedingt auf den gelesenen Token.
 - **Mail** nach dem Commit über `triggerWebhooks("onboarding-created", einladungMailFelder(…, { neuerLink:
   true }))` an die hinterlegte Adresse; Name aus dem Fragebogen vor dem am Vorgang (wie im
   Erinnerungslauf). Merker `neuer_link` (`"ja"`/`""`, Schlüssel immer da): Kasten „Neuer Link: Ihr bisheriger
   Link zum Personalfragebogen gilt nicht mehr … Was Sie schon eingetragen haben, bleibt gespeichert.“
   Antwort 201 `{ data: { tokenExpiresAt, mailVersand } }`; ein Fehlschlag rollt nichts zurück (HR kopiert
-  den Link dann aus dem Menü).
+  den Link dann aus dem Menü). **Entschieden am 07.12.2026 nach dem Code-Review:** so bleiben, kein
+  Rückbau bei FAILED/SKIPPED — ein SMTP-Timeout meldet FAILED auch bei angenommener Mail, ein Rückbau machte
+  dann den zugestellten Link tot. Der alte Link ist sofort tot, auch für eine Person, die gerade ausfüllt;
+  die Rückfrage sagt das vorher, die Meldung nach FAILED/SKIPPED nennt „Link kopieren und selbst
+  weitergeben“.
 - **Adapter:** Handlung `fragebogen-link-neu-senden` (Recht `bearbeiten`). Lage „Fragebogen-Link
   abgelaufen“: „Jetzt dran“ „Fragebogen-Link ist abgelaufen – neuen senden“ mit dem Knopf; mit gültigem
   Link steht sie im Menü hinter „kopieren“. Die Gegenprobe prüft beides gegen die Route.
-- **Oberfläche:** Knopf, Menüpunkt und Rückfrage („Der bisherige Link wird ungültig. Gespeicherte Angaben
-  bleiben.“) kommen mit der Seite (Tage 3 und 5).
+- **Oberfläche:** Knopf, Menüpunkt und Rückfrage („Der bisherige Link wird sofort ungültig, auch wenn die
+  Person gerade ausfüllt. Gespeicherte Angaben bleiben.“) kommen mit der Seite (Tage 3 und 5). Ohne
+  Bearbeitungsrecht sagt „Jetzt dran“ nur „Fragebogen-Link ist abgelaufen“ (Code-Review).
 - **Deploy:** „Text auf Standard zurücksetzen“ für `onboarding-created`, sonst fehlt der Kasten (die
-  gespeicherte Vorlage kennt `{{#neuer_link}}` nicht; die Einladung beim Anlegen bleibt gleich).
+  gespeicherte Vorlage kennt `{{#neuer_link}}` nicht; die Einladung beim Anlegen bleibt gleich). Vorher die
+  Webhook-Prüfung aus Abschnitt 8 (entschieden 07.12.2026: Vorab-Prüfung statt eigenem Ereignis).

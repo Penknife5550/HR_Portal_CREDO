@@ -160,10 +160,10 @@ export const AKTION_RECHT: Record<OnboardingAktion, keyof OnboardingRechte | nul
  * (`vorgaenge/onboarding/[id]/typen.ts`; ein Test haelt beide gleich).
  */
 export const ONBOARDING_SCHRITT_REITER = {
-  fragebogen: "questionnaire",
-  modalitaeten: "supervisor",
-  pruefen: "documents",
-  checkliste: "checklist",
+  fragebogen: "fragebogen",
+  modalitaeten: "modalitaeten",
+  pruefen: "dokumente",
+  checkliste: "checkliste",
 } as const;
 
 // =============================================
@@ -520,8 +520,10 @@ function jetztDranBauen(
     case "fragebogen-link-abgelaufen": {
       const am = formatDatumDE(stand.tokenExpiresAt);
       // Neuer Link ueber `/fragebogen-link` (F11); gespeicherte Angaben bleiben.
+      // Ohne Bearbeitungsrecht nur der Zustand: „neuen senden" waere ein
+      // Auftrag, den die Rolle nicht ausfuehren kann (es gibt keinen Knopf).
       return mit({
-        satz: "Fragebogen-Link ist abgelaufen – neuen senden",
+        satz: rechte.bearbeiten ? "Fragebogen-Link ist abgelaufen – neuen senden" : "Fragebogen-Link ist abgelaufen",
         bei: "HR",
         unterzeile: `${fragebogenText(stand)}${am ? ` · abgelaufen am ${am}` : ""}`,
         aktion: "fragebogen-link-neu-senden",
@@ -641,7 +643,9 @@ export function onboardingProzessStand(
     schritte: schritteBauen(stand, lage, jetzt),
     jetztDran: jetztDranBauen(stand, lage, rechte, jetzt),
     ...(lage === "abgeschlossen" ? { ende: "abgeschlossen" as const } : {}),
-    ...(lage === "abgesagt" ? { ende: "abgebrochen" as const } : {}),
+    // „Abgesagt" wie die Statuspille (Logbuch Tag 2: Leiste und Pille sagten
+    // „Abgebrochen" und „Abgesagt").
+    ...(lage === "abgesagt" ? { ende: "abgesagt" as const } : {}),
   };
 }
 

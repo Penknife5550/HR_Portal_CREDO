@@ -5,9 +5,9 @@
 /**
  * `ProcessWorkflowStepper` — mehrere gleichzeitig aktive Schritte (Paket 2).
  *
- * Die Komponente ist GETEILT: Onboarding (`vorgaenge/onboarding/[id]/reiter-uebersicht.tsx`)
- * und Offboarding (`dashboard/offboarding/[id]/tabs/tab-overview.tsx`) rendern
- * dieselbe. Deshalb steht hier an erster Stelle der Nachweis, dass der
+ * Die Komponente rendert heute nur noch das Offboarding
+ * (`dashboard/offboarding/[id]/tabs/tab-overview.tsx`); das Onboarding zeigt
+ * seit dem UX-Umbau die Prozessleiste. Deshalb steht hier an erster Stelle der Nachweis, dass der
  * EIN-SCHRITT-PFAD unveraendert bleibt — daran haengt `abteilungen-karte.test.tsx`
  * mit dem Markup von Offboarding-Schritt 2.
  *
@@ -23,16 +23,6 @@ import {
   ProcessWorkflowStepper,
   type WorkflowStep,
 } from "@/components/process-workflow-stepper";
-import {
-  onboardingWorkflowSchritte,
-  type SchritteStand,
-  type SchrittAktionen,
-} from "@/app/(portal)/vorgaenge/onboarding/[id]/uebersicht-schritte";
-import {
-  abteilungsZeilenBauen,
-  onboardingVersandSperre,
-  type AbteilungsUebersichtDaten,
-} from "@/lib/abteilungsaufgaben";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -236,114 +226,6 @@ describe("ProcessWorkflowStepper: Aktionen kommender Schritte (`aktionenAuchKomm
     );
     render(<ProcessWorkflowStepper steps={steps} />);
     expect(screen.queryByRole("button", { name: "Trotzdem" })).toBeNull();
-  });
-});
-
-describe("Onboarding-Schritte im Stepper: „Abteilungen informieren…“ vor der Prüfung", () => {
-  // Verdrahtung: die echten Schritte aus `uebersicht-schritte.ts` im echten
-  // Stepper. Beide Spuren eingereicht, HR hat noch nicht geprueft — die
-  // Checkliste kommt noch, der Versand an die Abteilungen ist aber erlaubt.
-  const JETZT = new Date("2026-09-20T12:00:00.000Z");
-
-  function abteilungen(gesperrt: boolean): AbteilungsUebersichtDaten {
-    const sperre = gesperrt
-      ? onboardingVersandSperre({ status: "SUBMITTED", supervisorSubmittedAt: null, supervisorData: null })
-      : null;
-    const r = abteilungsZeilenBauen({
-      aufgaben: [
-        { id: "c1", title: "Benutzerkonto anlegen", assigneeDepartment: "IT", isCompleted: false, dueDate: null },
-      ],
-      links: [],
-      konfigs: [
-        { departmentKey: "IT", departmentName: "IT-Abteilung", email: "it@credo-gruppe.de", organizationId: null, isActive: true },
-      ],
-      organizationId: "org-1",
-      fuehrungskraft: null,
-      vorgangAbgeschlossen: false,
-      gesperrt: !!sperre,
-      linkUrl: (t) => `https://hr.fes-credo.de/onboarding-tasks/${t}`,
-      jetzt: JETZT,
-    });
-    return {
-      ...r,
-      modul: "ONBOARDING",
-      vorgangAbgeschlossen: false,
-      vorgangAbgebrochen: false,
-      bezugsdatum: sperre ? null : "2026-10-01T00:00:00.000Z",
-      gesperrt: sperre,
-    };
-  }
-
-  function stand(teil: Partial<SchritteStand>): SchritteStand {
-    return {
-      status: "SUPERVISOR_SUBMITTED",
-      token: "tok-fb",
-      invitedAt: "2026-09-08T12:00:00.000Z",
-      submittedAt: "2026-09-19T12:00:00.000Z",
-      supervisorSubmittedAt: "2026-09-18T12:00:00.000Z",
-      supervisorToken: "tok-sv",
-      supervisorEmail: "leitung@example.org",
-      supervisorTokenExpiresAt: "2026-10-20T12:00:00.000Z",
-      supervisorLinkSentAt: null,
-      reviewedAt: null,
-      completedAt: null,
-      fragebogenFortschritt: { position: 9, total: 9, titel: "Abschluss", prozent: 100 },
-      personalData: { isComplete: true, currentStep: 9 },
-      supervisorData: { isComplete: true, currentStep: 5 },
-      documents: { length: 0 },
-      checklistItems: [
-        { id: "c1", title: "Benutzerkonto anlegen", isCompleted: false, assignee: "IT", notes: null },
-      ],
-      ...teil,
-    };
-  }
-
-  function aktionen(abteilungenInformieren: () => void): SchrittAktionen {
-    return {
-      darfBearbeiten: true,
-      fragebogenLink: "https://hr.fes-credo.de/fragebogen/tok-fb",
-      modalitaetenLink: null,
-      supervisorAdresseEingetragen: true,
-      linkWirdErzeugt: false,
-      vorgesetztenLinkErzeugen: jest.fn(),
-      abteilungenInformieren,
-      csvExport: jest.fn(),
-      dokumenteVersenden: jest.fn(),
-    };
-  }
-
-  it("informierbare Abteilungen: Knopf sichtbar, Klick ruft abteilungenInformieren", () => {
-    const informieren = jest.fn();
-    const steps = onboardingWorkflowSchritte(
-      stand({ abteilungen: abteilungen(false) }),
-      aktionen(informieren),
-      JETZT,
-    );
-    render(<ProcessWorkflowStepper steps={steps} />);
-
-    const knopf = screen.getByRole("button", { name: "Abteilungen informieren…" });
-    expect(document.querySelector('[data-kommend-mit-aktionen="checkliste"]')?.contains(knopf)).toBe(true);
-    fireEvent.click(knopf);
-    expect(informieren).toHaveBeenCalledTimes(1);
-    // Aktiv bleibt allein „Daten prüfen".
-    expect(screen.queryAllByText("Aktueller Schritt")).toHaveLength(1);
-    expect(hinweiszeile()).toBeNull();
-  });
-
-  it("ohne eingereichte Modalitaeten (gesperrt): kein Knopf", () => {
-    const steps = onboardingWorkflowSchritte(
-      stand({
-        status: "SUBMITTED",
-        supervisorSubmittedAt: null,
-        supervisorData: { isComplete: false, currentStep: 2 },
-        abteilungen: abteilungen(true),
-      }),
-      aktionen(jest.fn()),
-      JETZT,
-    );
-    render(<ProcessWorkflowStepper steps={steps} />);
-    expect(screen.queryByRole("button", { name: "Abteilungen informieren…" })).toBeNull();
-    expect(document.querySelector("[data-kommend-mit-aktionen]")).toBeNull();
   });
 });
 

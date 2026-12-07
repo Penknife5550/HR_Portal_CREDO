@@ -84,8 +84,7 @@ import type {
   ChecklistItemData,
   OffboardingData,
 } from "@/app/(portal)/dashboard/offboarding/[id]/types";
-import { TabChecklist as OnboardingTabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
-import { TabOverview as OnboardingTabOverview } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-uebersicht";
+import { ReiterCheckliste as OnboardingTabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
 import { type ChecklistItemData as OnboardingChecklistItem } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { NeuerAustrittModal } from "@/components/neuer-austritt-modal";
 import { ZUSATZ_TEXTE } from "@/components/ausstattung/aufgabe-zusatz";
@@ -1279,6 +1278,7 @@ describe("Onboarding: Tab Checkliste", () => {
     render(
       <OnboardingTabChecklist
         checklistItems={items}
+        darfAbhaken
         togglingItems={new Set()}
         toggleChecklistItem={jest.fn()}
         editingNoteId={null}
@@ -1315,7 +1315,7 @@ describe("Onboarding: Tab Checkliste", () => {
 
   it("„Fällig“ kommt aus faelligAm, auch ohne gespeicherte dueDate", () => {
     onboarding([onbAufgabe({ dueDate: null, faelligAm: "2027-07-24T00:00:00.000Z" })]);
-    expect(onbKarte("o1").textContent).toContain("Fällig: 24.07.2027");
+    expect(onbKarte("o1").textContent).toContain("fällig 24.07.2027");
   });
 
   it("Hinweis aus der Vorlage steht unter dem Titel", () => {
@@ -1453,7 +1453,7 @@ describe("Onboarding: Tab Checkliste", () => {
     );
     const fortschritt = document.querySelector('[data-fortschritt="checkliste"]') as HTMLElement;
     expect(fortschritt.textContent).toContain("1 von 3 Aufgaben erledigt");
-    expect(fortschritt.textContent).toContain("33%");
+    expect(fortschritt.textContent).toContain("33 %");
     expect((fortschritt.querySelector("[style]") as HTMLElement).style.width).toBe("33%");
 
     const weg = onbKarte("weg1");
@@ -1474,7 +1474,7 @@ describe("Onboarding: Tab Checkliste", () => {
     onboarding([onbAufgabe({ id: "weg", isCompleted: true, entfaelltAm: "2027-07-20T08:00:00.000Z" })]);
     const fortschritt = document.querySelector('[data-fortschritt="checkliste"]') as HTMLElement;
     expect(fortschritt.textContent).toContain("0 von 0 Aufgaben erledigt");
-    expect(fortschritt.textContent).toContain("0%");
+    expect(fortschritt.textContent).toContain("0 %");
   });
 
   it("„Eilt“ und die Bemerkung zur Position (nur HR, aus der Übersicht) unter der Aufgabe", () => {
@@ -1495,119 +1495,11 @@ describe("Onboarding: Tab Checkliste", () => {
 });
 
 // =============================================
-// 12. Onboarding: Stepper-Schritt „Checkliste abarbeiten"
+// 12. Onboarding: der fruehere Stepper-Schritt „Checkliste abarbeiten“ ist mit
+//     der neuen Detailseite entfallen. „Abteilungen informieren …“ bietet jetzt
+//     der Adapter an (Menue bzw. „Jetzt dran“) — getestet in
+//     prozess-onboarding.test.ts, samt Rechten, Sperre und Abschluss.
 // =============================================
-
-describe("Onboarding: Stepper", () => {
-  /**
-   * Nur die Felder, die der Schritt liest. Der Rest des Vorgangs steht dem
-   * Stepper nicht zur Verfuegung und soll es auch nicht — deshalb die
-   * bewusste Verengung statt eines vollstaendigen Vorgangs.
-   */
-  function onbVorgang(abteilungen: AbteilungenKarteDaten, teil: Record<string, unknown> = {}) {
-    return {
-      id: "onb-1",
-      displayId: "ONB-2026-031",
-      email: "anna.beispiel@fes-minden.de",
-      status: "REVIEWED",
-      token: "tok-fb",
-      invitedAt: "2026-09-01T00:00:00.000Z",
-      submittedAt: "2026-09-10T00:00:00.000Z",
-      supervisorToken: "tok-sv",
-      supervisorEmail: "a.leitung@fes-minden.de",
-      supervisorTokenExpiresAt: "2026-12-30T00:00:00.000Z",
-      supervisorSubmittedAt: "2026-09-12T00:00:00.000Z",
-      organization: { id: ORG, name: "FES Minden", mandantNumber: "10" },
-      fragebogenFortschritt: { position: 12, total: 12, prozent: 100 },
-      requiredDocuments: [],
-      personalData: { isComplete: true, currentStep: 12 },
-      supervisorData: { isComplete: true, currentStep: 5, vertragsbeginn: "2026-10-01T00:00:00.000Z" },
-      documents: [],
-      checklistItems: [
-        { id: "c1", title: "Benutzerkonto anlegen", category: "Vor dem ersten Tag", orderIndex: 0, isCompleted: false, completedAt: null, completedBy: null, dueDate: null, assignee: "IT", notes: null },
-      ],
-      notes: [],
-      _count: { notes: 0 },
-      abteilungen,
-      ...teil,
-    };
-  }
-
-  function stepper(
-    abteilungen: AbteilungenKarteDaten,
-    teil: Record<string, unknown> = {},
-    darfBearbeiten = true,
-  ) {
-    const oeffnen = jest.fn();
-    render(
-      <OnboardingTabOverview
-        data={onbVorgang(abteilungen, teil) as unknown as React.ComponentProps<typeof OnboardingTabOverview>["data"]}
-        appUrl="https://hr.fes-credo.de"
-        supervisorEmail="a.leitung@fes-minden.de"
-        setSupervisorEmail={jest.fn()}
-        generatingLink={false}
-        generateSupervisorLink={jest.fn()}
-        linkResult={null}
-        linkMeldung={null}
-        notes={[]}
-        newNote=""
-        setNewNote={jest.fn()}
-        savingNote={false}
-        addNote={jest.fn()}
-        onboardingId="onb-1"
-        setActiveTab={jest.fn()}
-        oeffnePaketDialog={jest.fn()}
-        oeffneAbteilungenDialog={oeffnen}
-        darfBearbeiten={darfBearbeiten}
-      />,
-    );
-    return { oeffnen };
-  }
-
-  it("nennt den Stand der Abteilungen und den Hinweis, solange niemand informiert ist", () => {
-    stepper(daten({ modul: "ONBOARDING" }));
-    const text = seitentext();
-    expect(text).toContain("Interne Aufgaben erledigen und Abteilungen informieren");
-    // Vier Zeilen (IT, Facility, Verwaltung, Führungskraft), keine ist fertig.
-    expect(text).toContain("Abteilungen: 0 von 4 fertig");
-    expect(text).toContain("Noch keine Abteilung informiert – im Tab Checkliste „Abteilungen informieren“ wählen.");
-  });
-
-  it("„Abteilungen informieren…“ öffnet den Dialog im Tab Checkliste", () => {
-    const { oeffnen } = stepper(daten({ modul: "ONBOARDING" }));
-    fireEvent.click(screen.getByRole("button", { name: "Abteilungen informieren…" }));
-    expect(oeffnen).toHaveBeenCalledTimes(1);
-  });
-
-  it("ohne Bearbeitungsrecht: kein „Abteilungen informieren…“, der Stand bleibt sichtbar", () => {
-    stepper(daten({ modul: "ONBOARDING" }), {}, false);
-    expect(knopf("Abteilungen informieren…")).toBeNull();
-    expect(seitentext()).toContain("Abteilungen: 0 von 4 fertig");
-  });
-
-  it("gesperrt: Grund im Schritt, keine Aktion", () => {
-    stepper(
-      daten({
-        modul: "ONBOARDING",
-        gesperrt: { grund: "MODALITAETEN_FEHLEN", text: MELDUNGEN.MODALITAETEN_FEHLEN },
-        bezugsdatum: null,
-      }),
-    );
-    expect(seitentext()).toContain(MELDUNGEN.MODALITAETEN_FEHLEN);
-    expect(knopf("Abteilungen informieren…")).toBeNull();
-  });
-
-  it("Abschluss: offene Abteilungsaufgaben verhindern ihn nicht", () => {
-    // Der Schritt „Abschluss" wird erst aktiv (und damit sichtbar), wenn die
-    // interne Checkliste durch ist — die Abteilungen sind es hier nicht.
-    stepper(daten({ modul: "ONBOARDING" }), {
-      checklistItems: [
-        { id: "c1", title: "Benutzerkonto anlegen", category: "Vor dem ersten Tag", orderIndex: 0, isCompleted: true, completedAt: "2026-09-20T08:00:00.000Z", completedBy: null, dueDate: null, assignee: "IT", notes: null },
-      ],
-    });
-    expect(seitentext()).toContain("Offene Aufgaben von Abteilungen verhindern den Abschluss nicht.");
-  });
-});
 
 // =============================================
 // 13. Offboarding, Ausstattung & Zugänge Stufe 2 (A4, S32): Einstellung
