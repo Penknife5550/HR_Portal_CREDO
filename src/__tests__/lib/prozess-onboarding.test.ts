@@ -773,7 +773,8 @@ describe("Befunde der Durchsicht (Tag 1)", () => {
   it("neuer Fragebogen-Link (F11): ohne Bearbeitungsrecht nur der Satz; nach der Abgabe und bei HR-Status nirgends", () => {
     const abgelaufen = stand({ status: "IN_PROGRESS", tokenExpiresAt: GESTERN });
     const ohne = prozess(abgelaufen, EINRICHTUNGSLEITUNG).jetztDran;
-    expect(ohne?.satz).toBe("Fragebogen-Link ist abgelaufen – neuen senden");
+    // Ohne Knopf kein Auftrag im Satz (Code-Review 07.12.2026).
+    expect(ohne?.satz).toBe("Fragebogen-Link ist abgelaufen");
     expect(ohne?.aktion).toBeUndefined();
     expect(onboardingMenue(abgelaufen, EINRICHTUNGSLEITUNG, JETZT)).not.toContain("fragebogen-link-neu-senden");
     for (const s of [

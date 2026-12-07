@@ -2243,3 +2243,10 @@ Link („Jetzt dran“) und bei gültigem (Menü). Zweig `ux-onboarding-fragebog
   Vorlage; drei verworfen.
 - Deploy: „Text auf Standard zurücksetzen“ für `onboarding-created` (Feinplan, Abschnitt 8).
 - Knopf und Dialog kommen mit der Seite (Tage 3 und 5).
+- Code-Review (PR #25, `/code-review`): sechs Befunde. Entschieden: kein Rückbau des Tokens bei
+  FAILED/SKIPPED (klar warnen statt zurückrollen), Webhooks auf `onboarding-created` per Vorab-Prüfung
+  beim Deploy statt eigenem Ereignis. Behoben: Kommentar und Doku sagten, der nächste Lauf stelle den
+  neuen Link nach FAILED zu — er tut es nur bei fälligen Vorgängen; der Erinnerungslauf setzt seinen
+  Merker jetzt bedingt auf den gelesenen Token (sonst überschriebe eine gleichzeitige Erinnerung mit
+  dem alten Link den Merker des neuen); „Jetzt dran“ ohne Bearbeitungsrecht nur „Fragebogen-Link ist
+  abgelaufen“. Offen bis Tag 3/5: Handlung auf der Seite verdrahten.

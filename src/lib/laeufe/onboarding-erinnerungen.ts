@@ -143,9 +143,12 @@ export async function onboardingErinnerungenLauf(opts: LaufOptionen = {}): Promi
         // Merker bei SENT und SKIPPED, nicht bei FAILED (siehe Kopfkommentar).
         // Ohne diese Unterscheidung stuende nach einem SMTP-Ausfall eine Woche
         // lang „erinnert" im Vorgang, obwohl niemand etwas bekommen hat.
+        // Bedingt auf den gelesenen Token: Hat HR inzwischen einen neuen
+        // Fragebogen-Link gesendet (F11, `/fragebogen-link`), gehoert der
+        // Merker dieser Einladung — die Erinnerung trug den alten Link.
         if (merkerSetzen(mail)) {
-          await prisma.onboardingProcess.update({
-            where: { id: process.id },
+          await prisma.onboardingProcess.updateMany({
+            where: { id: process.id, token: process.token },
             data: { lastEmployeeReminderAt: now },
           });
         }

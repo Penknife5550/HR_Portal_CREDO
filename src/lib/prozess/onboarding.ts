@@ -520,8 +520,10 @@ function jetztDranBauen(
     case "fragebogen-link-abgelaufen": {
       const am = formatDatumDE(stand.tokenExpiresAt);
       // Neuer Link ueber `/fragebogen-link` (F11); gespeicherte Angaben bleiben.
+      // Ohne Bearbeitungsrecht nur der Zustand: „neuen senden" waere ein
+      // Auftrag, den die Rolle nicht ausfuehren kann (es gibt keinen Knopf).
       return mit({
-        satz: "Fragebogen-Link ist abgelaufen – neuen senden",
+        satz: rechte.bearbeiten ? "Fragebogen-Link ist abgelaufen – neuen senden" : "Fragebogen-Link ist abgelaufen",
         bei: "HR",
         unterzeile: `${fragebogenText(stand)}${am ? ` · abgelaufen am ${am}` : ""}`,
         aktion: "fragebogen-link-neu-senden",
