@@ -19,10 +19,10 @@ import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { OnboardingDetailAnsicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
 import { onboardingAufruf, type AufrufArt } from "@/app/(portal)/vorgaenge/onboarding/[id]/aufrufe";
-import { AKTION_TEXT, type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
+import { AKTION_TEXT, type DetailData, type SeitenRechte } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { toast } from "@/components/ui/toast";
 import { vorgangPfad } from "@/lib/adressen";
-import { NUR_LEITUNG_SATZ, onboardingPille, type OnboardingRechte } from "@/lib/prozess/onboarding";
+import { NUR_LEITUNG_SATZ, onboardingPille } from "@/lib/prozess/onboarding";
 import { axeVerstoesse } from "../hilfen/axe";
 import { onboardingRechte } from "../hilfen/onboarding-rechte";
 
@@ -47,16 +47,28 @@ jest.mock("@/components/ui/toast", () => ({ toast: { ok: jest.fn(), fehler: jest
 
 // Noch die bestehenden Reiter (eigene Tests). Ihre h3 steht unter einer h2.
 jest.mock("@/app/(portal)/vorgaenge/onboarding/[id]/reiter-fragebogen", () => ({
-  TabFragebogenDaten: () => <h2>Attrappe Fragebogen</h2>,
+  ReiterFragebogen: () => <h2>Attrappe Fragebogen</h2>,
 }));
 jest.mock("@/app/(portal)/vorgaenge/onboarding/[id]/reiter-dokumente", () => ({
   TabDocuments: () => <h2>Attrappe Dokumente</h2>,
 }));
 jest.mock("@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste", () => ({
-  TabChecklist: ({ abteilungenDialogOffen }: { abteilungenDialogOffen: boolean }) => (
+  ReiterCheckliste: ({
+    abteilungenDialogOffen,
+    editingNoteId,
+    setEditingNoteId,
+  }: {
+    abteilungenDialogOffen: boolean;
+    editingNoteId: string | null;
+    setEditingNoteId: (id: string | null) => void;
+  }) => (
     <div>
       <h2>Attrappe Checkliste</h2>
       {abteilungenDialogOffen && <p>Dialog Abteilungen offen</p>}
+      <button type="button" onClick={() => setEditingNoteId("c1")}>
+        Notiz öffnen
+      </button>
+      <p data-notiz-offen={editingNoteId ?? ""} />
     </div>
   ),
 }));
@@ -204,7 +216,7 @@ const LEITUNG = onboardingRechte("HR_LEITUNG");
 
 async function seite(
   teil: Record<string, unknown> = {},
-  { rechte = LEITUNG, tab }: { rechte?: OnboardingRechte; tab?: string } = {},
+  { rechte = LEITUNG, tab }: { rechte?: SeitenRechte; tab?: string } = {},
 ) {
   server.vorgang = vorgang(teil);
   window.history.replaceState(null, "", vorgangPfad("onboarding", ID, tab));
@@ -329,6 +341,15 @@ describe("Kopf und Reiter", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Zu den Dokumenten" }));
   });
 
+  it("ein offener Notizeditor schließt mit dem Reiter (sonst zöge er beim Zurückkehren den Fokus)", async () => {
+    await seite({}, { tab: "checkliste" });
+    fireEvent.click(screen.getByRole("button", { name: "Notiz öffnen" }));
+    expect(document.querySelector("[data-notiz-offen]")).toHaveAttribute("data-notiz-offen", "c1");
+    klick(screen.getByRole("tab", { name: "Übersicht" }));
+    klick(screen.getByRole("tab", { name: "Checkliste" }));
+    expect(document.querySelector("[data-notiz-offen]")).toHaveAttribute("data-notiz-offen", "");
+  });
+
   it("Ladefehler: Hinweis mit Weg zur Liste, „Onboarding“ als h1 nur für Screenreader", async () => {
     server.ladeAntwort = { status: 404, body: { error: "Vorgang nicht gefunden" } };
     render(<OnboardingDetailAnsicht vorgangId={ID} rechte={LEITUNG} />);
@@ -351,7 +372,7 @@ describe("Kopf und Reiter", () => {
 interface DialogFall {
   fall: string;
   teil: Record<string, unknown>;
-  rechte?: OnboardingRechte;
+  rechte?: SeitenRechte;
   ausloeser: { knopf: string } | { menue: string };
   titel: string;
   eingabe?: (dialog: HTMLElement) => void;

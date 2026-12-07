@@ -564,6 +564,7 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Onboarding Reiter-Zähler | Feinplan 3.3: Zähler je Reiter | Zahl nur am Reiter Dokumente | Der Baustein `Reiter` kennt nur eine Zahl; die Pille der Nachforderung (gelb/rot) wird zum Hinweis über den Reitern und zur Zeile „Nachweise“ in der Gruppe „Stand“. |
 | Onboarding Menü | Feinplan 3.3: Menü aus dem Adapter | dazu „JSON exportieren“ (Verweis) vor dem Absagen | Den Export bot die alte Seite an; er ist kein Schritt des Prozesses und gehört deshalb nicht in den Adapter. |
 | Ende der Leiste | `ENDE_NAME`: „Abgeschlossen“, „Abgebrochen“ | zusätzlich `ende: "abgesagt"` („Abgesagt“, Symbol `Ban`) | Ein abgesagtes Onboarding stand sonst als „Abgebrochen“ neben der Pille „Abgesagt“ (Befund Tag 2). |
+| Onboarding Checkliste | Feinplan 3.3: „Haken nur mit `CHECKLIST_ROLES`“ | dazu: Aufgaben mit `herkunft` nur `HR_EDIT_ROLES`, bei EXPIRED kein Haken | Genau die Sperren der Route (403 bzw. 409); sonst böte die Seite einen Knopf an, der immer scheitert. |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2195,6 +2196,33 @@ konnte). Die alte Detailansicht ist ersetzt, nicht neben ihr gebaut (F5: kein Sc
   verworfen (`mailVersand: null` des Modalitäten-Links praktisch nicht erreichbar).
 - Offen für Tag 4/5: Reiter Fragebogen und Checkliste neu, die beiden Nachweis-Kästen über den Reitern
   als Hinweise, Kurzleiste im Reiter Dokumente durch die Prozessleiste ersetzen.
+
+### 07.12.2026 – Onboarding, Tag 4 (Reiter Fragebogen und Checkliste)
+
+Auf `ux-onboarding-seite` (Tag 3 als `1c044af` gepusht; der Auftraggeber hat die Seite im Dev-Server
+angesehen: „viel besser als vorher“):
+- **Fragebogen** `ReiterFragebogen`: Gruppe „Fragebogen“ mit dem Stand der Spur und dem einen Knopf
+  „Daten bearbeiten …“ (nur Bearbeitungsrecht auf aktuellem Stand, gesperrt während des Ladens);
+  Erklärung des Arbeitnehmers als Gruppe (Zeitpunkt in deutscher Zeit), fehlt sie bei eingereichtem
+  Fragebogen, ein Hinweis; die zehn Abschnitte als Gruppen ohne Nummern und ohne Emojis (Kinder je eine
+  Zeile statt Tabelle, Straße/Hausnummer und PLZ/Ort zusammengefasst); Leerzustand „Noch keine Angaben“.
+  RV-Fristen-Karte und Bearbeiten-Dialog unverändert. Fortschrittsbalken und Status-Pille entfallen (Leiste
+  und Gruppe „Stand“ sagen es).
+- **Checkliste** `ReiterCheckliste`: Fortschritt als `progressbar`, Aufgaben als `Gruppe` je Kategorie
+  (`orderIndex` zuerst, gruppiert nach erstem Auftreten). Der Haken folgt der Route: nur `CHECKLIST_ROLES`
+  (neues Seitenrecht `abhaken`, `SeitenRechte` in `typen.ts` — der Adapter kennt die Checkliste nicht),
+  Aufgaben mit `herkunft` nur `HR_EDIT_ROLES`, bei abgesagtem Vorgang kein Haken (Notiz bleibt); ohne Recht
+  steht der Stand ohne Knopf. Die alte Seite bot den Haken jeder Rolle an und lief dann in 403/409.
+  Notiz-Knopf mit `aria-expanded`, Fokus nach „Abbrechen“/„Speichern“ zurück auf ihn. Farben aus Tokens
+  (`HAKEN_FARBEN`, im Test gerechnet). Die beiden Karten unverändert (Tag 7–9).
+- Entfernt, weil verwaist: `bausteine.tsx`, zwei Symbole, `formatDateTime`. Sperrklinke nachgezogen (Hex −8,
+  Palette −10, Inline-`<svg` −2).
+- Tests: `onboarding-reiter-checkliste.test.tsx` (16), `onboarding-reiter-fragebogen.test.tsx` (10); die
+  Karten-Tests laufen gegen den neuen Reiter (Schreibweisen „fällig …“, „33 %“).
+- Durchsicht (6 Agenten, drei Blickwinkel, Gegenprobe): einer bestätigt und behoben — ein offener
+  Notizeditor blieb beim Reiterwechsel offen und zog beim Zurückkehren den Fokus aus der Reiterleiste
+  (`autoFocus` beim Neueinhängen); er schließt jetzt mit dem Reiter (Seitentest). Zwei verworfen; den einen
+  (Ort der Erklärung fiel ohne Zeitpunkt weg, im Betrieb nicht erreichbar) trotzdem mitgenommen.
 
 ## 8. Branches und Commits
 

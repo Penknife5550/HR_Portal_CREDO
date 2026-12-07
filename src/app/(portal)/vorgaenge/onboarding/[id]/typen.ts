@@ -6,7 +6,7 @@
  * inhaltliche Aenderung.
  */
 
-import type { OnboardingAktion } from "@/lib/prozess/onboarding";
+import type { OnboardingAktion, OnboardingRechte } from "@/lib/prozess/onboarding";
 import type { AbteilungsUebersichtDaten, ErledigtVon, Fuehrungskraft } from "@/lib/abteilungsaufgaben";
 import type { UnterlagenUebersicht } from "@/lib/unterlagen";
 import type { FragebogenFortschritt } from "@/lib/fragebogen-steps";
@@ -458,6 +458,14 @@ export function reiterAusSuche(suche: string, darfBearbeiten = true): TabId | nu
  * Menuepunkts. Was einen Dialog oeffnet, endet auf „…“ (Regel des
  * Seitenkopfs). Die Musterseite der Prozessleiste liest dieselbe Tabelle.
  */
+/**
+ * Rechte der Seite: die des Adapters und dazu `abhaken` (`CHECKLIST_ROLES`,
+ * wie `PATCH …/checklist/[itemId]`) — der Adapter kennt die Checkliste nicht.
+ */
+export interface SeitenRechte extends OnboardingRechte {
+  abhaken: boolean;
+}
+
 export const AKTION_TEXT: Record<OnboardingAktion, string> = {
   "modalitaeten-link-senden": "Modalitäten-Link senden …",
   "modalitaeten-link-neu-senden": "Neuen Modalitäten-Link senden …",

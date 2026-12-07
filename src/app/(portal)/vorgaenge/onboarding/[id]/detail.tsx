@@ -75,9 +75,9 @@ import type { NachforderungDialogAnfrage } from "@/lib/unterlagen";
 import type { Meldung } from "./aufrufe";
 import { OnboardingDialog, type DialogArt } from "./dialoge";
 import { NachweisFristenWarnung, OffeneNachweiseKasten, offenePflichtnachweise } from "./nachweise";
-import { TabChecklist } from "./reiter-checkliste";
+import { ReiterCheckliste } from "./reiter-checkliste";
 import { TabDocuments } from "./reiter-dokumente";
-import { TabFragebogenDaten } from "./reiter-fragebogen";
+import { ReiterFragebogen } from "./reiter-fragebogen";
 import { ReiterModalitaeten } from "./reiter-modalitaeten";
 import { ReiterUebersicht } from "./reiter-uebersicht";
 import {
@@ -88,6 +88,7 @@ import {
   type ChecklistItemData,
   type DetailData,
   type FristAenderung,
+  type SeitenRechte,
   type TabId,
 } from "./typen";
 
@@ -144,7 +145,7 @@ interface DialogZustand {
 export interface OnboardingDetailAnsichtProps {
   vorgangId: string;
   /** Rechnet `page.tsx` aus `permissions.ts`. */
-  rechte: OnboardingRechte;
+  rechte: SeitenRechte;
 }
 
 export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailAnsichtProps) {
@@ -237,6 +238,11 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
   const reiterWechseln = useCallback(
     (wert: TabId) => {
       setReiter(wert);
+      // Ein offener Notizeditor schliesst mit dem Reiter: Beim Zurueckkehren
+      // haengt der Reiter neu ein, und das Feld (`autoFocus`) zoege den Fokus
+      // aus der Reiterleiste (Pfeiltasten landeten im Feld).
+      setEditingNoteId(null);
+      setChecklistNoteText("");
       window.history.replaceState(
         null,
         "",
@@ -619,11 +625,11 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
             />
           </ReiterInhalt>
           <ReiterInhalt wert="fragebogen">
-            <TabFragebogenDaten
+            <ReiterFragebogen
               data={vorgang}
-              onboardingId={vorgangId}
-              canEdit={darfBearbeiten}
-              onSaved={() => void laden()}
+              darfBearbeiten={handlungenFrei}
+              gesperrt={beschaeftigt}
+              onGespeichert={() => void laden()}
             />
           </ReiterInhalt>
           <ReiterInhalt wert="modalitaeten">
@@ -649,8 +655,11 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
             />
           </ReiterInhalt>
           <ReiterInhalt wert="checkliste">
-            <TabChecklist
+            <ReiterCheckliste
               checklistItems={checklistItems}
+              darfAbhaken={rechte.abhaken && !ladeFehler}
+              gesperrt={beschaeftigt}
+              vorgangAbgesagt={vorgang.status === "EXPIRED"}
               togglingItems={togglingItems}
               toggleChecklistItem={toggleChecklistItem}
               editingNoteId={editingNoteId}

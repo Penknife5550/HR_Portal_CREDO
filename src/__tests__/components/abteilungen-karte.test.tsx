@@ -84,7 +84,7 @@ import type {
   ChecklistItemData,
   OffboardingData,
 } from "@/app/(portal)/dashboard/offboarding/[id]/types";
-import { TabChecklist as OnboardingTabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
+import { ReiterCheckliste as OnboardingTabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
 import { type ChecklistItemData as OnboardingChecklistItem } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { NeuerAustrittModal } from "@/components/neuer-austritt-modal";
 import { ZUSATZ_TEXTE } from "@/components/ausstattung/aufgabe-zusatz";
@@ -1278,6 +1278,7 @@ describe("Onboarding: Tab Checkliste", () => {
     render(
       <OnboardingTabChecklist
         checklistItems={items}
+        darfAbhaken
         togglingItems={new Set()}
         toggleChecklistItem={jest.fn()}
         editingNoteId={null}
@@ -1314,7 +1315,7 @@ describe("Onboarding: Tab Checkliste", () => {
 
   it("„Fällig“ kommt aus faelligAm, auch ohne gespeicherte dueDate", () => {
     onboarding([onbAufgabe({ dueDate: null, faelligAm: "2027-07-24T00:00:00.000Z" })]);
-    expect(onbKarte("o1").textContent).toContain("Fällig: 24.07.2027");
+    expect(onbKarte("o1").textContent).toContain("fällig 24.07.2027");
   });
 
   it("Hinweis aus der Vorlage steht unter dem Titel", () => {
@@ -1452,7 +1453,7 @@ describe("Onboarding: Tab Checkliste", () => {
     );
     const fortschritt = document.querySelector('[data-fortschritt="checkliste"]') as HTMLElement;
     expect(fortschritt.textContent).toContain("1 von 3 Aufgaben erledigt");
-    expect(fortschritt.textContent).toContain("33%");
+    expect(fortschritt.textContent).toContain("33 %");
     expect((fortschritt.querySelector("[style]") as HTMLElement).style.width).toBe("33%");
 
     const weg = onbKarte("weg1");
@@ -1473,7 +1474,7 @@ describe("Onboarding: Tab Checkliste", () => {
     onboarding([onbAufgabe({ id: "weg", isCompleted: true, entfaelltAm: "2027-07-20T08:00:00.000Z" })]);
     const fortschritt = document.querySelector('[data-fortschritt="checkliste"]') as HTMLElement;
     expect(fortschritt.textContent).toContain("0 von 0 Aufgaben erledigt");
-    expect(fortschritt.textContent).toContain("0%");
+    expect(fortschritt.textContent).toContain("0 %");
   });
 
   it("„Eilt“ und die Bemerkung zur Position (nur HR, aus der Übersicht) unter der Aufgabe", () => {

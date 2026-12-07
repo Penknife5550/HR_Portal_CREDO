@@ -13,18 +13,19 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { ADMIN_ROLES, EXPORT_ROLES, HR_EDIT_ROLES } from "@/lib/permissions";
-import type { OnboardingRechte } from "@/lib/prozess/onboarding";
+import { ADMIN_ROLES, CHECKLIST_ROLES, EXPORT_ROLES, HR_EDIT_ROLES } from "@/lib/permissions";
 import { OnboardingDetailAnsicht } from "./detail";
+import type { SeitenRechte } from "./typen";
 
 export default async function OnboardingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   const { id } = await params;
-  const rechte: OnboardingRechte = {
+  const rechte: SeitenRechte = {
     bearbeiten: HR_EDIT_ROLES.includes(session.role),
     pruefenUndAbschliessen: ADMIN_ROLES.includes(session.role),
     exportieren: EXPORT_ROLES.includes(session.role),
+    abhaken: CHECKLIST_ROLES.includes(session.role),
   };
 
   return (

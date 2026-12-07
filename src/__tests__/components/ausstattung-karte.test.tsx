@@ -58,7 +58,7 @@ import { AufgabeZusatz, EntfaelltHaken, ZUSATZ_TEXTE, istEntfallen } from "@/com
 import { useState } from "react";
 import { OnboardingDetailAnsicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
 import { onboardingRechte } from "../hilfen/onboarding-rechte";
-import { TabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
+import { ReiterCheckliste as TabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
 import { type ChecklistItemData, type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { ausstattungAktionSchema } from "@/lib/validations/ausstattung";
 import {
@@ -1100,7 +1100,7 @@ describe("Detailseite: Reiter Checkliste", () => {
     // Gruppe „Stand“ der Uebersicht zaehlt ebenso ohne entfallene (eigener Test).
     const fortschritt = document.querySelector('[data-fortschritt="checkliste"]') as HTMLElement;
     expect(fortschritt.textContent).toContain("1 von 3 Aufgaben erledigt");
-    expect(fortschritt.textContent).toContain("33%");
+    expect(fortschritt.textContent).toContain("33 %");
     // Die Karte steht zwischen Fortschritt und Liste; die entfallene Aufgabe hat einen gesperrten Haken.
     expect(kartenEl()).not.toBeNull();
     const chemie = document.querySelector('[data-aufgabe="i-chemie"]') as HTMLElement;
@@ -1148,6 +1148,7 @@ describe("Reiter Checkliste ohne Vorlage: die erste Aufgabe entsteht aus einer A
     return (
       <TabChecklist
         checklistItems={items}
+        darfAbhaken
         togglingItems={new Set()}
         toggleChecklistItem={jest.fn()}
         editingNoteId={null}
