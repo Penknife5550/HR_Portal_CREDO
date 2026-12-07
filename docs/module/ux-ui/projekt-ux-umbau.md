@@ -542,7 +542,10 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Prototyp-Tag | „Kein Paket außer U0 startet ohne den Prototyp-Tag“ | gilt ab dem Pilot; U1 darf vorher | U1 ändert nur den Rahmen (Kopf, Breadcrumb, Adressen) und hängt an keiner der Fragen des Prototyp-Tags (E9, E11, E13). |
 | Prototyp-Tag, Pilot | wie oben | Tag 1–2 des Pilots (Regeln, Bausteine auf der Musterseite) vor V0, die Seite danach (P-F9) | Nichts davon sieht das Personalbüro; die Musterseite mit der Leiste ist der Klick-Dummy für V0. |
 | Prozessleiste: kompakt und klebend | „Sticky mit Kompaktmodus beim Scrollen und unter 640 px“ | unter 640 px kompakt, aber nicht klebend (P-F6) | Die Seiten des Vertragsendes sind kurz; der Nutzen zeigt sich erst im Onboarding. |
-| Prozessleiste: Zustände | erledigt, aktiv, parallel, kommend, blockiert, übersprungen, verzweigt, Schleife, abgebrochen/pausiert, Zeitachse | erledigt, aktiv, kommend, übersprungen, verzweigt (als Hinweis am Schritt), Ende abgeschlossen/abgebrochen | Nur was Vertragsende braucht; der Rest kommt mit dem Modul, das ihn braucht. |
+| Prozessleiste: Zustände | erledigt, aktiv, parallel, kommend, blockiert, übersprungen, verzweigt, Schleife, abgebrochen/pausiert, Zeitachse | erledigt, aktiv, kommend, übersprungen, verzweigt (als Hinweis am Schritt), Ende abgeschlossen/abgebrochen; seit Onboarding Tag 1 auch parallel (`parallelZu`) und Fortschritt am Schritt | Nur was die Module brauchen; der Rest kommt mit dem Modul, das ihn braucht. |
+| Rechte im Adapter (Onboarding, Tag 1) | Vertragsende: Adapter liefert Schlüssel, die Seite filtert nach Bearbeitungsrecht | Onboarding-Adapter nimmt `OnboardingRechte` (bearbeiten, prüfen/abschließen, exportieren) und bietet nur Erlaubtes an | F2: Die Sachbearbeitung sieht statt des Knopfs einen eigenen Satz („Prüfen und Abschließen: Personalleitung“) – den kann die Seite aus einem Schlüssel allein nicht bilden. |
+| „Neuen Modalitäten-Link senden …“ im Menü (Onboarding, Tag 1) | Feinplan 3.3: Menü je nach Lage | nur ohne gültigen Link | Mit gültigem Link und gleicher Adresse verwendet `/supervisor-link` ihn wieder (keine Mail, kein neuer Token); den Adresswechsel bietet die Gruppe „Führungskraft“ im Reiter Übersicht (Tag 3). |
+| Ablauf der Links im Onboarding-Adapter (Tag 1) | Feinplan 3.2: nur der Modalitäten-Link | beide Links; ein Modalitäten-Link ohne Ablaufdatum zählt als abgelaufen | So entscheiden die öffentlichen Gates (`validateMagicToken`, `validateSupervisorToken`). `vorgesetztenLinkAbgelaufen` in `onboarding-spuren.ts` (fehlendes Datum = gültig) bleibt für ihre Aufrufer unverändert; der Adapter hat eigene Funktionen. |
 | Reiter | – (Feinplan: Radix Tabs) | Radix Tabs, aber: ein Klick meldet einmal, Tab-Halt folgt der Auswahl, Bild-auf/-ab rollen die Seite | Radix meldet je Klick zweimal, merkt sich den zuletzt fokussierten Reiter und belegt Bild-auf/-ab – alle drei stören, sobald die Seite den Reiter in der Adresse führt. |
 | Prototyp-Tag, Pilot Tag 3 | Tag 3 (Bausteine und Seite) nach V0 | Bausteine Hinweis und Textfeld schon vor V0 (Entscheidung 06.10.2026) | Sie hängen an keiner Frage des Prototyp-Tags; die Seite bleibt dahinter. |
 | Hinweis: wann angesagt | „`role="alert"` nur, wenn der Hinweis NACH dem Laden neu erscheint“ | ausdrücklich über `ansagen` (nur bei `critical`) | Ob ein Hinweis neu ist, weiß nur die Seite; ein Baustein, der es aus dem ersten Zeichnen erriete, läge beim Wechsel des Reiters falsch. |
@@ -2092,6 +2095,27 @@ neuen Dateien tragen den Altbestand der geteilten Datei als Stand (etwa `symbole
 den folgenden Tagen des Umbaus. `npm run pruefen` grün; Durchsicht mit
 Gegenprüfung (16 Agenten) fand nur zwei veraltete Pfade in CLAUDE.md (nachgezogen). Bekannt und
 bewusst unverändert: `maskSensitive` (jetzt `bausteine.tsx`) war schon vorher ungenutzt.
+
+### 07.12.2026 – Onboarding, Tag 1 (Regeln)
+
+PR #22 (Tag 0) gemergt. Zweig `ux-onboarding-tag1`:
+- `prozess-stand.ts` additiv: `JetztDranBei` mit `PERSON` und `PERSON_UND_FUEHRUNGSKRAFT`, `parallelZu`,
+  `fortschritt`, `parallelAktiv`; `schrittKurzform` nennt zwei parallele Schritte („Schritte 2 und 3 von 6 ·
+  Fragebogen, Modalitäten“). Das Vertragsende bleibt unverändert (sein Test liest jetzt `BEI_NAME`).
+- Adapter `src/lib/prozess/onboarding.ts`: elf Lagen (`onboardingLage`), sechs Schritte, „Jetzt dran“, Menü,
+  Pille (`ONBOARDING_PILLE`, Feinplan 3.4), Rechte (Abschnitt 5). Abschluss erst nach der Prüfung, leere
+  Checkliste zählt als erledigt (Befund 5).
+- Übergänge der PATCH-Route in `src/lib/onboarding-status-wechsel.ts` (`statusWechselGesperrt`,
+  `NUR_LEITUNG_STATUS`, `istHrStatusWechsel`); die Route liest sie, Verhalten unverändert (ihre Tests grün).
+- `prozess-onboarding.test.ts`: jede Lage, EXPIRED aus jeder Lage, Altfall, Gegenprobe gegen PATCH,
+  `/supervisor-link`, `/abteilungen` und Export für vier Rollen, ein Ort je Handlung, Frist aus Wächter und
+  Dienstbeginn.
+- Durchsicht (11 Agenten, Befunde gegengeprüft): sechs bestätigt und behoben – abgelaufener
+  **Fragebogen-Link** (neue Lage, HR dran, kein toter Link zum Kopieren; offene Frage F11 im Feinplan),
+  Modalitäten-Link ohne Ablaufdatum gilt als abgelaufen (wie das Gate), „neu senden“ nicht bei gültigem Link,
+  CSV-Export ohne Bedingung, Abschluss bleibt bei Absage nach Abschluss erledigt, Fragebogen-Altfall
+  („in Bearbeitung“ statt „nicht begonnen“). Die Route hielt der Durchsicht ohne Befund stand.
+- `DetailData` um `tokenExpiresAt` und `lastEmployeeReminderAt` ergänzt (kamen schon per Spread).
 
 ## 8. Branches und Commits
 

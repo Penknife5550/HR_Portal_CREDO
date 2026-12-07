@@ -10,7 +10,10 @@
  * die Startseite fuettern. Ob eine Handlung als Knopf erscheint, entscheidet
  * die Seite (nur mit Bearbeitungsrecht).
  *
- * Bewusst nur die Zustaende, die das Pilotmodul braucht. „parallel",
+ * Bewusst nur die Zustaende, die die Module bisher brauchen. Das Onboarding
+ * hat „parallel" (`parallelZu`), den Stand einer Spur (`fortschritt`) und die
+ * Person als dritte Partei gebracht (docs/module/ux-ui/onboarding-feinplan.md,
+ * Abschnitt 3.1) — rein additiv, das Vertragsende bleibt unberuehrt.
  * „blockiert", „Schleife" und der Zeitachsen-Modus kommen mit dem Modul, das
  * sie braucht (docs/module/ux-ui/pilot-feinplan.md, Abschnitt 2).
  */
@@ -32,9 +35,18 @@ export interface ProzessSchritt {
   sonst?: string;
   /** Ein Klick auf den Schritt oeffnet diesen Reiter. Ohne Angabe ist der Schritt kein Knopf. */
   reiter?: string;
+  /**
+   * Schluessel des Nachbarschritts, der gleichzeitig laufen kann (Onboarding:
+   * Fragebogen und Modalitaeten). Immer GEGENSEITIG gesetzt. Ob die Leiste den
+   * Satz „… laufen parallel" schreibt, entscheidet sie selbst: nur, wenn
+   * BEIDE aktiv sind (`parallelAktiv`).
+   */
+  parallelZu?: string;
+  /** Stand innerhalb des Schritts, kurz: „7/10". */
+  fortschritt?: string;
 }
 
-export type JetztDranBei = "HR" | "FUEHRUNGSKRAFT";
+export type JetztDranBei = "HR" | "FUEHRUNGSKRAFT" | "PERSON" | "PERSON_UND_FUEHRUNGSKRAFT";
 
 /**
  * Anzeigename dessen, bei dem der naechste Schritt liegt. Die EINE Tabelle
@@ -44,6 +56,8 @@ export type JetztDranBei = "HR" | "FUEHRUNGSKRAFT";
 export const BEI_NAME: Record<JetztDranBei, string> = {
   HR: "HR",
   FUEHRUNGSKRAFT: "Führungskraft",
+  PERSON: "Person",
+  PERSON_UND_FUEHRUNGSKRAFT: "Person und Führungskraft",
 };
 
 export interface JetztDran<Aktion extends string = string> {
@@ -80,14 +94,42 @@ export const ENDE_NAME: Record<NonNullable<ProzessStand["ende"]>, string> = {
 };
 
 /**
+ * Die beiden Schritte, die gerade GLEICHZEITIG laufen: zwei aktive Schritte,
+ * die sich gegenseitig ueber `parallelZu` nennen, in der Reihenfolge der
+ * Leiste. Sonst `null` — ein einseitiges `parallelZu` oder ein zweiter aktiver
+ * Schritt ohne Bezug ist kein „parallel" (die Leiste schreibt den Satz nur
+ * dann, CLAUDE.md „Onboarding: zwei Spuren").
+ */
+export function parallelAktiv(stand: ProzessStand): [number, number] | null {
+  const schritte = stand.schritte;
+  for (let i = 0; i < schritte.length; i++) {
+    const a = schritte[i];
+    if (a.status !== "aktiv" || !a.parallelZu) continue;
+    const j = schritte.findIndex((b, k) => k > i && b.key === a.parallelZu);
+    if (j < 0) continue;
+    const b = schritte[j];
+    if (b.status === "aktiv" && b.parallelZu === a.key) return [i, j];
+  }
+  return null;
+}
+
+/**
  * „Schritt 4 von 5 · Vertrag" — die Kurzform der Leiste fuer schmale
- * Bildschirme und spaeter fuer Listen. Ohne aktiven Schritt das Ende
- * („Abgeschlossen", „Abgebrochen") oder "".
+ * Bildschirme und spaeter fuer Listen. Laufen zwei Schritte parallel
+ * (`parallelAktiv`), nennt sie beide: „Schritte 2 und 3 von 6 · Fragebogen,
+ * Modalitäten". Ohne aktiven Schritt das Ende („Abgeschlossen",
+ * „Abgebrochen") oder "".
  */
 export function schrittKurzform(stand: ProzessStand): string {
+  const gesamt = stand.schritte.length;
+  const parallel = parallelAktiv(stand);
+  if (parallel) {
+    const [i, j] = parallel;
+    return `Schritte ${i + 1} und ${j + 1} von ${gesamt} · ${stand.schritte[i].titel}, ${stand.schritte[j].titel}`;
+  }
   const index = stand.schritte.findIndex((s) => s.status === "aktiv");
   if (index >= 0) {
-    return `Schritt ${index + 1} von ${stand.schritte.length} · ${stand.schritte[index].titel}`;
+    return `Schritt ${index + 1} von ${gesamt} · ${stand.schritte[index].titel}`;
   }
   return stand.ende ? ENDE_NAME[stand.ende] : "";
 }

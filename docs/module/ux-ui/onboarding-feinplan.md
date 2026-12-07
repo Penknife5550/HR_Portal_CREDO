@@ -108,7 +108,8 @@ Sechs Schritte: **Einladung · Fragebogen ∥ Modalitäten · Prüfen · Checkli
 | Lage | Leiste | Jetzt dran | bei | Knopf (nur Bearbeitungsrecht) |
 |---|---|---|---|---|
 | Kein Modalitäten-Link, kein HR-Status | Fragebogen aktiv („x/10“), Modalitäten aktiv | „Modalitäten-Link an die Führungskraft senden“ · Unterzeile: Stand des Fragebogens | HR | **Modalitäten-Link senden …** (Dialog mit Adresse) |
-| Link abgelaufen, Modalitäten offen | wie oben | „Modalitäten-Link ist abgelaufen – neuen senden“ | HR | **Neuen Link senden …** (Rückfrage: der alte gilt nicht mehr) |
+| Link abgelaufen (oder ohne Ablaufdatum), Modalitäten offen | wie oben | „Modalitäten-Link ist abgelaufen – neuen senden“ | HR | **Neuen Link senden …** (Rückfrage: der alte gilt nicht mehr) |
+| Fragebogen offen, **Fragebogen-Link** abgelaufen (Tag 1, Befund der Durchsicht) | Fragebogen aktiv, „Link abgelaufen“ | „Fragebogen-Link ist abgelaufen“ · „… Ein neuer Link lässt sich nicht erzeugen – Vorgang absagen und neu anlegen“ | HR | – (keine Route erneuert den Link, F11; im Menü „Vorgang als abgesagt markieren …“) |
 | Link gültig, beide Spuren offen | beide aktiv, parallel | „Wartet auf Fragebogen und Modalitäten“ · „Fragebogen 7/10 · Modalitäten Schritt 2 von 5“ | Person und Führungskraft | – (Menü: „Fragebogen-Link kopieren“, „Modalitäten-Link kopieren“) |
 | nur der Fragebogen offen | Modalitäten erledigt, Fragebogen aktiv | „Wartet auf den Fragebogen“ · „seit n Tagen eingeladen, zuletzt erinnert am …“ | Person | – |
 | nur die Modalitäten offen | Fragebogen erledigt, Modalitäten aktiv | „Wartet auf die Modalitäten“ · „Link an … seit TT.MM.“ | Führungskraft | – |
@@ -209,6 +210,7 @@ dem Status allein (wie `vertragsendePille`).
 | Lage | Text der Pille | Ton |
 |---|---|---|
 | Kein Modalitäten-Link oder Link abgelaufen | Modalitäten-Link offen | info |
+| Fragebogen-Link abgelaufen | Fragebogen-Link abgelaufen | info |
 | beide Spuren offen | Wartet auf Person und Führungskraft | wait |
 | nur Fragebogen offen | Wartet auf Fragebogen | wait |
 | nur Modalitäten offen | Wartet auf Führungskraft | wait |
@@ -379,6 +381,12 @@ Belegt am 04.12.2026 (`detail-content.tsx`, Routen):
 | F8 | Nur den Dialog-Rahmen tauschen. |
 | F9 | Vorab als eigener Fix. |
 | F10 | **Abweichend von der Empfehlung:** Ausstattungs- und Abteilungskarte werden gleich mit neu gezeichnet, für Onboarding und Offboarding (2, Punkt 8). |
+
+**Offen seit Tag 1 (07.12.2026):**
+
+| # | Frage | Stand |
+|---|---|---|
+| F11 | **Fragebogen-Link erneuern?** Nach `MAGIC_LINK_EXPIRY_HOURS` (Standard 30 Tage) ist der Link der Person tot, der Erinnerungslauf schreibt nicht mehr, und keine Route erzeugt einen neuen (anders als beim Modalitäten-Link). Die neue Ansicht sagt es jetzt offen („Fragebogen-Link ist abgelaufen“, HR dran) und verweist auf Absagen und neu Anlegen; die alte Seite zeigte den Fall gar nicht. | Auftraggeber fragen. Ein Knopf „Neuen Fragebogen-Link senden …“ wäre Fachlogik (neue Route, Mail) und gehört nicht in diesen Umbau. |
 
 Die Tabelle darunter ist der Stand vor der Entscheidung.
 

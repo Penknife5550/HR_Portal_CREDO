@@ -10,7 +10,7 @@ import {
   CONTRACT_END_OFFBOARDING_AUS,
   CONTRACT_END_UEBERGAENGE,
 } from "@/lib/contract-end-status";
-import { schrittKurzform, type ProzessStand } from "@/lib/prozess/prozess-stand";
+import { BEI_NAME, schrittKurzform, type ProzessStand } from "@/lib/prozess/prozess-stand";
 import {
   ANFRAGE_NICHT_ZUGESTELLT_ZEILE,
   MAV_PILLE,
@@ -671,7 +671,9 @@ describe("Über alle Lagen", () => {
   });
 
   it("wer dran ist, sagen Pille, aktiver Schritt und „Jetzt dran“ übereinstimmend", () => {
-    const ZUSTAENDIG = { HR: "HR", FUEHRUNGSKRAFT: "Führungskraft" } as const;
+    // Seit dem Onboarding kennt `JetztDranBei` auch die Person; das Vertragsende
+    // nutzt nur HR und Führungskraft — `BEI_NAME` sind genau ihre Namen am Schritt.
+    const ZUSTAENDIG = BEI_NAME;
     for (const { lage, p, pille } of PROBEN) {
       const aktiv = p.schritte.filter((x) => x.status === "aktiv");
 
