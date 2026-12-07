@@ -25,6 +25,15 @@ import { statusAbgleichen, type StatusAbgleich } from "@/lib/onboarding-status-a
  */
 export class LinkGeaendert extends Error {}
 
+/** 409 von `/fragebogen-link`: Die Spur der Person ist zu (F11). */
+export const MELDUNG_FRAGEBOGEN_LINK_GESPERRT =
+  "Der Fragebogen ist bereits abgesendet oder der Vorgang geprüft, abgeschlossen oder abgesagt. " +
+  "Ein neuer Link ist nicht möglich.";
+
+/** 409, wenn das bedingte Update nichts trifft (Doppelklick, Abgabe dazwischen). */
+export const MELDUNG_GERADE_GEAENDERT =
+  "Der Vorgang wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.";
+
 function appUrl(): string {
   return process.env.APP_URL || "http://localhost:3000";
 }
@@ -189,6 +198,11 @@ export async function vorgesetztenLinkSetzen(
  * der Erinnerung (cron/reminders). Die Vorlage gruesst deshalb mit
  * `{{#vorname}}…{{/vorname}}`, nicht mit `{{mitarbeiter_name}}`: Das faellt im
  * Mailer auf die Adresse zurueck.
+ *
+ * `neuer_link` (F11): `"ja"`, wenn HR einen neuen Fragebogen-Link sendet
+ * (`POST /api/onboarding/[id]/fragebogen-link`) — die Vorlage sagt dann, dass
+ * der bisherige nicht mehr gilt. Zeichenkette wie alle Merker (`renderTemplate`
+ * kennt nur „nicht leer"); der Schluessel steht immer da.
  */
 export function einladungMailFelder(v: {
   id: string;
@@ -199,7 +213,7 @@ export function einladungMailFelder(v: {
   token: string;
   tokenExpiresAt: Date;
   organization: { name: string; mandantNumber: string };
-}): Record<string, string> {
+}, opts: { neuerLink?: boolean } = {}): Record<string, string> {
   const vorname = v.firstName?.trim() ?? "";
   const nachname = v.lastName?.trim() ?? "";
   return {
@@ -214,6 +228,7 @@ export function einladungMailFelder(v: {
     organization: v.organization.name,
     mandantNumber: v.organization.mandantNumber,
     tokenExpiresAt: v.tokenExpiresAt.toISOString(),
+    neuer_link: opts.neuerLink ? "ja" : "",
   };
 }
 

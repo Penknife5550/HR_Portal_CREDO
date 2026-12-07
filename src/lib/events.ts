@@ -691,6 +691,7 @@ export const EVENT_CATALOG: EventDefinition[] = [
       organization: "FES Minden",
       mandantNumber: "01",
       tokenExpiresAt: "2026-07-15T12:00:00.000Z",
+      neuer_link: "",
     },
     wired: true,
   },

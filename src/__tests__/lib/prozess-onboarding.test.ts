@@ -11,7 +11,7 @@
 import type { DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { TABS } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { ONBOARDING_ENDSTATUS, type AbteilungsZeile } from "@/lib/abteilungsaufgaben";
-import { istHrStatus, vorgesetzteAbgesendet } from "@/lib/onboarding-spuren";
+import { darfMitarbeiterSchreiben, istHrStatus, vorgesetzteAbgesendet } from "@/lib/onboarding-spuren";
 import {
   NUR_LEITUNG_STATUS,
   istHrStatusWechsel,
@@ -565,6 +565,9 @@ function routeNimmtAn(aktion: OnboardingAktion, s: OnboardingStand, rechte: Onbo
     case "modalitaeten-link-senden":
     case "modalitaeten-link-neu-senden":
       return rechte.bearbeiten && !istHrStatus(s.status) && !vorgesetzteAbgesendet(s);
+    // POST /api/onboarding/[id]/fragebogen-link: 409, sobald die Person nicht mehr schreiben darf.
+    case "fragebogen-link-neu-senden":
+      return rechte.bearbeiten && darfMitarbeiterSchreiben(s);
     // POST /api/onboarding/[id]/abteilungen: kein Endstatus, keine Versandsperre, jemand informierbar.
     case "abteilungen-informieren":
       return (
@@ -606,6 +609,9 @@ describe("Gegenprobe gegen die Routen", () => {
       const ohneGueltigen = !s.supervisorToken || modalitaetenLinkAbgelaufen(s, JETZT);
       const link = routeNimmtAn("modalitaeten-link-senden", s, LEITUNG) && ohneGueltigen;
       expect({ name, link: da.has("modalitaeten-link-senden") || da.has("modalitaeten-link-neu-senden") }).toEqual({ name, link });
+      // Neuer Fragebogen-Link (F11): angeboten genau dann, wenn die Route ihn annimmt.
+      const fb = routeNimmtAn("fragebogen-link-neu-senden", s, LEITUNG);
+      expect({ name, fb: da.has("fragebogen-link-neu-senden") }).toEqual({ name, fb });
     }
   });
 
@@ -663,6 +669,7 @@ describe("Menü", () => {
     const s = stand({ status: "IN_PROGRESS", ...LINK });
     expect(onboardingMenue(s, LEITUNG, JETZT)).toEqual([
       "fragebogen-link-kopieren",
+      "fragebogen-link-neu-senden",
       "modalitaeten-link-kopieren",
       "csv-export",
       "absagen",
@@ -748,19 +755,35 @@ describe("Frist und Dringlichkeit (nur aus vorhandenen Regeln)", () => {
 });
 
 describe("Befunde der Durchsicht (Tag 1)", () => {
-  it("Fragebogen-Link abgelaufen: HR ist dran, ohne Knopf, mit Ausweg im Satz; Pille sagt es", () => {
+  it("Fragebogen-Link abgelaufen: HR ist dran und sendet einen neuen (F11); Pille sagt es", () => {
     const s = stand({ status: "IN_PROGRESS", tokenExpiresAt: GESTERN, ...LINK, ...MOD_AB, fragebogenFortschritt: { position: 3, total: 10 } });
     const p = prozess(s);
     expect(p.jetztDran).toEqual({
       frist: "Dienstbeginn 15.01.2027 · in 39 Tagen",
-      satz: "Fragebogen-Link ist abgelaufen",
+      satz: "Fragebogen-Link ist abgelaufen – neuen senden",
       bei: "HR",
-      unterzeile:
-        "Fragebogen 3/10 · abgelaufen am 06.12.2026 · Ein neuer Link lässt sich nicht erzeugen – Vorgang absagen und neu anlegen",
+      unterzeile: "Fragebogen 3/10 · abgelaufen am 06.12.2026",
+      aktion: "fragebogen-link-neu-senden",
     });
     expect(p.schritte.find((x) => x.key === "fragebogen")).toMatchObject({ status: "aktiv", zustaendig: "HR", notiz: "Link abgelaufen" });
     expect(onboardingPille(s, JETZT)).toEqual({ text: "Fragebogen-Link abgelaufen", ton: "info" });
     expect(onboardingMenue(s, LEITUNG, JETZT)).toEqual(["csv-export", "absagen"]);
+  });
+
+  it("neuer Fragebogen-Link (F11): ohne Bearbeitungsrecht nur der Satz; nach der Abgabe und bei HR-Status nirgends", () => {
+    const abgelaufen = stand({ status: "IN_PROGRESS", tokenExpiresAt: GESTERN });
+    const ohne = prozess(abgelaufen, EINRICHTUNGSLEITUNG).jetztDran;
+    expect(ohne?.satz).toBe("Fragebogen-Link ist abgelaufen – neuen senden");
+    expect(ohne?.aktion).toBeUndefined();
+    expect(onboardingMenue(abgelaufen, EINRICHTUNGSLEITUNG, JETZT)).not.toContain("fragebogen-link-neu-senden");
+    for (const s of [
+      stand({ status: "SUBMITTED", ...FB_AB }),
+      stand({ status: "EXPIRED" }),
+      stand({ status: "IN_PROGRESS", personalData: { isComplete: true, currentStep: 9 } }),
+    ]) {
+      expect(prozess(s).jetztDran?.aktion).not.toBe("fragebogen-link-neu-senden");
+      expect(onboardingMenue(s, LEITUNG, JETZT)).not.toContain("fragebogen-link-neu-senden");
+    }
   });
 
   it("Fragebogen-Link abgelaufen ohne Modalitäten-Link: der Link der Führungskraft bleibt im Menü", () => {

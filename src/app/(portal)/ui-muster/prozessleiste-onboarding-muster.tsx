@@ -36,6 +36,7 @@ const SACHBEARBEITUNG: OnboardingRechte = { bearbeiten: true, pruefenUndAbschlie
 const AKTION_TEXT: Record<OnboardingAktion, string> = {
   "modalitaeten-link-senden": "Modalitäten-Link senden …",
   "modalitaeten-link-neu-senden": "Neuen Modalitäten-Link senden …",
+  "fragebogen-link-neu-senden": "Neuen Fragebogen-Link senden …",
   "fragebogen-link-kopieren": "Fragebogen-Link kopieren",
   "modalitaeten-link-kopieren": "Modalitäten-Link kopieren",
   pruefen: "Als geprüft markieren …",

@@ -109,7 +109,7 @@ Sechs Schritte: **Einladung · Fragebogen ∥ Modalitäten · Prüfen · Checkli
 |---|---|---|---|---|
 | Kein Modalitäten-Link, kein HR-Status | Fragebogen aktiv („x/10“), Modalitäten aktiv | „Modalitäten-Link an die Führungskraft senden“ · Unterzeile: Stand des Fragebogens | HR | **Modalitäten-Link senden …** (Dialog mit Adresse) |
 | Link abgelaufen (oder ohne Ablaufdatum), Modalitäten offen | wie oben | „Modalitäten-Link ist abgelaufen – neuen senden“ | HR | **Neuen Link senden …** (Rückfrage: der alte gilt nicht mehr) |
-| Fragebogen offen, **Fragebogen-Link** abgelaufen (Tag 1, Befund der Durchsicht) | Fragebogen aktiv, „Link abgelaufen“ | „Fragebogen-Link ist abgelaufen“ · „… Ein neuer Link lässt sich nicht erzeugen – Vorgang absagen und neu anlegen“ | HR | – (keine Route erneuert den Link, F11; im Menü „Vorgang als abgesagt markieren …“) |
+| Fragebogen offen, **Fragebogen-Link** abgelaufen (Tag 1, Befund der Durchsicht) | Fragebogen aktiv, „Link abgelaufen“ | „Fragebogen-Link ist abgelaufen – neuen senden“ · „Fragebogen 3/10 · abgelaufen am …“ | HR | „Neuen Fragebogen-Link senden …“ (F11, Schritt 2b, Abschnitt 11) |
 | Link gültig, beide Spuren offen | beide aktiv, parallel | „Wartet auf Fragebogen und Modalitäten“ · „Fragebogen 7/10 · Modalitäten Schritt 2 von 5“ | Person und Führungskraft | – (Menü: „Fragebogen-Link kopieren“, „Modalitäten-Link kopieren“) |
 | nur der Fragebogen offen | Modalitäten erledigt, Fragebogen aktiv | „Wartet auf den Fragebogen“ · „seit n Tagen eingeladen, zuletzt erinnert am …“ | Person | – |
 | nur die Modalitäten offen | Fragebogen erledigt, Modalitäten aktiv | „Wartet auf die Modalitäten“ · „Link an … seit TT.MM.“ | Führungskraft | – |
@@ -332,7 +332,9 @@ in `main` per Pull Request.
 
 ## 8. Deploy
 
-Kein Schema-Delta, keine Umgebungsvariable, keine Vorlage zurückzusetzen. Der Vorab-Fix kann mit dem
+Kein Schema-Delta, keine Umgebungsvariable. Eine Vorlage ist zurückzusetzen: `onboarding-created`
+(„Text auf Standard zurücksetzen“, Abschnitt 11 — sonst fehlt beim neuen Fragebogen-Link der Satz, dass
+der bisherige nicht mehr gilt). Der Vorab-Fix kann mit dem
 nächsten Deploy oder mit Tag 0 hinausgehen. Ablaufplan nach dem
 Muster von `deploy-ux-u5-2026-12.md` (Rückfall auf das Image davor, ohne Datenverlust). Vorher das
 Personalbüro mit dem Handbuch informieren; Rückmeldungen wie im Pilot.
@@ -387,7 +389,7 @@ Belegt am 04.12.2026 (`detail-content.tsx`, Routen):
 
 | # | Frage | Stand |
 |---|---|---|
-| F11 | **Fragebogen-Link erneuern?** Nach `MAGIC_LINK_EXPIRY_HOURS` (Standard 30 Tage) ist der Link der Person tot, der Erinnerungslauf schreibt nicht mehr, und keine Route erzeugt einen neuen (anders als beim Modalitäten-Link). Die neue Ansicht sagt es offen („Fragebogen-Link ist abgelaufen“, HR dran); die alte Seite zeigte den Fall gar nicht. | **Entschieden am 07.12.2026: HR darf einen neuen Link senden.** Das ist Fachlogik (Route, Mail) und wird ein **eigener kleiner Schritt vor Tag 5** (eigener PR, Abschnitt 11), damit Tag 5 den Knopf in „Jetzt dran“ nur noch einhängt. Bis dahin bleibt die Lage ohne Knopf. |
+| F11 | **Fragebogen-Link erneuern?** Nach `MAGIC_LINK_EXPIRY_HOURS` (Standard 30 Tage) ist der Link der Person tot, der Erinnerungslauf schreibt nicht mehr, und keine Route erzeugt einen neuen (anders als beim Modalitäten-Link). Die neue Ansicht sagt es offen („Fragebogen-Link ist abgelaufen“, HR dran); die alte Seite zeigte den Fall gar nicht. | **Entschieden am 07.12.2026: HR darf einen neuen Link senden.** Das ist Fachlogik (Route, Mail) und wird ein **eigener kleiner Schritt vor Tag 5** (eigener PR, Abschnitt 11), damit Tag 5 den Knopf in „Jetzt dran“ nur noch einhängt. Gebaut in Schritt 2b (Abschnitt 11). |
 
 Die Tabelle darunter ist der Stand vor der Entscheidung vom 04.12.2026.
 
@@ -404,23 +406,35 @@ Die Tabelle darunter ist der Stand vor der Entscheidung vom 04.12.2026.
 | F9 | **Notizen-Route absichern** (Rollenliste und `canAccessProcess`): vorab als eigener kleiner Fix, getrennt vom Umbau? | Ja, vorab. Es ist eine Sicherheitslücke (der n8n-Schlüssel liest die Notizen jeder Einstellung), kein Oberflächenthema. |
 | F10 | **Ausstattungs- und Abteilungskarte** im alten Aussehen in der neuen Seite lassen (sichtbar uneinheitlich, wie die Dokumente-Karten im Pilot)? | Ja. Sie werden mit dem Offboarding geteilt und bekommen ihren eigenen Schnitt. |
 
-## 11. Neuer Fragebogen-Link (F11, eigener Schritt vor Tag 5)
+## 11. Neuer Fragebogen-Link (F11, Schritt 2b)
 
-Vorschlag, Einzelheiten beim Bau mit dem Auftraggeber bestätigen:
+Entschieden am 07.12.2026: eigener Satz in der Einladung, immer an die hinterlegte Adresse, angeboten bei
+abgelaufenem Link in „Jetzt dran“ und bei gültigem im Menü. Gebaut auf dem Zweig
+`ux-onboarding-fragebogen-link`:
 
-- **Route** `POST /api/onboarding/[id]/fragebogen-link`: nur `HR_EDIT_ROLES` (403), `canAccessProcess`
-  (unbekannt und fremd = dieselbe 404), nur solange die Person schreiben darf (`darfMitarbeiterSchreiben`:
-  Fragebogen offen, kein HR-Status — sonst 409).
-- **Neuer Token** (`generateToken`, `getTokenExpiryDate`); der alte ist danach tot. Bedingtes `updateMany`
-  auf den gelesenen Token (gleichzeitiger zweiter Klick → 409). `lastEmployeeReminderAt` zurück auf `null`,
-  damit der Erinnerungslauf wieder greift. AuditLog im selben Commit, ohne Token.
-- **Mail** über `triggerWebhooks("onboarding-created", einladungMailFelder(…))` — dieselbe Einladung wie beim
-  Anlegen, an die hinterlegte Adresse; nach dem Commit, Ergebnis als `mailVersand` in der Antwort
-  (Fehlschlag rollt nichts zurück, wie beim Anlegen). Offen: eigener Merker „neuer Link“ im Text (dann
-  „Text auf Standard zurücksetzen“ beim Deploy) oder unveränderte Vorlage.
-- **Adapter:** In der Lage „Fragebogen-Link abgelaufen“ wird `fragebogen-link-neu-senden` die Handlung von
-  „Jetzt dran“ (Satz „Fragebogen-Link ist abgelaufen – neuen senden“); Rückfrage im Dialog. Ob die
-  Handlung auch bei gültigem Link im Menü steht (etwa nach einer verlorenen Mail), entscheidet der
-  Auftraggeber; die Gegenprobe gegen die Route wird um sie erweitert.
-- Offen außerdem: ob eine **geänderte Adresse** der Person dabei möglich sein soll (heute nur beim Anlegen;
-  dann Freigabeliste wie beim Modalitäten-Link).
+- **Route** `POST /api/onboarding/[id]/fragebogen-link` (kein Body): nur `HR_EDIT_ROLES` (403),
+  `canAccessProcess` (unbekannt und fremd = dieselbe 404), nur solange `darfMitarbeiterSchreiben` gilt
+  (Fragebogen offen, auch nicht im Altfall `isComplete`, kein HR-Status — sonst 409
+  `MELDUNG_FRAGEBOGEN_LINK_GESPERRT`).
+- **Neuer Token** (`generateToken`, `getTokenExpiryDate`), der alte ist tot: bedingtes `updateMany` auf
+  den gelesenen Token und die offene Spur (trifft es nichts: 409 `MELDUNG_GERADE_GEAENDERT`, keine Mail).
+  Gespeicherte Angaben hängen am Vorgang und bleiben. Status unberührt. AuditLog `FRAGEBOGEN_LINK_NEU`
+  im selben Commit (`warAbgelaufen`, `gueltigBis` — kein Token, keine Adresse).
+- **Erinnerung:** abweichend vom Vorschlag `lastEmployeeReminderAt` = jetzt statt `null` — aber erst nach
+  dem Versand und nur bei SENT/SKIPPED (dieselbe Regel wie der Lauf, `merkerSetzen`), bedingt auf den
+  neuen Token. Der Anker des Laufs (`invitedAt`) ist bei einem abgelaufenen Link längst alt; mit `null` käme
+  die erste Erinnerung schon am nächsten Morgen. So zählt die zugestellte Einladung als Kontakt; scheitert
+  die Mail, stellt der nächste Lauf den neuen Link zu.
+- **Mail** nach dem Commit über `triggerWebhooks("onboarding-created", einladungMailFelder(…, { neuerLink:
+  true }))` an die hinterlegte Adresse; Name aus dem Fragebogen vor dem am Vorgang (wie im
+  Erinnerungslauf). Merker `neuer_link` (`"ja"`/`""`, Schlüssel immer da): Kasten „Neuer Link: Ihr bisheriger
+  Link zum Personalfragebogen gilt nicht mehr … Was Sie schon eingetragen haben, bleibt gespeichert.“
+  Antwort 201 `{ data: { tokenExpiresAt, mailVersand } }`; ein Fehlschlag rollt nichts zurück (HR kopiert
+  den Link dann aus dem Menü).
+- **Adapter:** Handlung `fragebogen-link-neu-senden` (Recht `bearbeiten`). Lage „Fragebogen-Link
+  abgelaufen“: „Jetzt dran“ „Fragebogen-Link ist abgelaufen – neuen senden“ mit dem Knopf; mit gültigem
+  Link steht sie im Menü hinter „kopieren“. Die Gegenprobe prüft beides gegen die Route.
+- **Oberfläche:** Knopf, Menüpunkt und Rückfrage („Der bisherige Link wird ungültig. Gespeicherte Angaben
+  bleiben.“) kommen mit der Seite (Tage 3 und 5).
+- **Deploy:** „Text auf Standard zurücksetzen“ für `onboarding-created`, sonst fehlt der Kasten (die
+  gespeicherte Vorlage kennt `{{#neuer_link}}` nicht; die Einladung beim Anlegen bleibt gleich).
