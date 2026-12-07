@@ -9,6 +9,7 @@ import { Leerzustand } from "@/components/ui/leerzustand";
 import { STATUS_TOENE, Statuspille, type StatusTon } from "@/components/ui/statuspille";
 import { Textverweis } from "@/components/ui/textverweis";
 import { DialogMuster, LadeMuster, MusterKopf, SegmentMuster, ToastMuster } from "./dialog-muster";
+import { OnboardingLeisteMuster } from "./prozessleiste-onboarding-muster";
 import { ProzessleisteMuster } from "./prozessleiste-muster";
 import { ReiterMuster } from "./reiter-muster";
 import { HinweisMuster } from "./hinweis-muster";
@@ -190,6 +191,22 @@ export default async function UiMusterPage() {
             </p>
           </div>
           <ProzessleisteMuster />
+        </section>
+
+        <section aria-labelledby="muster-prozessleiste-parallel" className="space-y-2">
+          <div className="px-1">
+            <h2
+              id="muster-prozessleiste-parallel"
+              className="font-heading text-2xs font-semibold uppercase tracking-label text-ink-2"
+            >
+              Prozessleiste mit parallelen Schritten
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-2">
+              Die Lagen kommen aus dem Onboarding: zwei Spuren laufen parallel, ein Schritt zeigt seinen Fortschritt.
+              Die erste Leiste kann beim Rollen als Kompaktzeile oben kleben.
+            </p>
+          </div>
+          <OnboardingLeisteMuster />
         </section>
 
         <section aria-labelledby="muster-reiter" className="space-y-2">
