@@ -21,10 +21,8 @@
  * @testing-library/jest-dom.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import {
-  AblaufAbzeichen,
-  fristAenderungUebernehmen,
-} from "@/app/(portal)/dashboard/[id]/detail-content";
+import { AblaufAbzeichen } from "@/app/(portal)/vorgaenge/onboarding/[id]/nachweise";
+import { fristAenderungUebernehmen } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -1,7 +1,7 @@
 /**
  * Ausstattung & Zugänge unter einem Checklistenpunkt im Portal (Feinplan S16,
  * Mockup 6.3) — die Bausteine, die der Reiter Checkliste
- * (src/app/(portal)/dashboard/[id]/detail-content.tsx, `TabChecklist`) nur
+ * (src/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste.tsx, `TabChecklist`) nur
  * einbindet:
  *
  *   AufgabeZusatz   unter einer Aufgabe: „Entfällt“ (von HR gestrichen, F2),

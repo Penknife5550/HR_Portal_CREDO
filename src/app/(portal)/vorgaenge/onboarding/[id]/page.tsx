@@ -1,11 +1,10 @@
 /**
- * Duenne Seiten-Datei (UX-Umbau U1): Die Adresse ist neu, der Inhalt liegt
- * weiter unter `src/app/(portal)/dashboard/` und zieht erst mit dem Umbau des
- * Moduls um (U4) — siehe docs/module/ux-ui/u1-feinplan.md, 3.2.
+ * Duenne Seiten-Datei. Die Ansicht liegt seit Tag 0 des Feinplans Onboarding
+ * (docs/module/ux-ui/onboarding-feinplan.md) daneben, je Reiter eine Datei.
  */
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { DetailContent } from "@/app/(portal)/dashboard/[id]/detail-content";
+import { DetailContent } from "./detail";
 
 export default async function OnboardingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();

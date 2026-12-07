@@ -46,12 +46,8 @@
  * (jest.config.ts bleibt global auf "node"), ohne @testing-library/jest-dom.
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import {
-  NachweisFristenWarnung,
-  OffeneNachweiseKasten,
-  verlaengerungVorauswahl,
-  type DetailData,
-} from "@/app/(portal)/dashboard/[id]/detail-content";
+import { NachweisFristenWarnung, OffeneNachweiseKasten, verlaengerungVorauswahl } from "@/app/(portal)/vorgaenge/onboarding/[id]/nachweise";
+import { type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { NachforderungDialog } from "@/components/unterlagen/nachforderung-dialog";
 import { documentTypeLabel } from "@/lib/required-documents";
 import {

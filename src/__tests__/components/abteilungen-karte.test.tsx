@@ -84,11 +84,9 @@ import type {
   ChecklistItemData,
   OffboardingData,
 } from "@/app/(portal)/dashboard/offboarding/[id]/types";
-import {
-  TabChecklist as OnboardingTabChecklist,
-  TabOverview as OnboardingTabOverview,
-  type ChecklistItemData as OnboardingChecklistItem,
-} from "@/app/(portal)/dashboard/[id]/detail-content";
+import { TabChecklist as OnboardingTabChecklist } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste";
+import { TabOverview as OnboardingTabOverview } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-uebersicht";
+import { type ChecklistItemData as OnboardingChecklistItem } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { NeuerAustrittModal } from "@/components/neuer-austritt-modal";
 import { ZUSATZ_TEXTE } from "@/components/ausstattung/aufgabe-zusatz";
 import { ABSAGE_TEXTE } from "@/components/ausstattung/absage-block";

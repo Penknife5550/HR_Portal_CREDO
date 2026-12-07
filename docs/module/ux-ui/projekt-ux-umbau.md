@@ -518,6 +518,7 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Emojis | U0: „Emojis aus Navigation und BEM-Bannern entfernen“ | Navigation → U1, BEM-Banner → U4 (BEM) | Beides gehört zu Dateien, die diese Pakete ohnehin umbauen; U0 fasst keine bestehende Seite an. |
 | U0 zusätzlich | – | Kontrasttest, Musterseite, `cn()` mit eigenen Größen-Tokens | siehe Feinplan, Abschnitt 5 und 3.3 |
 | Sperrklinke | – (nicht im Plan) | Test auf `main`, je Datei, ohne Kommentare | Fachpakete entstehen auf `main`; nur dort verhindert sie neue Altmuster. |
+| Sperrklinke bei der Teilung (Onboarding, Tag 0, 04.12.2026) | neue Dateien mit Stand 0 | die elf Dateien aus `detail-content.tsx` tragen deren Altbestand als Stand, Summe je Muster unverändert | Eine Datei lässt sich nicht teilen, ohne ihren Bestand mitzunehmen; die Stände sinken mit den Umbautagen 3–9. |
 | Zahlen der Altmuster | 28 `confirm()`, 47 `toLocaleDateString`, 27 Überlagerungen, 146 Inline-SVG | 30 / 72 / 29 / 150 (gemessen 01.10.2026, ohne Kommentare, alle `.ts`/`.tsx`) | Der Plan zählte nur `.tsx`. Echter Zuwachs seit dem 24.09.: +2 `confirm()`, +2 Überlagerungen, +4 SVG, +11 Hex-Farben; `toLocaleDateString` unverändert. Die frühere Erklärung „5 neue confirm(), 27 neue toLocaleDateString“ war ein Zählartefakt. |
 | Varianten der Bausteine | – (Feinplan: `class-variance-authority`) | exportierte Tabellen (`BUTTON_FARBEN`, `STATUS_TOENE`) | Kontrasttest und Musterseite müssen Schlüssel und Klassen lesen; `cva` gäbe nur eine Funktion heraus. |
 | Hover des kritischen Knopfs | – | eigenes Flächen-Token `critical-hover` | Ein Filter (`brightness`) dunkelt auch die Schrift ab und senkt den Kontrast. |
@@ -2076,6 +2077,21 @@ Vom 07./08.12. vorgezogen, nach dem Ablaufplan `deploy-ux-u5-2026-12.md`, erfolg
 `3742dca`, Image `5650fab6544a`, kein Schema-Delta (Vorschau und Start „bereits deckungsgleich“),
 Stillstand rund 2 Minuten, Sicherung `vor-deploy-ux-u5-manuell.sql`. Rückfall-Etikett
 `hr-portal-app:7d595e5` = `ab4327b364fe`. HR per Mail informiert, Handbuch als PDF.
+
+### 04.12.2026 – Onboarding: Feinplan freigegeben, Vorab-Fix, Tag 0 (Teilung)
+
+Feinplan `onboarding-feinplan.md` mit den Entscheidungen F1–F10 (PR #20). Vorab-Fix (PR #21): Notizen-Route
+mit `PORTAL_ROLES` und `canAccessProcess`, Prüfen/Abschließen serverseitig nur `ADMIN_ROLES`.
+Tag 0 (Zweig `ux-onboarding-teilung`): `dashboard/[id]/detail-content.tsx` (4.198 Zeilen) per Skript in
+elf Dateien neben der Seite `vorgaenge/onboarding/[id]/` geteilt, die drei Nachbardateien per `git mv`
+mitgenommen. Beleg: Alle 3.866 nicht leeren Code-Zeilen stehen als Multimenge unverändert in den neuen
+Dateien; neu sind nur Kopfkommentare, Importe und `export` vor 25 Deklarationen. Sperrklinke neu
+geschrieben, Summe je Muster gleich (1, 20, 69, 10). **Bewusste Ausnahme von „neue Dateien Stand 0“:** Die
+neuen Dateien tragen den Altbestand der geteilten Datei als Stand (etwa `symbole.tsx` 8 Inline-`<svg`,
+`reiter-dokumente.tsx` 31 Palettenklassen) — anders lässt sich eine Datei nicht teilen; die Stände sinken mit
+den folgenden Tagen des Umbaus. `npm run pruefen` grün; Durchsicht mit
+Gegenprüfung (16 Agenten) fand nur zwei veraltete Pfade in CLAUDE.md (nachgezogen). Bekannt und
+bewusst unverändert: `maskSensitive` (jetzt `bausteine.tsx`) war schon vorher ungenutzt.
 
 ## 8. Branches und Commits
 

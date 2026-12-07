@@ -5,7 +5,7 @@
 /**
  * `ProcessWorkflowStepper` — mehrere gleichzeitig aktive Schritte (Paket 2).
  *
- * Die Komponente ist GETEILT: Onboarding (`dashboard/[id]/detail-content.tsx`)
+ * Die Komponente ist GETEILT: Onboarding (`vorgaenge/onboarding/[id]/reiter-uebersicht.tsx`)
  * und Offboarding (`dashboard/offboarding/[id]/tabs/tab-overview.tsx`) rendern
  * dieselbe. Deshalb steht hier an erster Stelle der Nachweis, dass der
  * EIN-SCHRITT-PFAD unveraendert bleibt — daran haengt `abteilungen-karte.test.tsx`
@@ -27,7 +27,7 @@ import {
   onboardingWorkflowSchritte,
   type SchritteStand,
   type SchrittAktionen,
-} from "@/app/(portal)/dashboard/[id]/uebersicht-schritte";
+} from "@/app/(portal)/vorgaenge/onboarding/[id]/uebersicht-schritte";
 import {
   abteilungsZeilenBauen,
   onboardingVersandSperre,

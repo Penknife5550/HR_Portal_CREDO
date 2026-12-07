@@ -76,7 +76,7 @@ describe("bezugAusModul (Dokumentenpaket)", () => {
 
   it("jedes URL-Segment der Schnittstelle hat eine Detailseite, die das Protokoll einbindet", () => {
     const seite: Record<string, string> = {
-      onboarding: "src/app/(portal)/dashboard/[id]/detail-content.tsx",
+      onboarding: "src/app/(portal)/vorgaenge/onboarding/[id]/detail.tsx",
       offboarding: "src/app/(portal)/dashboard/offboarding/[id]/offboarding-detail-content.tsx",
       "civil-service": "src/app/(portal)/dashboard/civil-service/[id]/civil-service-detail-content.tsx",
       "contract-end": "src/app/(portal)/vorgaenge/vertragsende/[id]/detail.tsx",
