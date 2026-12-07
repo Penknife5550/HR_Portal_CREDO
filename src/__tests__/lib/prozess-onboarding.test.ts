@@ -475,7 +475,7 @@ describe("Checkliste und Abschluss", () => {
 describe("Abgesagt (EXPIRED) aus jeder Lage", () => {
   it.each(ABGESAGT_PROBEN.map((p) => [p.name, p] as const))("%s", (_name, { s }) => {
     const p = prozess(s);
-    expect(p.ende).toBe("abgebrochen");
+    expect(p.ende).toBe("abgesagt");
     expect(p.jetztDran).toBeNull();
     expect(p.schritte.some((x) => x.status === "aktiv")).toBe(false);
     expect(p.schritte.some((x) => x.status === "uebersprungen")).toBe(false);
@@ -803,7 +803,7 @@ describe("Befunde der Durchsicht (Tag 1)", () => {
     const p = prozess(s);
     expect(status(p)).toMatchObject({ pruefen: "erledigt", checkliste: "erledigt", abschluss: "erledigt" });
     expect(p.schritte[5].datum).toBe(GESTERN);
-    expect(p.ende).toBe("abgebrochen");
+    expect(p.ende).toBe("abgesagt");
   });
 
   it("Fragebogen begonnen, Schritt nicht mehr in der Vorlage (Position 0): „in Bearbeitung“ mit Titel", () => {

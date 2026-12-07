@@ -560,6 +560,10 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Handlungen nach einer Handlung | – | gesperrt (`aria-disabled`), bis der neue Stand da ist; nach gescheitertem Neuladen gesperrt mit Hinweis „Die Ansicht ist nicht aktuell“ | Auf dem alten Stand schickte ein zweiter Klick z. B. eine zweite Anfrage (Codereview). |
 | Neuer Baustein | – | `Textverweis` (`src/components/ui/textverweis.tsx`) | Die Klassen eines Textverweises standen doppelt (Dialog, Schalter) und liefen auseinander (Codereview). |
 | Testdaten-Skript | Feinplan Tag 5: „Testdaten je Status (Skript)“ | `scripts/vertragsende-testdaten.js`, zehn Lagen inkl. abgelaufenem Link, Entfristungsrisiko, DokuBit-Änderung | Lage 10 (DokuBit-Merker bei „Angelegt“) kommt im Betrieb so nicht vor; sie zeigt Hinweis und Überschreitung zusammen. |
+| Onboarding Tag 3 | Feinplan 6: Handlungen und Dialoge an Tag 5 | Dialoge (Modalitäten-Link senden/neu senden, neuer Fragebogen-Link, Prüfen, Absagen) und `?tab=` schon an Tag 3 | Ohne sie hätte die neue Seite die alte nicht ersetzen können; die alte Übersicht (Stepper) ist entfallen. Tag 5 bleibt: Nachweis-Kästen als Hinweise, Sperre nach Handlungen prüfen. |
+| Onboarding Reiter-Zähler | Feinplan 3.3: Zähler je Reiter | Zahl nur am Reiter Dokumente | Der Baustein `Reiter` kennt nur eine Zahl; die Pille der Nachforderung (gelb/rot) wird zum Hinweis über den Reitern und zur Zeile „Nachweise“ in der Gruppe „Stand“. |
+| Onboarding Menü | Feinplan 3.3: Menü aus dem Adapter | dazu „JSON exportieren“ (Verweis) vor dem Absagen | Den Export bot die alte Seite an; er ist kein Schritt des Prozesses und gehört deshalb nicht in den Adapter. |
+| Ende der Leiste | `ENDE_NAME`: „Abgeschlossen“, „Abgebrochen“ | zusätzlich `ende: "abgesagt"` („Abgesagt“, Symbol `Ban`) | Ein abgesagtes Onboarding stand sonst als „Abgebrochen“ neben der Pille „Abgesagt“ (Befund Tag 2). |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2151,6 +2155,46 @@ Test und Musterseite:
   wird gesetzt und beim Zurückrollen mit der Zeile wieder entfernt.
 - Für Tag 3 vermerkt: Ein abgesagter Vorgang zeigt am Ende der Leiste „Abgebrochen“ (`ENDE_NAME`), die
   Pille „Abgesagt“ (F6) – das Wort am Ende braucht dort einen eigenen Text.
+
+### 07.12.2026 – Onboarding, Tag 3 (Seite: Kopf, Leiste, Hinweise, Übersicht, Modalitäten)
+
+Zweig `ux-onboarding-seite` (Tag 3 bis 5 gemeinsam, PR erst, wenn die neue Seite alles kann, was die alte
+konnte). Die alte Detailansicht ist ersetzt, nicht neben ihr gebaut (F5: kein Schalter):
+- **Seite** `detail.tsx` nach dem Muster des Vertragsendes: Seitenkopf (Name als einzige `h1`, Unterzeile
+  „Einrichtung · Arbeitsort … · Nummer · Dienstbeginn …“, Pille aus `onboardingPille`), Menü aus
+  `onboardingMenue` (ohne Bearbeitungsrecht nur Verweise: CSV, JSON), `Prozessleiste klebend`, Reiter mit
+  deutschen Namen in der Adresse (`?tab=`, alte englische Namen gelten weiter; „Vorgesetzter“ heißt
+  „Modalitäten“). Laden, Sperre und Fokus wie beim Vertragsende (`handlungenFrei`, `beschaeftigt`,
+  `ladeNr`, Seitentitel als Ersatzziel). Rechte rechnet `page.tsx` (`OnboardingRechte`).
+- **Hinweise** `src/lib/prozess/onboarding-hinweise.ts` (rein, getestet): Nachforderung (gelb → info,
+  rot → wait), Wächter der Abteilungsaufgaben (critical), offener Nachtrag (info), Absage an informierte
+  Stellen (wait, nur EXPIRED); je mit Knopf zum Reiter.
+- **Übersicht** `ReiterUebersicht`: Gruppen Person (mit Arbeitsort), Führungskraft (einziger Knopf „An
+  andere Adresse senden …“ nur bei gültigem Link), Stand (ersetzt die vier Kacheln), Notizen (Fehler jetzt
+  als Toast, bisher verschluckt). **Modalitäten** `ReiterModalitaeten` in vier Gruppen, Leerzustand,
+  Ausstattungskarte darunter.
+- **Dialoge** `dialoge.tsx` + `aufrufe.ts` schon heute (Abweichung, Abschnitt 5): Modalitäten-Link senden
+  bzw. an andere Adresse, neuer Fragebogen-Link (Rückfrage „Der bisherige wird sofort ungültig – auch wenn
+  die Person gerade ausfüllt“; bei FAILED/SKIPPED Meldung „Link kopieren und selbst weitergeben“, Entscheid
+  07.12.2026), Prüfen (nennt offene Pflichtnachweise), Absagen; Abschließen über den bestehenden
+  `AbschlussDialog`; „Abteilungen informieren …“ wechselt in die Checkliste und öffnet dort den Dialog.
+- `ende: "abgesagt"` in `ProzessStand` und Prozessleiste (Befund Tag 2).
+- Entfernt, weil verwaist: Stepper-Schritte und Spuren-Chips aus `uebersicht-schritte.ts` (nur die
+  Kurzleiste des Reiters Dokumente bleibt bis Tag 5), `Card`, `SpurenChips`, `StatusMiniCard`, zwei Symbole,
+  `LinkMeldung`; ihre Tests. Sperrklinke nachgezogen (Hex −6, Palette −5, Inline-`<svg` −3,
+  `toLocale…` −1).
+- Tests: Seitentest `onboarding-detail.test.tsx` (jede Rückfrage schickt denselben Aufruf wie
+  `onboardingAufruf`, Rechte, `?tab=`, axe), `onboarding-reiter-uebersicht.test.tsx`,
+  `prozess-onboarding-hinweise.test.ts`, Helfer `onboardingRechte` gegen `permissions.ts` gehalten; die
+  Tests der Karten (Abschluss, Ausgaben, Ausstattung, Nachforderung) laufen jetzt gegen die neue Seite.
+- Durchsicht (9 Agenten, vier Blickwinkel, jeder Befund gegengeprüft): drei bestätigt und behoben — lesende
+  Rollen konnten Fragebogen- und Modalitäten-Link nicht mehr kopieren (die alte Seite bot es allen; jetzt
+  im Menü auf aktuellem Stand, ohne Bearbeitungsrecht); der Knopf „Zur Checkliste“/„Zu den Dokumenten“ eines
+  Hinweises verschwand mit dem Klick und der Fokus fiel auf `body` (bleibt jetzt stehen); der Titel des
+  Wächters behauptete „weiß noch nicht Bescheid“ auch bei nur offenem Nachtrag (Titel jetzt je Lage). Zwei
+  verworfen (`mailVersand: null` des Modalitäten-Links praktisch nicht erreichbar).
+- Offen für Tag 4/5: Reiter Fragebogen und Checkliste neu, die beiden Nachweis-Kästen über den Reitern
+  als Hinweise, Kurzleiste im Reiter Dokumente durch die Prozessleiste ersetzen.
 
 ## 8. Branches und Commits
 

@@ -36,7 +36,8 @@ import {
   austrittAbschlussSenden,
   type AbschlussDialogProps,
 } from "@/components/ausstattung/abschluss-dialog";
-import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { OnboardingDetailAnsicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { onboardingRechte } from "../hilfen/onboarding-rechte";
 import { type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import {
   KOPF_ID,
@@ -59,6 +60,7 @@ jest.mock("next/link", () => ({
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   usePathname: () => "/dashboard/onb-1",
 }));
 
@@ -309,12 +311,12 @@ describe("Detailseite: „Vorgang abschließen“ mit Rückfrage", () => {
       { status: 200, json: { id: VORGANG, status: "COMPLETED" } },
     ]);
     await act(async () => {
-      render(<DetailContent onboardingId={VORGANG} user={USER} />);
+      render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(USER.role)} />);
     });
-    await screen.findAllByText("2027-GYM-003");
+    await screen.findAllByText(/2027-GYM-003/);
 
     // Der Knopf im Kopf oeffnet nur den Dialog — noch kein Aufruf.
-    await klick(screen.getByRole("button", { name: "Vorgang abschließen" }));
+    await klick(screen.getByRole("button", { name: "Vorgang abschließen …" }));
     expect(confirm).not.toHaveBeenCalled();
     expect(patches(f)).toEqual([]);
     expect(dialog().textContent).toContain(ABSCHLUSS_TEXTE.titel);
@@ -338,16 +340,16 @@ describe("Detailseite: „Vorgang abschließen“ mit Rückfrage", () => {
   it("ohne offene Ausstattung schließt schon der erste Klick ab; Abbrechen schickt nichts", async () => {
     const f = server([{ status: 200, json: { id: VORGANG, status: "COMPLETED" } }]);
     await act(async () => {
-      render(<DetailContent onboardingId={VORGANG} user={USER} />);
+      render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(USER.role)} />);
     });
-    await screen.findAllByText("2027-GYM-003");
+    await screen.findAllByText(/2027-GYM-003/);
 
-    await klick(screen.getByRole("button", { name: "Vorgang abschließen" }));
+    await klick(screen.getByRole("button", { name: "Vorgang abschließen …" }));
     await klick(knopfImDialog("Abbrechen"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(patches(f)).toEqual([]);
 
-    await klick(screen.getByRole("button", { name: "Vorgang abschließen" }));
+    await klick(screen.getByRole("button", { name: "Vorgang abschließen …" }));
     await klick(knopfImDialog(ABSCHLUSS_TEXTE.abschliessen));
     expect(patches(f)).toEqual([{ status: "COMPLETED" }]);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -356,11 +358,11 @@ describe("Detailseite: „Vorgang abschließen“ mit Rückfrage", () => {
   it("ein anderer Fehler des Servers bleibt im Dialog", async () => {
     server([{ status: 409, json: { error: "Der Vorgang wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut." } }]);
     await act(async () => {
-      render(<DetailContent onboardingId={VORGANG} user={USER} />);
+      render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(USER.role)} />);
     });
-    await screen.findAllByText("2027-GYM-003");
+    await screen.findAllByText(/2027-GYM-003/);
 
-    await klick(screen.getByRole("button", { name: "Vorgang abschließen" }));
+    await klick(screen.getByRole("button", { name: "Vorgang abschließen …" }));
     await klick(knopfImDialog(ABSCHLUSS_TEXTE.abschliessen));
     expect(within(dialog()).getByRole("alert").textContent).toContain("gerade geändert");
     // Ohne Liste bleibt es beim ersten Schritt.

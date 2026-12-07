@@ -88,6 +88,25 @@ import type { DetailData, DocumentData, FristAenderung } from "./typen";
  * die eigene Spur der Person, dazu REVIEWED und COMPLETED fuer Bestandsakten
  * ohne Zeitstempel — dort steht auch, warum die Link-Status NICHT zaehlen.
  */
+/**
+ * Die fehlenden Pflichtnachweise eines Vorgangs — erst ab Abgabe des
+ * Fragebogens (siehe Kopf, „Erst ab Abgabe"), sonst leer. Dieselbe Rechnung
+ * wie der Kasten; die Rueckfrage „Angaben geprüft?“ nennt ihre Zahl.
+ */
+export function offenePflichtnachweise(data: DetailData): string[] {
+  if (!nachweiseAbgegeben(data)) return [];
+  const pd = data.personalData;
+  return offeneNachweise(
+    pflichtEingabenAusVorgang({
+      required: data.requiredDocuments,
+      anzahlKinder: pd?.children.length ?? 0,
+      organisationstyp: data.organization.type,
+      personalData: pd,
+    }),
+    data.documents.map((d) => d.type),
+  );
+}
+
 export function OffeneNachweiseKasten({
   data,
   onZuDenDokumenten,
@@ -107,20 +126,8 @@ export function OffeneNachweiseKasten({
   /** Zur Karte der laufenden Nachforderung im Reiter „Dokumente". */
   onZurNachforderung?: (() => void) | null;
 }) {
-  const pd = data.personalData;
   const abgegeben = nachweiseAbgegeben(data);
-
-  const offen = abgegeben
-    ? offeneNachweise(
-        pflichtEingabenAusVorgang({
-          required: data.requiredDocuments,
-          anzahlKinder: pd?.children.length ?? 0,
-          organisationstyp: data.organization.type,
-          personalData: pd,
-        }),
-        data.documents.map((d) => d.type),
-      )
-    : [];
+  const offen = offenePflichtnachweise(data);
 
   // `nachweisLagen` gruppiert je Nachweisart und liefert `ampel: null` genau
   // dann, wenn fuer diese Art ueberhaupt kein Ablaufdatum erfasst ist — ein

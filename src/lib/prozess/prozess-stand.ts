@@ -81,7 +81,12 @@ export interface ProzessStand<Aktion extends string = string> {
   schritte: ProzessSchritt[];
   /** `null`: nichts mehr zu tun (abgeschlossen, abgebrochen) oder Stand unbekannt. */
   jetztDran: JetztDran<Aktion> | null;
-  ende?: "abgeschlossen" | "abgebrochen";
+  /**
+   * Wie der Ablauf endete. „abgebrochen“ (Vertragsende: storniert) und
+   * „abgesagt“ (Onboarding: EXPIRED, die Einstellung findet nicht statt — das
+   * Wort der Statuspille, Feinplan Onboarding 3.4) zeichnet die Leiste gleich.
+   */
+  ende?: "abgeschlossen" | "abgebrochen" | "abgesagt";
 }
 
 /**
@@ -91,6 +96,7 @@ export interface ProzessStand<Aktion extends string = string> {
 export const ENDE_NAME: Record<NonNullable<ProzessStand["ende"]>, string> = {
   abgeschlossen: "Abgeschlossen",
   abgebrochen: "Abgebrochen",
+  abgesagt: "Abgesagt",
 };
 
 /**

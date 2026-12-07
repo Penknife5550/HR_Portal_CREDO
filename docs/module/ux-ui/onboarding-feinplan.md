@@ -303,7 +303,7 @@ hat sie früher angenommen.
 | 1 | `ProzessStand` erweitern, Adapter Onboarding, Katalog, Gegenprobe gegen die Routen | Regeln stehen |
 | 2 | Prozessleiste: parallel, Fortschritt, Kompaktzeile (F4); Musterseite, Kontrast | Leiste auf `/ui-muster` |
 | 2b | Neuer Fragebogen-Link (F11, Abschnitt 11), eigener PR | Route, Mail, Handlung im Adapter |
-| 3 | Seite: Kopf, Leiste, Hinweise, Reiter Übersicht und Modalitäten | neue Ansicht zeigt einen Vorgang |
+| 3 | Seite: Kopf, Leiste, Hinweise, Reiter Übersicht und Modalitäten; vorgezogen: Dialoge, `?tab=` (Logbuch, Abschnitt 5) | neue Ansicht zeigt einen Vorgang und ersetzt die alte |
 | 4 | Reiter Fragebogen und Checkliste (Aufgabenliste), Einbindung der bestehenden Karten | alle Reiter |
 | 5 | Handlungen und Dialoge, `?tab=`, Sperre nach Handlungen | kann alles, was die alte kann |
 | 6 | Testdaten je Lage, Seitentest, Abnahme in drei Breiten, Rollen, Tastatur | Befunde |

@@ -41,9 +41,10 @@
 import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AblaufAbzeichen } from "@/app/(portal)/vorgaenge/onboarding/[id]/nachweise";
-import { DetailContent } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { OnboardingDetailAnsicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/detail";
+import { onboardingRechte } from "../hilfen/onboarding-rechte";
 import { TabDocuments } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-dokumente";
-import { TabOverview } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-uebersicht";
+import { ReiterUebersicht } from "@/app/(portal)/vorgaenge/onboarding/[id]/reiter-uebersicht";
 import { fristAenderungUebernehmen, reiterAusSuche, type DetailData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import {
   aktionsTexte,
@@ -70,6 +71,7 @@ jest.mock("next/link", () => ({
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
   usePathname: () => "/vorgaenge/onboarding/onb-1",
 }));
 
@@ -379,13 +381,23 @@ function fetchMit(...antworten: DetailData[]) {
 
 async function seite(user = USER) {
   await act(async () => {
-    render(<DetailContent onboardingId={VORGANG} user={user} />);
+    render(<OnboardingDetailAnsicht vorgangId={VORGANG} rechte={onboardingRechte(user.role)} />);
   });
   // Die Vorgangsnummer steht nur einmal im Kopf — erst nach dem Laden.
-  await screen.findByText("2026-GYM-014");
+  await screen.findAllByText(/2026-GYM-014/);
 }
 
-const reiter = (id: string) => document.querySelector(`[data-reiter="${id}"]`) as HTMLElement;
+/** Die Reiter der neuen Seite heissen deutsch; die Ids der alten gelten als Alias weiter. */
+const REITER_NAME: Record<string, string> = { overview: "Übersicht", documents: "Dokumente", checklist: "Checkliste" };
+const reiter = (id: string) => screen.getByRole("tab", { name: new RegExp(`^${REITER_NAME[id]}`) }) as HTMLElement;
+/** Radix waehlt bei `mousedown` — die ganze Folge einer Maustaste. */
+function reiterKlick(element: HTMLElement) {
+  fireEvent.mouseDown(element);
+  act(() => element.focus());
+  fireEvent.mouseUp(element);
+  fireEvent.click(element);
+}
+const gewaehlt = (id: string) => reiter(id).getAttribute("aria-selected") === "true";
 
 afterEach(() => {
   mockEchterDialog = false;
@@ -398,55 +410,61 @@ afterEach(() => {
 // =============================================
 
 describe("Reiter „Dokumente“", () => {
-  it("trägt die Pille der laufenden Nachforderung („1 zu prüfen“, gelb) — mit Namen", async () => {
+  // Bis Tag 3 stand der Stand als Pille am Reiter. Der Baustein `Reiter` traegt
+  // nur eine Zahl (die Anzahl der Dokumente); was HR zu tun hat, steht jetzt als
+  // Hinweis ueber den Reitern (`onboardingHinweise`), der Rest in der Gruppe „Stand“.
+  it("„1 zu prüfen“ steht als Hinweis über den Reitern, mit Kurzstand und Weg zu den Dokumenten", async () => {
     fetchMit(vorgang());
     await seite();
-    const pille = reiter("documents").querySelector('[data-pille="reiter"]') as HTMLElement;
-    expect(pille.dataset.farbe).toBe("gelb");
-    // Neben der Anzahl der Dokumente waere „1 zu prüfen" bzw. „1/3" ohne Namen
-    // mehrdeutig: fuer Screenreader „Nachforderung:", im Tooltip der Kurzstand.
-    expect(pille.textContent).toBe("Nachforderung: 1 zu prüfen");
-    expect(pille.querySelector(".sr-only")?.textContent).toBe("Nachforderung: ");
-    expect(pille.getAttribute("title")).toBe(
-      "Nachforderung: 1 von 3 angenommen · 1 zu prüfen · 1 offen · Frist 26.09.2026",
-    );
-    // Die Anzahl der Dokumente bleibt daneben stehen.
-    expect(reiter("documents").textContent).toBe("Dokumente2Nachforderung: 1 zu prüfen");
+    const hinweis = screen.getByRole("heading", { name: "Nachforderung: 1 zu prüfen" }).closest("section") as HTMLElement;
+    expect(hinweis.textContent).toContain("1 von 3 angenommen · 1 zu prüfen · 1 offen · Frist 26.09.2026");
+    expect(reiter("documents").textContent).toBe("Dokumente2");
+    reiterKlick(within(hinweis).getByRole("button", { name: "Zu den Dokumenten" }));
+    expect(gewaehlt("documents")).toBe(true);
   });
 
-  it("ohne laufende Nachforderung keine Pille", async () => {
+  it("ohne laufende Nachforderung kein Hinweis", async () => {
     fetchMit(vorgang({ unterlagen: unterlagen({ nachforderungen: [] }) }));
     await seite();
-    expect(reiter("documents").querySelector('[data-pille="reiter"]')).toBeNull();
+    expect(screen.queryByRole("heading", { name: /^Nachforderung:/ })).toBeNull();
   });
 
   it("?tab=dokumente öffnet den Reiter mit der Karte", async () => {
     window.history.replaceState(null, "", `/vorgaenge/onboarding/${VORGANG}?tab=dokumente`);
     fetchMit(vorgang());
     await seite();
-    expect(reiter("documents").getAttribute("aria-current")).toBe("page");
-    expect(reiter("overview").getAttribute("aria-current")).toBeNull();
+    expect(gewaehlt("documents")).toBe(true);
+    expect(gewaehlt("overview")).toBe(false);
     expect(document.querySelector('[data-karte="unterlagen"]')).not.toBeNull();
   });
 
   it("ohne ?tab bleibt es bei „Übersicht“ — und die Reiterwahl danach funktioniert wie bisher", async () => {
     fetchMit(vorgang());
     await seite();
-    expect(reiter("overview").getAttribute("aria-current")).toBe("page");
-    fireEvent.click(reiter("documents"));
-    expect(reiter("documents").getAttribute("aria-current")).toBe("page");
-    fireEvent.click(reiter("checklist"));
-    expect(reiter("checklist").getAttribute("aria-current")).toBe("page");
+    expect(gewaehlt("overview")).toBe(true);
+    reiterKlick(reiter("documents"));
+    expect(gewaehlt("documents")).toBe(true);
+    expect(window.location.search).toBe("?tab=dokumente");
+    reiterKlick(reiter("checklist"));
+    expect(gewaehlt("checklist")).toBe(true);
   });
 
-  it("reiterAusSuche: deutsche Namen und interne Ids, Unbekanntes wird ignoriert", () => {
-    expect(reiterAusSuche("?tab=dokumente")).toBe("documents");
-    expect(reiterAusSuche("?tab=Dokumente")).toBe("documents");
-    expect(reiterAusSuche("?tab=documents")).toBe("documents");
-    expect(reiterAusSuche("?x=1&tab=checkliste")).toBe("checklist");
-    expect(reiterAusSuche("?tab=fragebogen")).toBe("questionnaire");
-    expect(reiterAusSuche("?tab=vorgesetzter")).toBe("supervisor");
-    expect(reiterAusSuche("?tab=uebersicht")).toBe("overview");
+  it("reiterAusSuche: deutsche Namen und die früheren Ids, Unbekanntes wird ignoriert", () => {
+    expect(reiterAusSuche("?tab=dokumente")).toBe("dokumente");
+    expect(reiterAusSuche("?tab=Dokumente")).toBe("dokumente");
+    expect(reiterAusSuche("?tab=documents")).toBe("dokumente");
+    expect(reiterAusSuche("?x=1&tab=checkliste")).toBe("checkliste");
+    expect(reiterAusSuche("?tab=checklist")).toBe("checkliste");
+    expect(reiterAusSuche("?tab=fragebogen")).toBe("fragebogen");
+    expect(reiterAusSuche("?tab=questionnaire")).toBe("fragebogen");
+    expect(reiterAusSuche("?tab=vorgesetzter")).toBe("modalitaeten");
+    expect(reiterAusSuche("?tab=supervisor")).toBe("modalitaeten");
+    expect(reiterAusSuche("?tab=modalitaeten")).toBe("modalitaeten");
+    expect(reiterAusSuche("?tab=uebersicht")).toBe("uebersicht");
+    expect(reiterAusSuche("?tab=overview")).toBe("uebersicht");
+    expect(reiterAusSuche("?tab=mails")).toBe("e-mails");
+    // „E-Mails“ nur mit Bearbeitungsrecht (der Reiter fehlt sonst).
+    expect(reiterAusSuche("?tab=e-mails", false)).toBeNull();
     expect(reiterAusSuche("")).toBeNull();
     expect(reiterAusSuche("?tab=")).toBeNull();
     expect(reiterAusSuche("?tab=unbekannt")).toBeNull();
@@ -590,12 +608,12 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
     const ohneLaufende = vorgang({ unterlagen: unterlagen({ nachforderungen: [] }) });
     const f = fetchMit(ohneLaufende, vorgang());
     await seite();
-    expect(reiter("overview").getAttribute("aria-current")).toBe("page");
+    expect(gewaehlt("overview")).toBe(true);
 
     const kasten = document.querySelector('[data-kasten="offene-nachweise"]') as HTMLElement;
     fireEvent.click(within(kasten).getByRole("button", { name: "Unterlagen nachfordern…" }));
 
-    expect(reiter("documents").getAttribute("aria-current")).toBe("page");
+    expect(gewaehlt("documents")).toBe(true);
     const dialog = screen.getByRole("dialog", { name: "Unterlagen nachfordern" });
     expect(dialog.dataset.modus).toBe("neu");
     expect(dialog.dataset.vorauswahl).toBe('["MASERNSCHUTZ"]');
@@ -613,7 +631,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
     expect(document.querySelector('[data-art="erfolg"]')).toBeNull();
     expect(document.querySelector('[data-art="warnung"]')).toBeNull();
     // Der neue Stand ist da: Pille am Reiter, Stand im Kasten.
-    expect(reiter("documents").querySelector('[data-pille="reiter"]')?.textContent).toBe("Nachforderung: 1 zu prüfen");
+    expect(screen.getByRole("heading", { name: "Nachforderung: 1 zu prüfen" })).toBeTruthy();
     expect(document.querySelector('[data-nachweis="MASERNSCHUTZ"]')?.textContent).toContain("angefordert am 12.09.2026");
   });
 
@@ -645,13 +663,13 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
     await seite();
     const kasten = document.querySelector('[data-kasten="offene-nachweise"]') as HTMLElement;
     fireEvent.click(within(kasten).getByRole("button", { name: "Zur Nachforderung" }));
-    expect(reiter("documents").getAttribute("aria-current")).toBe("page");
+    expect(gewaehlt("documents")).toBe(true);
     expect(document.activeElement?.getAttribute("data-block")).toBe("nachforderung");
 
     // Der Sprung gilt einmal: Wer spaeter selbst in den Reiter wechselt, landet
     // nicht erneut an der Karte.
-    fireEvent.click(reiter("checklist"));
-    fireEvent.click(reiter("documents"));
+    reiterKlick(reiter("checklist"));
+    reiterKlick(reiter("documents"));
     expect(document.activeElement?.getAttribute("data-block")).not.toBe("nachforderung");
   });
 
@@ -823,50 +841,41 @@ describe("Dokumentenliste", () => {
 });
 
 // =============================================
-// 4. Mini-Karte „Dokumente" in der Status-Übersicht
+// 4. Zeile „Nachweise“ in der Gruppe „Stand“ (ersetzt die Mini-Karte)
 // =============================================
 
 function uebersichtTab(daten: DetailData) {
   render(
-    <TabOverview
+    <ReiterUebersicht
       data={daten}
-      appUrl="https://hr.fes-credo.de"
-      supervisorEmail=""
-      setSupervisorEmail={jest.fn()}
-      generatingLink={false}
-      generateSupervisorLink={jest.fn()}
-      linkResult={null}
-      linkMeldung={null}
-      notes={[]}
-      newNote=""
-      setNewNote={jest.fn()}
-      savingNote={false}
-      addNote={jest.fn()}
-      onboardingId={VORGANG}
-      setActiveTab={jest.fn()}
-      oeffnePaketDialog={jest.fn()}
-      oeffneAbteilungenDialog={jest.fn()}
+      jetzt={new Date("2026-09-15T10:00:00.000Z")}
       darfBearbeiten
+      gesperrt={false}
+      offeneNachweise={0}
+      onModalitaetenLinkNeu={jest.fn()}
+      onGeaendert={jest.fn()}
     />,
   );
 }
 
-describe("Mini-Karte „Dokumente“", () => {
-  it("trägt den Kurzstand der laufenden Nachforderung und ist dann nicht grün", () => {
+/** Der Wert der Zeile `label` in der Gruppe „Stand“. */
+function standZeile(label: string): string {
+  const gruppe = screen.getByRole("region", { name: "Stand" });
+  const zeile = within(gruppe).getByText(label).parentElement as HTMLElement;
+  return zeile.lastElementChild?.textContent ?? "";
+}
+
+describe("Gruppe „Stand“: Nachweise", () => {
+  it("trägt die Anzahl und den Kurzstand der laufenden Nachforderung", () => {
     uebersichtTab(vorgang());
-    const mini = document.querySelector('[data-mini-karte="Dokumente"]') as HTMLElement;
-    expect(mini.textContent).toContain("2 Dateien");
-    expect(mini.querySelector('[data-zeile="kurzstand"]')?.textContent).toBe(
-      "Nachforderung: 1 von 3 angenommen · 1 zu prüfen · 1 offen · Frist 26.09.2026",
+    expect(standZeile("Nachweise")).toBe(
+      "2 Dokumente · Nachforderung: 1 von 3 angenommen · 1 zu prüfen · 1 offen · Frist 26.09.2026",
     );
-    expect(mini.className).not.toContain("credo-gruen");
   });
 
-  it("ohne laufende Nachforderung wie bisher: Anzahl, grün ab einem Dokument", () => {
+  it("ohne laufende Nachforderung nur die Anzahl", () => {
     uebersichtTab(vorgang({ unterlagen: unterlagen({ nachforderungen: [] }) }));
-    const mini = document.querySelector('[data-mini-karte="Dokumente"]') as HTMLElement;
-    expect(mini.querySelector('[data-zeile="kurzstand"]')).toBeNull();
-    expect(mini.className).toContain("credo-gruen");
+    expect(standZeile("Nachweise")).toBe("2 Dokumente");
   });
 });
 

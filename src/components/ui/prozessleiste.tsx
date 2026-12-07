@@ -152,7 +152,7 @@ export const PROZESS_FARBEN = {
   kurzform: "text-ink",
   jetztDran: { label: "text-ink-2", satz: "text-ink", unterzeile: "text-ink-2", frist: "text-ink" },
   /** Symbol vor dem Wort am Ende des Ablaufs; das Wort selbst ist `jetztDran.satz`. */
-  ende: { abgeschlossen: "text-ok", abgebrochen: "text-ink-2" },
+  ende: { abgeschlossen: "text-ok", abgebrochen: "text-ink-2", abgesagt: "text-ink-2" },
 } as const;
 
 /** Der Zustand eines Schritts als Wort — nur fuer Screenreader. */
@@ -179,6 +179,7 @@ const DRINGLICHKEIT: Record<NonNullable<JetztDran["dringlichkeit"]>, { ton: Stat
 const ENDE_SYMBOL: Record<NonNullable<ProzessStand["ende"]>, LucideIcon> = {
   abgeschlossen: CircleCheck,
   abgebrochen: Ban,
+  abgesagt: Ban,
 };
 
 /**

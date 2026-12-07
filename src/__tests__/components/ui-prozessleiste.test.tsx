@@ -508,6 +508,14 @@ describe("Prozessleiste: Ende", () => {
     expect(screen.queryByText(/Jetzt dran/)).toBeNull();
   });
 
+  it("abgesagt (Onboarding): „Abgesagt“ mit demselben Symbol wie abgebrochen", () => {
+    const { container } = render(<Prozessleiste stand={{ ...ABGEBROCHEN, ende: "abgesagt" }} />);
+    const ende = container.querySelector<HTMLElement>('[data-ende="abgesagt"]')!;
+    expect(within(ende).getByText("Abgesagt")).toBeTruthy();
+    expect(ende.querySelector("svg")!.getAttribute("class")).toContain(PROZESS_FARBEN.ende.abgesagt);
+    expect(schrittKurzform({ ...ABGEBROCHEN, ende: "abgesagt" })).toBe(ENDE_NAME.abgesagt);
+  });
+
   it("abgebrochen: „Abgebrochen“; nicht erreichte Schritte heissen so und bleiben zurueckgenommen", () => {
     const { container } = render(<Prozessleiste stand={ABGEBROCHEN} />);
     expect(within(container.querySelector<HTMLElement>('[data-ende="abgebrochen"]')!).getByText("Abgebrochen")).toBeTruthy();
@@ -1037,6 +1045,7 @@ describe("PROZESS_FARBEN: Kontrast", () => {
         "jetztDran.frist",
         "ende.abgeschlossen",
         "ende.abgebrochen",
+        "ende.abgesagt",
         "klammer.satz",
       ].sort(),
     );
