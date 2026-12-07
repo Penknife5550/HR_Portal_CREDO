@@ -541,7 +541,7 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Rollennamen der Benutzerverwaltung | Feinplan: Zusammenführen mit U6 | schon jetzt aus `rollenName()` | Befund der vierten Durchsicht; sonst hieße dieselbe Person im Kopf „Führungskraft“ und in der Liste „Vorgesetzter“. |
 | Prototyp-Tag | „Kein Paket außer U0 startet ohne den Prototyp-Tag“ | gilt ab dem Pilot; U1 darf vorher | U1 ändert nur den Rahmen (Kopf, Breadcrumb, Adressen) und hängt an keiner der Fragen des Prototyp-Tags (E9, E11, E13). |
 | Prototyp-Tag, Pilot | wie oben | Tag 1–2 des Pilots (Regeln, Bausteine auf der Musterseite) vor V0, die Seite danach (P-F9) | Nichts davon sieht das Personalbüro; die Musterseite mit der Leiste ist der Klick-Dummy für V0. |
-| Prozessleiste: kompakt und klebend | „Sticky mit Kompaktmodus beim Scrollen und unter 640 px“ | unter 640 px kompakt, aber nicht klebend (P-F6) | Die Seiten des Vertragsendes sind kurz; der Nutzen zeigt sich erst im Onboarding. |
+| Prozessleiste: kompakt und klebend | „Sticky mit Kompaktmodus beim Scrollen und unter 640 px“ | unter 640 px kompakt, aber nicht klebend (P-F6); seit Onboarding Tag 2 auf Wunsch (`klebend`) eine Kompaktzeile oben, sobald die Leiste nach oben aus dem Bild ist – `fixed` und gemessen statt `sticky`, nur mit „Jetzt dran“, nur der Hauptknopf | Die Seiten des Vertragsendes sind kurz; der Nutzen zeigt sich erst im Onboarding. `sticky` hinge am Elternelement der Seite; die Leiste selbst bleibt im Fluss, statt zu schrumpfen (kein Springen des Inhalts). |
 | Prozessleiste: Zustände | erledigt, aktiv, parallel, kommend, blockiert, übersprungen, verzweigt, Schleife, abgebrochen/pausiert, Zeitachse | erledigt, aktiv, kommend, übersprungen, verzweigt (als Hinweis am Schritt), Ende abgeschlossen/abgebrochen; seit Onboarding Tag 1 auch parallel (`parallelZu`) und Fortschritt am Schritt | Nur was die Module brauchen; der Rest kommt mit dem Modul, das ihn braucht. |
 | Rechte im Adapter (Onboarding, Tag 1) | Vertragsende: Adapter liefert Schlüssel, die Seite filtert nach Bearbeitungsrecht | Onboarding-Adapter nimmt `OnboardingRechte` (bearbeiten, prüfen/abschließen, exportieren) und bietet nur Erlaubtes an | F2: Die Sachbearbeitung sieht statt des Knopfs einen eigenen Satz („Prüfen und Abschließen: Personalleitung“) – den kann die Seite aus einem Schlüssel allein nicht bilden. |
 | „Neuen Modalitäten-Link senden …“ im Menü (Onboarding, Tag 1) | Feinplan 3.3: Menü je nach Lage | nur ohne gültigen Link | Mit gültigem Link und gleicher Adresse verwendet `/supervisor-link` ihn wieder (keine Mail, kein neuer Token); den Adresswechsel bietet die Gruppe „Führungskraft“ im Reiter Übersicht (Tag 3). |
@@ -2116,6 +2116,41 @@ PR #22 (Tag 0) gemergt. Zweig `ux-onboarding-tag1`:
   CSV-Export ohne Bedingung, Abschluss bleibt bei Absage nach Abschluss erledigt, Fragebogen-Altfall
   („in Bearbeitung“ statt „nicht begonnen“). Die Route hielt der Durchsicht ohne Befund stand.
 - `DetailData` um `tokenExpiresAt` und `lastEmployeeReminderAt` ergänzt (kamen schon per Spread).
+
+### 07.12.2026 – Onboarding, Tag 2 (Prozessleiste)
+
+PR #23 (Tag 1) gemergt. **F11 entschieden: HR darf einen neuen Fragebogen-Link senden** – eigener Schritt 2b
+vor Tag 5 (Feinplan, Abschnitt 11). Zweig `ux-onboarding-tag2`, nur `src/components/ui/prozessleiste.tsx`,
+Test und Musterseite:
+- **Parallel:** zwei aktive Schritte mit gegenseitigem `parallelZu` bekommen eine Klammer unter den Titeln
+  (Raster mit gleich breiten Spalten, im Fluss) mit „Schritte 2 und 3 laufen parallel, in beliebiger
+  Reihenfolge“ (`parallelSatz`; unter 640 px nur „parallel“, der Satz `max-sm:sr-only`). Die Strecke
+  zwischen ihnen ist gestrichelt; das Wort für Screenreader nennt den Nachbarn („aktuell, parallel zu
+  Schritt 3“). Einer aktiv oder `parallelZu` einseitig: wie bisher.
+- **Fortschritt** in der Unterzeile hinter der Zuständigkeit („Person · 7/10“).
+- **Kompaktzeile** (`klebend`, F4): Ist die Leiste nach oben aus dem Bild (`IntersectionObserver`), steht
+  oben eine Zeile mit Punkten, Kurzform, „Jetzt dran“, Dringlichkeit und dem Hauptknopf; `fixed`, so breit
+  wie die Leiste (gemessen, folgt `resize`), nur im DOM, solange sie zu sehen ist, nur mit `jetztDran`.
+  Das Vertragsende bleibt ohne (P-F6).
+- `PROZESS_FARBEN` um `klammer` und `kompakt`; Kontrast gerechnet (Satz AA, Punkte der Kompaktzeile 3:1).
+- Musterseite: Abschnitt „Prozessleiste mit parallelen Schritten“ aus dem echten Onboarding-Adapter
+  (sechs Lagen, eine davon für die Sachbearbeitung); die erste Leiste schaltet die Kompaktzeile per Knopf.
+- Durchsicht (17 Agenten, vier Blickwinkel, jeder Befund gegengeprüft): alle zehn bestätigt und behoben –
+  Fokus fiel beim Zurückrollen auf `body` (jetzt auf den Knopf in „Jetzt dran“ bzw. die Leiste,
+  `tabIndex={-1}` nur mit `klebend`); die feste Zeile verdeckte beim Tabben hochgerollte Elemente (jetzt
+  `scroll-padding-top` an der Wurzel, solange sie steht, WCAG 2.4.11); ein Sprung von unterhalb nach oberhalb
+  meldete sich nicht (`rootMargin` nach unten unbegrenzt); ausgewertet wurde der älteste statt der neueste
+  Eintrag; die Lage folgte nur `resize` (jetzt auch `scroll`, `ResizeObserver`, gemessen vor dem Zeichnen);
+  Punkte im Kontrastmodus gleich (jetzt Systemfarben); am Handy mehrzeilig (jetzt nur Kurzform und Knopf,
+  unter 30rem Höhe gar nicht); der Bogen der Klammer reichte bis an die Spaltenränder (jetzt Punktmitte zu
+  Punktmitte); fehlende Tests (Wegfall von `klebend`/„Jetzt dran“); Abschnitt 11 des Feinplans ans Ende.
+  Mutationsprobe: Entfernt man einen der Fixes, fällt der zugehörige Test.
+- Browserprobe `/ui-muster` (Headless-Chrome gegen den Dev-Server, 1440, 1366×768, 390 px): kein
+  waagerechtes Rollen, keine Konsolenfehler; der Bogen der Klammer reicht auf 2 px genau von Punkt 2 zu
+  Punkt 3; die Kompaktzeile steht bündig über der Leiste (38 px hoch, am Handy 76 px), `scroll-padding-top`
+  wird gesetzt und beim Zurückrollen mit der Zeile wieder entfernt.
+- Für Tag 3 vermerkt: Ein abgesagter Vorgang zeigt am Ende der Leiste „Abgebrochen“ (`ENDE_NAME`), die
+  Pille „Abgesagt“ (F6) – das Wort am Ende braucht dort einen eigenen Text.
 
 ## 8. Branches und Commits
 

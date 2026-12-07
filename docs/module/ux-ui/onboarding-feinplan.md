@@ -302,6 +302,7 @@ hat sie früher angenommen.
 | 0 | Teilung `detail-content.tsx` in Reiter-Dateien, ohne sichtbare Änderung; Bildvergleich | Grundlage, eigener PR (F5) |
 | 1 | `ProzessStand` erweitern, Adapter Onboarding, Katalog, Gegenprobe gegen die Routen | Regeln stehen |
 | 2 | Prozessleiste: parallel, Fortschritt, Kompaktzeile (F4); Musterseite, Kontrast | Leiste auf `/ui-muster` |
+| 2b | Neuer Fragebogen-Link (F11, Abschnitt 11), eigener PR | Route, Mail, Handlung im Adapter |
 | 3 | Seite: Kopf, Leiste, Hinweise, Reiter Übersicht und Modalitäten | neue Ansicht zeigt einen Vorgang |
 | 4 | Reiter Fragebogen und Checkliste (Aufgabenliste), Einbindung der bestehenden Karten | alle Reiter |
 | 5 | Handlungen und Dialoge, `?tab=`, Sperre nach Handlungen | kann alles, was die alte kann |
@@ -382,13 +383,13 @@ Belegt am 04.12.2026 (`detail-content.tsx`, Routen):
 | F9 | Vorab als eigener Fix. |
 | F10 | **Abweichend von der Empfehlung:** Ausstattungs- und Abteilungskarte werden gleich mit neu gezeichnet, für Onboarding und Offboarding (2, Punkt 8). |
 
-**Offen seit Tag 1 (07.12.2026):**
+**Seit Tag 1 (07.12.2026):**
 
 | # | Frage | Stand |
 |---|---|---|
-| F11 | **Fragebogen-Link erneuern?** Nach `MAGIC_LINK_EXPIRY_HOURS` (Standard 30 Tage) ist der Link der Person tot, der Erinnerungslauf schreibt nicht mehr, und keine Route erzeugt einen neuen (anders als beim Modalitäten-Link). Die neue Ansicht sagt es jetzt offen („Fragebogen-Link ist abgelaufen“, HR dran) und verweist auf Absagen und neu Anlegen; die alte Seite zeigte den Fall gar nicht. | Auftraggeber fragen. Ein Knopf „Neuen Fragebogen-Link senden …“ wäre Fachlogik (neue Route, Mail) und gehört nicht in diesen Umbau. |
+| F11 | **Fragebogen-Link erneuern?** Nach `MAGIC_LINK_EXPIRY_HOURS` (Standard 30 Tage) ist der Link der Person tot, der Erinnerungslauf schreibt nicht mehr, und keine Route erzeugt einen neuen (anders als beim Modalitäten-Link). Die neue Ansicht sagt es offen („Fragebogen-Link ist abgelaufen“, HR dran); die alte Seite zeigte den Fall gar nicht. | **Entschieden am 07.12.2026: HR darf einen neuen Link senden.** Das ist Fachlogik (Route, Mail) und wird ein **eigener kleiner Schritt vor Tag 5** (eigener PR, Abschnitt 11), damit Tag 5 den Knopf in „Jetzt dran“ nur noch einhängt. Bis dahin bleibt die Lage ohne Knopf. |
 
-Die Tabelle darunter ist der Stand vor der Entscheidung.
+Die Tabelle darunter ist der Stand vor der Entscheidung vom 04.12.2026.
 
 | # | Frage | Empfehlung |
 |---|---|---|
@@ -402,3 +403,24 @@ Die Tabelle darunter ist der Stand vor der Entscheidung.
 | F8 | **„Daten bearbeiten“** (eigenes Modal, 307 Zeilen) jetzt in den `Dialog`-Rahmen ziehen oder im alten Aussehen lassen? | Nur den Rahmen tauschen (Fokus, Escape, Sperre wie überall), das Formular bleibt. |
 | F9 | **Notizen-Route absichern** (Rollenliste und `canAccessProcess`): vorab als eigener kleiner Fix, getrennt vom Umbau? | Ja, vorab. Es ist eine Sicherheitslücke (der n8n-Schlüssel liest die Notizen jeder Einstellung), kein Oberflächenthema. |
 | F10 | **Ausstattungs- und Abteilungskarte** im alten Aussehen in der neuen Seite lassen (sichtbar uneinheitlich, wie die Dokumente-Karten im Pilot)? | Ja. Sie werden mit dem Offboarding geteilt und bekommen ihren eigenen Schnitt. |
+
+## 11. Neuer Fragebogen-Link (F11, eigener Schritt vor Tag 5)
+
+Vorschlag, Einzelheiten beim Bau mit dem Auftraggeber bestätigen:
+
+- **Route** `POST /api/onboarding/[id]/fragebogen-link`: nur `HR_EDIT_ROLES` (403), `canAccessProcess`
+  (unbekannt und fremd = dieselbe 404), nur solange die Person schreiben darf (`darfMitarbeiterSchreiben`:
+  Fragebogen offen, kein HR-Status — sonst 409).
+- **Neuer Token** (`generateToken`, `getTokenExpiryDate`); der alte ist danach tot. Bedingtes `updateMany`
+  auf den gelesenen Token (gleichzeitiger zweiter Klick → 409). `lastEmployeeReminderAt` zurück auf `null`,
+  damit der Erinnerungslauf wieder greift. AuditLog im selben Commit, ohne Token.
+- **Mail** über `triggerWebhooks("onboarding-created", einladungMailFelder(…))` — dieselbe Einladung wie beim
+  Anlegen, an die hinterlegte Adresse; nach dem Commit, Ergebnis als `mailVersand` in der Antwort
+  (Fehlschlag rollt nichts zurück, wie beim Anlegen). Offen: eigener Merker „neuer Link“ im Text (dann
+  „Text auf Standard zurücksetzen“ beim Deploy) oder unveränderte Vorlage.
+- **Adapter:** In der Lage „Fragebogen-Link abgelaufen“ wird `fragebogen-link-neu-senden` die Handlung von
+  „Jetzt dran“ (Satz „Fragebogen-Link ist abgelaufen – neuen senden“); Rückfrage im Dialog. Ob die
+  Handlung auch bei gültigem Link im Menü steht (etwa nach einer verlorenen Mail), entscheidet der
+  Auftraggeber; die Gegenprobe gegen die Route wird um sie erweitert.
+- Offen außerdem: ob eine **geänderte Adresse** der Person dabei möglich sein soll (heute nur beim Anlegen;
+  dann Freigabeliste wie beim Modalitäten-Link).

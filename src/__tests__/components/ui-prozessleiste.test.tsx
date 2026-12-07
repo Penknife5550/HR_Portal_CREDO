@@ -10,15 +10,18 @@
  * `reiter` UND Handler ein Knopf, „Jetzt dran" mit Frist und Pille, Knoepfe nur
  * mit `jetztDran`, das Ende, die Kurzform fuer schmale Bildschirme, nichts
  * abgeschnitten. Dazu axe ueber fuenf Lagen und der Kontrast der Paare aus
- * `PROZESS_FARBEN`.
+ * `PROZESS_FARBEN`. Seit Onboarding Tag 2: zwei parallele Schritte (Klammer,
+ * Satz, gestrichelte Strecke, Wort des Nachbarn), Fortschritt am Schritt und
+ * die klebende Kompaktzeile (mit nachgebautem `IntersectionObserver`).
  *
  * Die Staende sind von Hand gebaut: Der Baustein kennt kein Modul, sein Test
  * auch nicht (den Adapter des Vertragsendes prueft prozess-vertragsende.test.ts).
  */
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { Button } from "@/components/ui/button";
 import {
   PROZESS_FARBEN,
+  parallelSatz,
   Prozessleiste,
   SCHRITT_WORT,
   SCHRITT_WORT_NICHT_ERREICHT,
@@ -113,11 +116,84 @@ const ABGEBROCHEN = stand(
   { ende: "abgebrochen" },
 );
 
+/** Zwei Spuren laufen parallel (wie im Onboarding), die zweite mit Fortschritt. */
+const PARALLEL = stand(
+  [
+    s("einladung", "Einladung", "erledigt"),
+    s("fragebogen", "Fragebogen", "aktiv", { zustaendig: "Person", fortschritt: "7/10", parallelZu: "modalitaeten" }),
+    s("modalitaeten", "Modalitäten", "aktiv", { zustaendig: "Führungskraft", parallelZu: "fragebogen" }),
+    s("pruefen", "Prüfen", "kommend", { zustaendig: "HR" }),
+    s("abschluss", "Abschluss", "kommend"),
+  ],
+  { jetztDran: { satz: "Wartet auf Fragebogen und Modalitäten", bei: "PERSON_UND_FUEHRUNGSKRAFT" } },
+);
+
+/** Dieselben Schritte, aber nur einer aktiv: kein „parallel". */
+const NUR_EINE_SPUR = stand(
+  PARALLEL.schritte.map((x) => (x.key === "fragebogen" ? { ...x, status: "erledigt" as const } : x)),
+  { jetztDran: { satz: "Wartet auf die Modalitäten", bei: "FUEHRUNGSKRAFT" } },
+);
+
 /** Stand unbekannt: nichts dran, kein Ende. */
 const UNBEKANNT = stand([s("angelegt", "Angelegt", "erledigt"), s("anfrage", "Anfrage", "kommend")]);
 
 const HAUPT = <Button variante="critical">Vertrag erfassen …</Button>;
 const NEBEN = <Button>Zu den Dokumenten</Button>;
+
+/**
+ * `IntersectionObserver` gibt es in jsdom nicht. Der Nachbau merkt sich den
+ * Rueckruf; `rollen(sichtbar, unterkante)` spielt einen Eintrag ab (Unterkante
+ * der Leiste relativ zur Oberkante des Fensters, negativ = oben hinaus).
+ */
+function beobachterNachbauen() {
+  let rueckruf: IntersectionObserverCallback | null = null;
+  let optionen: IntersectionObserverInit | undefined;
+  const beobachtet: Element[] = [];
+  let getrennt = 0;
+  class Nachbau {
+    constructor(cb: IntersectionObserverCallback, opt?: IntersectionObserverInit) {
+      rueckruf = cb;
+      optionen = opt;
+    }
+    observe(el: Element) {
+      beobachtet.push(el);
+    }
+    disconnect() {
+      getrennt += 1;
+    }
+    unobserve() {}
+    takeRecords() {
+      return [];
+    }
+  }
+  Object.defineProperty(window, "IntersectionObserver", { value: Nachbau, configurable: true, writable: true });
+  const eintrag = (sichtbar: boolean, unterkante: number, rootBounds: { top: number } | null = { top: 0 }) =>
+    ({ isIntersecting: sichtbar, boundingClientRect: { bottom: unterkante }, rootBounds }) as unknown as IntersectionObserverEntry;
+  return {
+    beobachtet,
+    getrennt: () => getrennt,
+    optionen: () => optionen,
+    rollen(sichtbar: boolean, unterkante: number, rootBounds: { top: number } | null = { top: 0 }) {
+      act(() => {
+        rueckruf?.([eintrag(sichtbar, unterkante, rootBounds)], {} as IntersectionObserver);
+      });
+    },
+    /** Mehrere Eintraege in EINEM Rueckruf (der Browser sammelt sie bei vollem Hauptthread). */
+    rollenMehrere(folge: [boolean, number][]) {
+      act(() => {
+        rueckruf?.(
+          folge.map(([sichtbar, unterkante]) => eintrag(sichtbar, unterkante)),
+          {} as IntersectionObserver,
+        );
+      });
+    },
+  };
+}
+
+afterEach(() => {
+  delete (window as { IntersectionObserver?: unknown }).IntersectionObserver;
+  document.documentElement.style.scrollPaddingTop = "";
+});
 
 const schritte = () => screen.getAllByRole("listitem");
 const schritt = (index: number) => schritte()[index];
@@ -227,8 +303,11 @@ describe("Prozessleiste: Schritte", () => {
     ["wartend", WARTET],
     ["abgeschlossen", ABGESCHLOSSEN],
     ["abgebrochen", ABGEBROCHEN],
+    ["parallel, mit Kompaktzeile", PARALLEL],
   ])("keine Farbklasse am Markup vorbei an der Tabelle (%s)", (_name, lage) => {
-    const { container } = render(<Prozessleiste stand={lage} onReiter={() => {}} />);
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={lage} onReiter={() => {}} klebend />);
+    io.rollen(false, -40);
     const erlaubt = new Set(
       [
         ...Object.values(PROZESS_FARBEN.schritt).flatMap((f) => [f.punkt, f.titel, f.unterzeile]),
@@ -238,10 +317,13 @@ describe("Prozessleiste: Schritte", () => {
         PROZESS_FARBEN.kurzform,
         ...Object.values(PROZESS_FARBEN.jetztDran),
         ...Object.values(PROZESS_FARBEN.ende),
+        ...Object.values(PROZESS_FARBEN.klammer),
+        ...Object.values(PROZESS_FARBEN.kompakt),
       ].flatMap((klassen) => klassen.split(" ")),
     );
     const FARBE = /^(?:text|bg|border|ring|divide|outline)-(?:surface|card|ink|hairline|action|ok|wait|info|critical|neutral|transparent)/;
     const AUSGENOMMEN = new Set(["bg-card", "ring-hairline", "divide-hairline", "border-transparent"]);
+    if (lage === PARALLEL) expect(container.querySelector("[data-prozessleiste-kompakt]")).not.toBeNull();
     const fremd = new Set<string>();
     for (const el of [container.firstElementChild!, ...container.querySelectorAll("*")]) {
       if (el.closest("[data-ton]")) continue; // Statuspille: eigene Tabelle
@@ -572,6 +654,332 @@ describe("Prozessleiste: axe", () => {
 });
 
 // =============================================
+// Parallel und Fortschritt (Onboarding, Tag 2)
+// =============================================
+
+describe("Prozessleiste: parallele Schritte", () => {
+  it("zwei aktive Schritte mit gegenseitigem parallelZu: Klammer mit Satz, Wort nennt den Nachbarn", () => {
+    const { container } = render(<Prozessleiste stand={PARALLEL} />);
+    const klammer = container.querySelector<HTMLElement>("[data-parallel]")!;
+    expect(klammer).not.toBeNull();
+    expect(within(klammer).getByText(parallelSatz(2, 3))).toBeTruthy();
+    expect(parallelSatz(2, 3)).toBe("Schritte 2 und 3 laufen parallel, in beliebiger Reihenfolge");
+    expect(within(schritt(1)).getByText("(aktuell, parallel zu Schritt 3)")).toBeTruthy();
+    expect(within(schritt(2)).getByText("(aktuell, parallel zu Schritt 2)")).toBeTruthy();
+    expect(within(schritt(3)).getByText("(kommt noch)")).toBeTruthy();
+    // Beide tragen aria-current — es sind zwei aktuelle Schritte.
+    expect(schritte().filter((li) => li.getAttribute("aria-current") === "step")).toHaveLength(2);
+  });
+
+  it("die Klammer spannt ueber die beiden Spalten, ihr Bogen von Punktmitte zu Punktmitte", () => {
+    const { container } = render(<Prozessleiste stand={PARALLEL} />);
+    const raster = container.querySelector<HTMLElement>("[data-parallel]")!;
+    expect(raster.style.gridTemplateColumns).toBe("repeat(5, minmax(0, 1fr))");
+    const spanne = raster.firstElementChild as HTMLElement;
+    expect(spanne.style.gridColumn).toBe("2 / 4");
+    // Je Seite eine halbe Spalte: 50 % der zwei Spalten der Klammer, geteilt durch 2.
+    const bogen = spanne.firstElementChild as HTMLElement;
+    expect(bogen.getAttribute("aria-hidden")).toBe("true");
+    expect(bogen.style.paddingInline).toBe("calc(50% / 2)");
+  });
+
+  it("unter 640 px steht nur „parallel“, der Satz bleibt fuer Screenreader (sr-only, nie hidden)", () => {
+    const { container } = render(<Prozessleiste stand={PARALLEL} />);
+    const klammer = container.querySelector<HTMLElement>("[data-parallel]")!;
+    const satz = within(klammer).getByText(parallelSatz(2, 3));
+    expect(satz.className).toContain("max-sm:sr-only");
+    expect(satz.className).not.toMatch(/\bhidden\b/);
+    const kurz = within(klammer).getByText("parallel");
+    expect(kurz.getAttribute("aria-hidden")).toBe("true");
+    expect(kurz.className).toContain("sm:hidden");
+  });
+
+  it("nur die Strecke ZWISCHEN den parallelen Schritten ist gestrichelt", () => {
+    render(<Prozessleiste stand={PARALLEL} />);
+    const gestrichelt = schritte().map((li) => linien(li).map((l) => l.className.includes("border-dashed")));
+    expect(gestrichelt).toEqual([[false], [false, true], [true, false], [false, false], [false]]);
+  });
+
+  it("ist nur einer aktiv, gibt es weder Klammer noch Nachbarwort noch Strichelung", () => {
+    const { container } = render(<Prozessleiste stand={NUR_EINE_SPUR} />);
+    expect(container.querySelector("[data-parallel]")).toBeNull();
+    expect(screen.queryByText(/parallel/)).toBeNull();
+    expect(container.querySelector(".border-dashed")).toBeNull();
+  });
+
+  it("einseitiges parallelZu ist kein „parallel“", () => {
+    const einseitig = stand(
+      PARALLEL.schritte.map((x) => (x.key === "modalitaeten" ? { ...x, parallelZu: undefined } : x)),
+      { jetztDran: PARALLEL.jetztDran },
+    );
+    const { container } = render(<Prozessleiste stand={einseitig} />);
+    expect(container.querySelector("[data-parallel]")).toBeNull();
+  });
+
+  it("Fortschritt steht in der Unterzeile hinter der Zustaendigkeit", () => {
+    render(<Prozessleiste stand={PARALLEL} />);
+    expect(within(schritt(1)).getByText("Person · 7/10")).toBeTruthy();
+  });
+
+  it("die Kurzform nennt beide Schritte", () => {
+    render(<Prozessleiste stand={PARALLEL} />);
+    expect(screen.getByText("Schritte 2 und 3 von 5 · Fragebogen, Modalitäten")).toBeTruthy();
+  });
+
+  it("„Jetzt dran“ bei Person und Führungskraft", () => {
+    render(<Prozessleiste stand={PARALLEL} />);
+    expect(screen.getByText(`Jetzt dran · ${BEI_NAME.PERSON_UND_FUEHRUNGSKRAFT}`)).toBeTruthy();
+  });
+});
+
+// =============================================
+// Kompaktzeile (klebend)
+// =============================================
+
+describe("Prozessleiste: Kompaktzeile", () => {
+  const kompakt = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-prozessleiste-kompakt]");
+
+  it("erscheint erst, wenn die Leiste nach OBEN aus dem Bild gerollt ist", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} nebenAktion={NEBEN} klebend />);
+    expect(kompakt(container)).toBeNull();
+    expect(io.beobachtet).toEqual([container.querySelector("[data-prozessleiste]")]);
+    io.rollen(true, 200); // sichtbar
+    expect(kompakt(container)).toBeNull();
+    io.rollen(false, 900); // unterhalb des Fensters, noch nicht erreicht
+    expect(kompakt(container)).toBeNull();
+    io.rollen(false, -10); // oben hinaus
+    expect(kompakt(container)).not.toBeNull();
+    io.rollen(true, 30); // zurueckgerollt
+    expect(kompakt(container)).toBeNull();
+  });
+
+  it("ohne rootBounds zaehlt die Oberkante des Fensters (0)", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    io.rollen(false, -1, null);
+    expect(kompakt(container)).not.toBeNull();
+  });
+
+  it("zeigt Punkte, Kurzform, Jetzt dran, Dringlichkeit und NUR den Hauptknopf", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} nebenAktion={NEBEN} klebend />);
+    io.rollen(false, -10);
+    const zeile = kompakt(container)!;
+    expect(zeile.getAttribute("role")).toBe("region");
+    expect(zeile.getAttribute("aria-label")).toBe("Ablauf, kompakt");
+    expect(zeile.className).toContain("fixed");
+    expect(zeile.className).not.toMatch(/inset-0\b/);
+    expect(within(zeile).getByText(schrittKurzform(LAEUFT))).toBeTruthy();
+    expect(within(zeile).getByText(DRAN.satz)).toBeTruthy();
+    expect(within(zeile).getByText(`Jetzt dran · ${BEI_NAME.HR}:`, { exact: false })).toBeTruthy();
+    expect(within(zeile).getByText("Kritisch")).toBeTruthy();
+    expect(within(zeile).getByRole("button", { name: "Vertrag erfassen …" })).toBeTruthy();
+    expect(within(zeile).queryByRole("button", { name: "Zu den Dokumenten" })).toBeNull();
+    const punkte = zeile.querySelector('[aria-hidden="true"]')!.children;
+    expect(Array.from(punkte).map((p) => p.className.includes(PROZESS_FARBEN.kompakt.aktiv))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect(punkte[1].className).toContain("border-dashed"); // uebersprungen
+  });
+
+  it("der Knopf der Kompaktzeile loest dieselbe Handlung aus", () => {
+    const io = beobachterNachbauen();
+    const klick = jest.fn();
+    const { container } = render(<Prozessleiste stand={LAEUFT} aktion={<Button onClick={klick}>Los</Button>} klebend />);
+    io.rollen(false, -10);
+    fireEvent.click(within(kompakt(container)!).getByRole("button", { name: "Los" }));
+    expect(klick).toHaveBeenCalledTimes(1);
+  });
+
+  it("steht genau ueber der Leiste (gemessen) und folgt einer Groessenaenderung", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    const leiste = container.querySelector<HTMLElement>("[data-prozessleiste]")!;
+    let rect = { left: 96, width: 1152 };
+    leiste.getBoundingClientRect = () => ({ ...rect, top: -300, bottom: -10, right: rect.left + rect.width, height: 290, x: rect.left, y: -300, toJSON() {} }) as DOMRect;
+    io.rollen(false, -10);
+    expect(kompakt(container)!.style.left).toBe("96px");
+    expect(kompakt(container)!.style.width).toBe("1152px");
+    rect = { left: 16, width: 358 };
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(kompakt(container)!.style.left).toBe("16px");
+    expect(kompakt(container)!.style.width).toBe("358px");
+  });
+
+  it("nicht ohne `klebend`, nicht ohne „Jetzt dran“ — auch nicht am Ende", () => {
+    const io = beobachterNachbauen();
+    const ohne = render(<Prozessleiste stand={LAEUFT} />);
+    expect(io.beobachtet).toHaveLength(0);
+    ohne.unmount();
+    for (const lage of [ABGESCHLOSSEN, ABGEBROCHEN, UNBEKANNT]) {
+      const { container, unmount } = render(<Prozessleiste stand={lage} klebend />);
+      io.rollen(false, -10);
+      expect(kompakt(container)).toBeNull();
+      unmount();
+    }
+    expect(io.beobachtet).toHaveLength(0);
+  });
+
+  it("wertet den NEUESTEN von mehreren Eintraegen eines Rueckrufs", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    io.rollenMehrere([
+      [false, -10],
+      [true, 40],
+    ]);
+    expect(kompakt(container)).toBeNull();
+    io.rollenMehrere([
+      [true, 40],
+      [false, -10],
+    ]);
+    expect(kompakt(container)).not.toBeNull();
+  });
+
+  it("schaut nach unten unbegrenzt (rootMargin) — ein Sprung von unterhalb nach oberhalb meldet sich", () => {
+    const io = beobachterNachbauen();
+    render(<Prozessleiste stand={LAEUFT} klebend />);
+    const rand = io.optionen()?.rootMargin?.split(" ") ?? [];
+    expect(rand.length).toBe(4);
+    expect(rand[0]).toBe("0px");
+    expect(parseInt(rand[2], 10)).toBeGreaterThanOrEqual(10000);
+  });
+
+  it("verschwindet, wenn `klebend` oder „Jetzt dran“ wegfaellt, und kommt erst nach erneutem Rollen zurueck", () => {
+    const io = beobachterNachbauen();
+    const { container, rerender } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} klebend />);
+    io.rollen(false, -10);
+    expect(kompakt(container)).not.toBeNull();
+    rerender(<Prozessleiste stand={LAEUFT} aktion={HAUPT} />);
+    expect(kompakt(container)).toBeNull();
+    expect(io.getrennt()).toBe(1);
+    rerender(<Prozessleiste stand={LAEUFT} aktion={HAUPT} klebend />);
+    expect(kompakt(container)).toBeNull();
+    io.rollen(false, -10);
+    expect(kompakt(container)).not.toBeNull();
+    // Ende des Ablaufs, waehrend die Zeile steht.
+    rerender(<Prozessleiste stand={ABGESCHLOSSEN} klebend />);
+    expect(kompakt(container)).toBeNull();
+    rerender(<Prozessleiste stand={LAEUFT} klebend />);
+    expect(kompakt(container)).toBeNull();
+  });
+
+  it("verschwindet sie mit dem Fokus auf ihrem Knopf, geht der Fokus auf den Knopf in „Jetzt dran“", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} klebend />);
+    io.rollen(false, -10);
+    within(kompakt(container)!).getByRole("button").focus();
+    io.rollen(true, 40);
+    expect(kompakt(container)).toBeNull();
+    const haupt = within(container.querySelector<HTMLElement>("[data-jetzt-dran]")!).getByRole("button");
+    expect(document.activeElement).toBe(haupt);
+  });
+
+  it("… und ohne Knopf in „Jetzt dran“ auf die Leiste selbst, nie auf body", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(
+      <>
+        <Prozessleiste stand={WARTET} aktion={<Button>Erinnern</Button>} klebend />
+      </>,
+    );
+    const leiste = container.querySelector<HTMLElement>("[data-prozessleiste]")!;
+    expect(leiste.tabIndex).toBe(-1);
+    io.rollen(false, -10);
+    // Knopf in „Jetzt dran" der Leiste entfernen, damit nur die Leiste bleibt.
+    container.querySelector("[data-jetzt-dran] button")!.remove();
+    within(kompakt(container)!).getByRole("button").focus();
+    io.rollen(true, 40);
+    expect(document.activeElement).toBe(leiste);
+  });
+
+  it("ohne `klebend` ist die Leiste kein Fokusziel", () => {
+    const { container } = render(<Prozessleiste stand={LAEUFT} />);
+    expect(container.querySelector("[data-prozessleiste]")!.hasAttribute("tabindex")).toBe(false);
+  });
+
+  it("haelt ihre Hoehe per scroll-padding-top frei und gibt den alten Wert zurueck", () => {
+    const io = beobachterNachbauen();
+    document.documentElement.style.scrollPaddingTop = "12px";
+    const { container, unmount } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    io.rollen(false, -10);
+    // jsdom kennt kein Layout: offsetHeight ist 0, es bleibt die Luft.
+    expect(kompakt(container)).not.toBeNull();
+    expect(document.documentElement.style.scrollPaddingTop).toBe("8px");
+    io.rollen(true, 40);
+    expect(document.documentElement.style.scrollPaddingTop).toBe("12px");
+    io.rollen(false, -10);
+    unmount();
+    expect(document.documentElement.style.scrollPaddingTop).toBe("12px");
+  });
+
+  it("misst beim waagerechten Rollen neu", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    const leiste = container.querySelector<HTMLElement>("[data-prozessleiste]")!;
+    let links = 96;
+    leiste.getBoundingClientRect = () => ({ left: links, width: 800, top: -300, bottom: -10, right: links + 800, height: 290, x: links, y: -300, toJSON() {} }) as DOMRect;
+    io.rollen(false, -10);
+    expect(kompakt(container)!.style.left).toBe("96px");
+    links = 40;
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(kompakt(container)!.style.left).toBe("40px");
+  });
+
+  it("unter 640 px nur Kurzform und Knopf; bei sehr wenig Hoehe gar nicht", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} klebend />);
+    io.rollen(false, -10);
+    const zeile = kompakt(container)!;
+    expect(zeile.className).toContain("[@media(max-height:30rem)]:hidden");
+    expect(within(zeile).getByText(DRAN.satz).className).toContain("max-sm:sr-only");
+    expect(within(zeile).getByText(schrittKurzform(LAEUFT)).className).not.toContain("sr-only");
+  });
+
+  it("Punkte der Kompaktzeile tragen im Kontrastmodus Systemfarben (erledigt, aktiv)", () => {
+    const io = beobachterNachbauen();
+    const { container } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    io.rollen(false, -10);
+    const punkte = Array.from(kompakt(container)!.querySelector('[aria-hidden="true"]')!.children);
+    expect(punkte[0].className).toContain("forced-colors:bg-[CanvasText]");
+    expect(punkte[3].className).toContain("forced-colors:bg-[Highlight]");
+    expect(punkte[4].className).not.toContain("forced-colors");
+  });
+
+  it("ohne IntersectionObserver nie (und kein Fehler)", () => {
+    const { container } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    expect(kompakt(container)).toBeNull();
+  });
+
+  it("trennt den Beobachter beim Aushaengen", () => {
+    const io = beobachterNachbauen();
+    const { unmount } = render(<Prozessleiste stand={LAEUFT} klebend />);
+    unmount();
+    expect(io.getrennt()).toBe(1);
+  });
+
+  it("axe findet nichts, auch mit Kompaktzeile und parallelen Schritten", async () => {
+    const io = beobachterNachbauen();
+    const { container } = render(
+      <main>
+        <h1>Maria Muster</h1>
+        <Prozessleiste stand={PARALLEL} aktion={HAUPT} onReiter={() => {}} klebend />
+      </main>,
+    );
+    io.rollen(false, -10);
+    expect(kompakt(container)).not.toBeNull();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+});
+
+// =============================================
 // Kontrast der Paare aus PROZESS_FARBEN
 // =============================================
 
@@ -629,6 +1037,7 @@ describe("PROZESS_FARBEN: Kontrast", () => {
         "jetztDran.frist",
         "ende.abgeschlossen",
         "ende.abgebrochen",
+        "klammer.satz",
       ].sort(),
     );
   });
@@ -644,6 +1053,15 @@ describe("PROZESS_FARBEN: Kontrast", () => {
     // Zierde (der Zustand steht im Punkt und im Wort) — trotzdem sichtbar: 3:1.
     expect(PROZESS_FARBEN.linie.erledigt).toBe("border-ok");
     for (const flaeche of FLAECHEN) expect(kontrast(token("ok"), token(flaeche))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("die Punkte der Kompaktzeile: aktiv und erledigt gefuellt und deckend, uebersprungen mit tragendem Rand", () => {
+    const grund = (k: string) => k.split(" ").find((x) => x.startsWith("bg-"))!.slice(3);
+    const rand = (k: string) => k.split(" ").find((x) => x.startsWith("border-"))!.slice("border-".length);
+    for (const status of ["aktiv", "erledigt"] as const) {
+      expect(kontrast(token(grund(PROZESS_FARBEN.kompakt[status])), token("card"))).toBeGreaterThanOrEqual(3);
+    }
+    expect(kontrast(token(rand(PROZESS_FARBEN.kompakt.uebersprungen)), token("card"))).toBeGreaterThanOrEqual(3);
   });
 
   it("der Rand des uebersprungenen Punkts traegt Bedeutung und erreicht 3:1 – anders als der des kommenden", () => {
