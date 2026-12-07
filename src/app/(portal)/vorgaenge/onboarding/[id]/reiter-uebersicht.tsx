@@ -27,7 +27,7 @@ import { Gruppe, Zeile } from "@/components/ui/gruppe";
 import { TEXTFELD_FARBEN } from "@/components/ui/textfeld";
 import { toast } from "@/components/ui/toast";
 import { ArbeitsortFeld } from "@/components/ausstattung/arbeitsort-feld";
-import { arbeitsortSperrGrund, checklistFortschritt } from "@/lib/ausstattung";
+import { PERSONENGRUPPEN, arbeitsortSperrGrund, checklistFortschritt, type Personengruppe } from "@/lib/ausstattung";
 import { formatDatumDE, formatZeitpunktDE } from "@/lib/format";
 import { formatProgress } from "@/lib/fragebogen-steps";
 import {
@@ -108,6 +108,11 @@ export function ReiterUebersicht({
         <Gruppe titel="Person">
           <Zeile label="Name">{mitarbeiterName(data)}</Zeile>
           <Zeile label="E-Mail">{data.email}</Zeile>
+          {/* Der Fragebogentyp des Vorgangs (stand frueher als Rohwert im Kopf);
+              daran haengen Pflichtnachweise, Checkliste und Minijob-Ablauf. */}
+          <Zeile label="Personengruppe">
+            {PERSONENGRUPPEN[data.questionnaireType as Personengruppe] ?? data.questionnaireType}
+          </Zeile>
           <Zeile label="Einrichtung">{`${data.organization.name} (${data.organization.mandantNumber})`}</Zeile>
           <Zeile>
             {/* Arbeitsort (E-A10): aenderbar nur mit Bearbeitungsrecht, solange

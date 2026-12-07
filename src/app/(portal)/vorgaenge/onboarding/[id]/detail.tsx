@@ -372,14 +372,17 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
     return ausgang;
   };
 
-  // ---- Dokumente und Nachforderung (noch alt, Tag 5) ----
+  // ---- Dokumente und Nachforderung ----
   const setzeDokumentFrist = useCallback((docId: string, aenderung: FristAenderung) => {
     setData((bisher) =>
       bisher ? { ...bisher, documents: fristAenderungUebernehmen(bisher.documents, docId, aenderung) } : bisher,
     );
   }, []);
 
+  // Aus dem Hinweis UND aus der Karte im Reiter Dokumente: dieselbe Sperre wie
+  // jeder andere Dialog (Stand nicht aktuell oder noch nicht da).
   const nachfordern = (anfrage: NachforderungDialogAnfrage) => {
+    if (handelnGesperrt.current) return;
     reiterWechseln("dokumente");
     setUnterlagenMeldung(null);
     setNachforderungDialog(anfrage);
@@ -573,44 +576,45 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
         />
 
         {/* Ueber allen Reitern: Sie gelten fuer den ganzen Vorgang. Nicht
-            angesagt — sie stehen schon beim Oeffnen der Seite da. */}
-        {hinweise.length > 0 && (
-          <div className="space-y-3">
-            {hinweise.map((hinweis) => (
-              <Hinweis
-                key={hinweis.schluessel}
-                ton={hinweis.ton}
-                titel={hinweis.titel}
-                aktion={
-                  // Bleibt auch im Ziel-Reiter stehen: Verschwaende der Knopf
-                  // mit dem Klick, fiele der Fokus auf <body> (WCAG 2.4.3).
-                  <Button groesse="sm" variante="secondary" onClick={() => reiterWechseln(hinweis.reiter)}>
-                    {hinweis.reiter === "dokumente" ? "Zu den Dokumenten" : "Zur Checkliste"}
-                  </Button>
-                }
-              >
-                {hinweis.text}
-              </Hinweis>
-            ))}
-          </div>
-        )}
-
-        {/* Noch die bestehenden Kaesten (Tag 5: als `Hinweis`). Auf JEDEM Reiter:
-            ein abgelaufener Titel oder ein fehlender Masernschutz-Nachweis ist
-            kein Thema nur des Reiters Dokumente. */}
-        <NachweisFristenWarnung
-          documents={vorgang.documents}
-          onZuDenDokumenten={reiter === "dokumente" ? null : () => reiterWechseln("dokumente")}
-          unterlagen={vorgang.unterlagen}
-          onNachfordern={darfBearbeiten ? nachfordern : null}
-          onZurNachforderung={zurNachforderung}
-        />
-        <OffeneNachweiseKasten
-          data={vorgang}
-          onZuDenDokumenten={reiter === "dokumente" ? null : () => reiterWechseln("dokumente")}
-          onNachfordern={darfBearbeiten ? nachfordern : null}
-          onZurNachforderung={zurNachforderung}
-        />
+            angesagt — sie stehen schon beim Oeffnen der Seite da. Zuerst die
+            Nachweise (ein abgelaufener Titel oder ein fehlender Masernschutz-
+            Nachweis ist kein Thema nur des Reiters Dokumente); jeder zeichnet
+            sich nur, wenn er zutrifft. Der Satz zum Weg haengt am Recht, der
+            Knopf zum Nachfordern ist zusaetzlich gesperrt, solange der Stand
+            nicht aktuell oder noch nicht da ist. */}
+        <div className="space-y-3 empty:hidden">
+          <NachweisFristenWarnung
+            documents={vorgang.documents}
+            onZuDenDokumenten={() => reiterWechseln("dokumente")}
+            unterlagen={vorgang.unterlagen}
+            onNachfordern={darfBearbeiten ? nachfordern : null}
+            onZurNachforderung={zurNachforderung}
+            gesperrt={beschaeftigt || !handlungenFrei}
+          />
+          <OffeneNachweiseKasten
+            data={vorgang}
+            onZuDenDokumenten={() => reiterWechseln("dokumente")}
+            onNachfordern={darfBearbeiten ? nachfordern : null}
+            onZurNachforderung={zurNachforderung}
+            gesperrt={beschaeftigt || !handlungenFrei}
+          />
+          {hinweise.map((hinweis) => (
+            <Hinweis
+              key={hinweis.schluessel}
+              ton={hinweis.ton}
+              titel={hinweis.titel}
+              aktion={
+                // Bleibt auch im Ziel-Reiter stehen: Verschwaende der Knopf
+                // mit dem Klick, fiele der Fokus auf <body> (WCAG 2.4.3).
+                <Button groesse="sm" variante="secondary" onClick={() => reiterWechseln(hinweis.reiter)}>
+                  {hinweis.reiter === "dokumente" ? "Zu den Dokumenten" : "Zur Checkliste"}
+                </Button>
+              }
+            >
+              {hinweis.text}
+            </Hinweis>
+          ))}
+        </div>
 
         <Reiter label="Bereiche des Vorgangs" wert={reiter} onWechsel={reiterWechseln} reiter={reiterListe}>
           <ReiterInhalt wert="uebersicht">

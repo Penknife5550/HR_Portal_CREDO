@@ -565,6 +565,7 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Onboarding Menü | Feinplan 3.3: Menü aus dem Adapter | dazu „JSON exportieren“ (Verweis) vor dem Absagen | Den Export bot die alte Seite an; er ist kein Schritt des Prozesses und gehört deshalb nicht in den Adapter. |
 | Ende der Leiste | `ENDE_NAME`: „Abgeschlossen“, „Abgebrochen“ | zusätzlich `ende: "abgesagt"` („Abgesagt“, Symbol `Ban`) | Ein abgesagtes Onboarding stand sonst als „Abgebrochen“ neben der Pille „Abgesagt“ (Befund Tag 2). |
 | Onboarding Checkliste | Feinplan 3.3: „Haken nur mit `CHECKLIST_ROLES`“ | dazu: Aufgaben mit `herkunft` nur `HR_EDIT_ROLES`, bei EXPIRED kein Haken | Genau die Sperren der Route (403 bzw. 409); sonst böte die Seite einen Knopf an, der immer scheitert. |
+| Onboarding Nachweise | Feinplan 3.3: „mit einem Knopf („Unterlagen nachfordern …“)“ | Vorrang Dialog → „Zur Nachforderung“ → „Zu den Dokumenten“; „Zur Nachforderung“ entfällt neben dem Dialog | Der Hinweis trägt höchstens einen Knopf; der Dialog führt in den Reiter, in dem die Karte der Nachforderung steht. |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2223,6 +2224,35 @@ angesehen: „viel besser als vorher“):
   Notizeditor blieb beim Reiterwechsel offen und zog beim Zurückkehren den Fokus aus der Reiterleiste
   (`autoFocus` beim Neueinhängen); er schließt jetzt mit dem Reiter (Seitentest). Zwei verworfen; den einen
   (Ort der Erklärung fiel ohne Zeitpunkt weg, im Betrieb nicht erreichbar) trotzdem mitgenommen.
+
+### 07.12.2026 – Onboarding, Tag 5 (Nachweise als Hinweise, Kurzleiste, Sperre)
+
+Auf `ux-onboarding-seite` (Tag 4 als `faef8c5` gepusht). Dialoge und `?tab=` waren schon an Tag 3 vorgezogen.
+- **Nachweise als `Hinweis`** über allen Reitern, vor den übrigen Hinweisen: „Nachweis abgelaufen“
+  (`critical`) bzw. „… läuft in Kürze ab“ (`wait`) und „Offene Nachweise“ (`wait`). Regeln, Sätze und
+  Vorauswahl unverändert (`nachweisLagen`, `verlaengerungVorauswahl`, `offeneNachweiseAktion`). Je Hinweis
+  **ein** Knopf (Baustein-Regel): der Dialog („Unterlagen nachfordern …“, „Unterlagen ergänzen …“,
+  „Verlängerten Nachweis anfordern …“), sonst „Zur Nachforderung“, sonst „Zu den Dokumenten“ — der Dialog
+  wechselt ohnehin in den Reiter mit der Karte. Jeder Knopf mit eigenem `key`, damit aus „Unterlagen
+  nachfordern …“ nach dem Anfordern ein neues Element wird (sonst gäbe der Dialog den Fokus an
+  „Zur Nachforderung“ statt an die Karte). Der Verweis bleibt auch im Reiter Dokumente stehen (wie die
+  übrigen Hinweise). Ohne Palettenfarben, ohne „⚠“.
+- **Kurzleiste „Sie sind hier“** im Reiter Dokumente entfernt (die Prozessleiste steht darüber), mit ihr
+  `uebersicht-schritte.ts` und ihr Test; CLAUDE.md nachgezogen.
+- **Sperre nach Handlungen:** Der Knopf zum Nachfordern im Hinweis steht mit Bearbeitungsrecht da und ist
+  gesperrt, solange die Seite `beschaeftigt` oder der Stand nicht aktuell ist (der Satz zum Weg bleibt der
+  der Rolle); `nachfordern` selbst prüft `handelnGesperrt` (gilt auch für den Knopf der Karte).
+  Die alten Karten (Dokumente, Abteilungen, Ausstattung) behalten ihr eigenes stilles Neuladen; die beiden
+  Karten der Checkliste bekommen die Sperre mit ihrer Neuzeichnung (Tag 7–9), die Dokument-Karten mit U10.
+- Tests: Seitentests (Ton, Lage vor den Reitern, ein Knopf, ohne Recht, nach gescheitertem Neuladen),
+  Komponententests (Ton, gesperrt, ein Verweis); bestehende Tests auf die neuen Beschriftungen.
+- **Personengruppe** (Fragebogentyp) als Zeile in der Gruppe „Person“ (`PERSONENGRUPPEN`); die alte Seite
+  zeigte ihn als Rohwert im Kopf, die neue bis dahin gar nicht.
+- Durchsicht (9 Agenten; Blickwinkel Gleichstand mit der alten Seite `ab3c7e6`, Nachweis-Hinweise, Sperre;
+  Gegenprobe): zwei bestätigt und behoben — fehlende Personengruppe; nach gescheitertem Neuladen sprach der
+  Hinweis HR wie eine Rolle ohne Recht an (Satz hing an `handlungenFrei` statt am Recht). Drei verworfen
+  (der Knopf der Nachforderungskarte tut bei nicht aktuellem Stand nichts — so gewollt, der Hinweis „nicht
+  aktuell“ mit „Neu laden“ steht darüber; die Karte wird mit U10 neu gezeichnet).
 
 ## 8. Branches und Commits
 

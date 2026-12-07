@@ -119,7 +119,7 @@
     "app/(portal)/exit-interview-vorlagen/exit-interview-vorlagen-content.tsx": 19,
     "app/(portal)/mandanten/mandanten-content.tsx": 24,
     "app/(portal)/mandanten/[id]/vertragsende-config/vertragsende-config-content.tsx": 1,
-    "app/(portal)/vorgaenge/onboarding/[id]/nachweise.tsx": 17,
+    "app/(portal)/vorgaenge/onboarding/[id]/nachweise.tsx": 10,
     "app/(portal)/vorgaenge/onboarding/[id]/reiter-dokumente.tsx": 31,
     "app/(portal)/vorlagen/vorlagen-content.tsx": 30,
     "app/(portal)/zeugnis-vorlagen/zeugnis-vorlagen-content.tsx": 19,

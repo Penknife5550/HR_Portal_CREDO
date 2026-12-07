@@ -31,7 +31,7 @@
  *     als entfallen vermerkte — der Satz nennt dann die Ausnahme, und sind es
  *     alle, gibt es keinen Knopf, nur den Verweis auf die Karte), „Ergänzen…"
  *     nur die noch nicht angeforderten, „Zur Nachforderung" springt zur Karte.
- *     Dazu der Warnbalken mit „Verlängerten Nachweis anfordern…".
+ *     Dazu der Warnbalken mit „Verlängerten Nachweis anfordern …".
  *  6. Was davon im ECHTEN Dialog angekreuzt ist: `vorauswahl` legt es fest,
  *     die uebrigen Vorschlaege stehen darunter unter „Weitere offene Nachweise
  *     (nicht vorausgewählt)“ — und der Kasten kreuzt dasselbe an wie der Knopf
@@ -650,8 +650,8 @@ describe("Offene Nachweise: Paket 4 — Text, Stand, Knöpfe", () => {
         onZurNachforderung={jest.fn()}
       />,
     );
-    expect(kastenKnoepfe()).toEqual(["Unterlagen nachfordern…", "Zu den Dokumenten"]);
-    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern…" }));
+    expect(kastenKnoepfe()).toEqual(["Unterlagen nachfordern …"]);
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern …" }));
     expect(onNachfordern).toHaveBeenCalledTimes(1);
     expect(onNachfordern).toHaveBeenCalledWith({ modus: "neu", vorauswahl: VIER_OFFENE_ARTEN });
   });
@@ -677,7 +677,7 @@ describe("Offene Nachweise: Paket 4 — Text, Stand, Knöpfe", () => {
     expect(kastenKnoepfe()).toEqual(["Zu den Dokumenten"]);
   });
 
-  test("laufende Nachforderung: „Ergänzen…“ nur mit den noch nicht angeforderten Arten, dazu „Zur Nachforderung“", () => {
+  test("laufende Nachforderung: „Unterlagen ergänzen …“ nur mit den noch nicht angeforderten Arten — ein Knopf (der Dialog führt zur Karte)", () => {
     const onNachfordern = jest.fn();
     const onZurNachforderung = jest.fn();
     render(
@@ -688,16 +688,15 @@ describe("Offene Nachweise: Paket 4 — Text, Stand, Knöpfe", () => {
         onZurNachforderung={onZurNachforderung}
       />,
     );
-    expect(kastenKnoepfe()).toEqual(["Ergänzen…", "Zur Nachforderung"]);
+    expect(kastenKnoepfe()).toEqual(["Unterlagen ergänzen …"]);
     // Die Aufforderung steht auch hier — so zeigt es das Mockup (P:1285).
     expect(kastenSatz()).toContain(SATZ_P1285);
-    fireEvent.click(screen.getByRole("button", { name: "Ergänzen…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen ergänzen …" }));
     expect(onNachfordern).toHaveBeenCalledWith({
       modus: "ergaenzen",
       vorauswahl: ["ARBEITSERLAUBNIS", "PKV_NACHWEIS"],
     });
-    fireEvent.click(screen.getByRole("button", { name: "Zur Nachforderung" }));
-    expect(onZurNachforderung).toHaveBeenCalledTimes(1);
+    expect(onZurNachforderung).not.toHaveBeenCalled();
   });
 
   test("laufende Nachforderung mit allen offenen Arten: nur „Zur Nachforderung“ — auch ohne Recht", () => {
@@ -730,7 +729,7 @@ describe("Offene Nachweise: Paket 4 — Text, Stand, Knöpfe", () => {
     expect(zeileVon("ARBEITSERLAUBNIS")).toBe(
       "Arbeitserlaubnis / Zusatzblatt — entfällt laut Nachforderung (vermerkt am 10.09.2026)",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern …" }));
     // Die offenen Arten ohne die quittierte: HR hat sie schon einmal als
     // entfallen vermerkt; im Dialog steht sie sichtbar, aber nicht angekreuzt
     // (echter Dialog: unten).
@@ -818,7 +817,7 @@ describe("Offene Nachweise: Paket 4 — Text, Stand, Knöpfe", () => {
       />,
     );
     expect(zeileVon("ARBEITSERLAUBNIS")).toContain("entfällt laut Nachforderung");
-    fireEvent.click(screen.getByRole("button", { name: "Ergänzen…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen ergänzen …" }));
     expect(onNachfordern).toHaveBeenCalledWith({ modus: "ergaenzen", vorauswahl: ["MASERNSCHUTZ"] });
     expect(kastenSatz()).toContain(SATZ_TEILS_ENTFALLEN);
     expect(kastenSatz()).not.toContain("genau diese");
@@ -855,7 +854,7 @@ describe("Offene Nachweise: Paket 4 — Text, Stand, Knöpfe", () => {
 });
 
 // =============================================
-// 5. Der Warnbalken: „Verlängerten Nachweis anfordern…"
+// 5. Der Warnbalken: „Verlängerten Nachweis anfordern …"
 // =============================================
 
 describe("Warnbalken: verlängerten Nachweis anfordern", () => {
@@ -874,8 +873,8 @@ describe("Warnbalken: verlängerten Nachweis anfordern", () => {
   test("Knopf mit Vorauswahl: der abgelaufene Titel und die Arbeitserlaubnis", () => {
     const onNachfordern = jest.fn();
     balken({ unterlagen: uebersicht(), onNachfordern, onZurNachforderung: jest.fn() });
-    expect(warnKnoepfe()).toEqual(["Verlängerten Nachweis anfordern…"]);
-    fireEvent.click(screen.getByRole("button", { name: "Verlängerten Nachweis anfordern…" }));
+    expect(warnKnoepfe()).toEqual(["Verlängerten Nachweis anfordern …"]);
+    fireEvent.click(screen.getByRole("button", { name: "Verlängerten Nachweis anfordern …" }));
     expect(onNachfordern).toHaveBeenCalledWith({ modus: "neu", vorauswahl: ["AUFENTHALTSTITEL", "ARBEITSERLAUBNIS"] });
   });
 
@@ -920,9 +919,33 @@ describe("Warnbalken: verlängerten Nachweis anfordern", () => {
       onZurNachforderung: jest.fn(),
       onZuDenDokumenten: jest.fn(),
     });
-    expect(warnKnoepfe()).toEqual(["Verlängerten Nachweis anfordern…", "Zur Nachforderung", "Zu den Dokumenten"]);
-    fireEvent.click(screen.getByRole("button", { name: "Verlängerten Nachweis anfordern…" }));
+    expect(warnKnoepfe()).toEqual(["Verlängerten Nachweis anfordern …"]);
+    fireEvent.click(screen.getByRole("button", { name: "Verlängerten Nachweis anfordern …" }));
     expect(onNachfordern).toHaveBeenCalledWith({ modus: "ergaenzen", vorauswahl: ["ARBEITSERLAUBNIS"] });
+  });
+
+  test("Ton: abgelaufen kritisch, bald ablaufend wartend", () => {
+    const erster = balken();
+    expect(document.querySelector('[data-kasten="nachweis-fristen"]')?.getAttribute("data-ton")).toBe("critical");
+    erster.unmount();
+    const bald = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    balken({ documents: [{ id: "d-at", type: "AUFENTHALTSTITEL", gueltigBis: bald }] as unknown as BalkenProps["documents"] });
+    expect(document.querySelector('[data-kasten="nachweis-fristen"]')?.getAttribute("data-ton")).toBe("wait");
+    expect(screen.getByRole("heading", { name: "Nachweis läuft in Kürze ab" })).toBeTruthy();
+  });
+
+  test("gesperrt (die Seite wartet auf den neuen Stand): der Knopf bleibt fokussierbar, ruft aber nichts", () => {
+    const onNachfordern = jest.fn();
+    balken({ unterlagen: uebersicht(), onNachfordern, gesperrt: true });
+    const knopf = screen.getByRole("button", { name: "Verlängerten Nachweis anfordern …" });
+    expect(knopf.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(knopf);
+    expect(onNachfordern).not.toHaveBeenCalled();
+  });
+
+  test("ohne Weg zum Nachfordern: ein Verweis, auch neben „Zur Nachforderung“ nie zwei Knöpfe", () => {
+    balken({ onZuDenDokumenten: jest.fn() });
+    expect(warnKnoepfe()).toEqual(["Zu den Dokumenten"]);
   });
 
   test("verlaengerungVorauswahl: der Titel zieht die Arbeitserlaubnis nach (N4)", () => {
@@ -1004,7 +1027,7 @@ describe("Kasten und Warnbalken öffnen den echten Dialog", () => {
         onNachfordern={onNachfordern}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern …" }));
     kasten.unmount();
 
     dialogAus(onNachfordern.mock.calls[0][0], u);
@@ -1036,7 +1059,7 @@ describe("Kasten und Warnbalken öffnen den echten Dialog", () => {
         onNachfordern={onNachfordern}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern …" }));
     kasten.unmount();
 
     const ausKasten = dialogAus(onNachfordern.mock.calls[0][0], u);
@@ -1073,7 +1096,7 @@ describe("Kasten und Warnbalken öffnen den echten Dialog", () => {
         onNachfordern={onNachfordern}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Verlängerten Nachweis anfordern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verlängerten Nachweis anfordern …" }));
     warn.unmount();
 
     dialogAus(onNachfordern.mock.calls[0][0], u);

@@ -611,7 +611,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
     expect(gewaehlt("overview")).toBe(true);
 
     const kasten = document.querySelector('[data-kasten="offene-nachweise"]') as HTMLElement;
-    fireEvent.click(within(kasten).getByRole("button", { name: "Unterlagen nachfordern…" }));
+    fireEvent.click(within(kasten).getByRole("button", { name: "Unterlagen nachfordern …" }));
 
     expect(gewaehlt("documents")).toBe(true);
     const dialog = screen.getByRole("dialog", { name: "Unterlagen nachfordern" });
@@ -638,7 +638,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
   it("übersprungen (SKIPPED): gelbe Leiste, nie grün", async () => {
     fetchMit(vorgang({ unterlagen: unterlagen({ nachforderungen: [] }) }), vorgang());
     await seite();
-    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern …" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Attrappe: Warnung" }));
     });
@@ -651,7 +651,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
   it("Erfolg: grüne Leiste", async () => {
     fetchMit(vorgang({ unterlagen: unterlagen({ nachforderungen: [] }) }), vorgang());
     await seite();
-    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unterlagen nachfordern …" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Attrappe: Erfolg" }));
     });
@@ -705,7 +705,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
     await seite();
 
     const knopf = within(document.querySelector('[data-kasten="offene-nachweise"]') as HTMLElement).getByRole("button", {
-      name: "Unterlagen nachfordern…",
+      name: "Unterlagen nachfordern …",
     });
     knopf.focus();
     fireEvent.click(knopf);
@@ -719,7 +719,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
 
     expect(f.mock.calls.some(([url, init]) => url === `/api/onboarding/${VORGANG}/unterlagen` && init?.method === "POST")).toBe(true);
     // Der ausloesende Knopf ist weg (jetzt „Zur Nachforderung") — der Fokus liegt auf dem Ersatzziel.
-    expect(screen.queryByRole("button", { name: "Unterlagen nachfordern…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unterlagen nachfordern …" })).toBeNull();
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.getAttribute("data-block")).toBe("nachforderung");
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Unterlagen nachfordern");
@@ -761,7 +761,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
 
     fireEvent.click(
       within(document.querySelector('[data-kasten="offene-nachweise"]') as HTMLElement).getByRole("button", {
-        name: "Unterlagen nachfordern…",
+        name: "Unterlagen nachfordern …",
       }),
     );
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
@@ -787,7 +787,7 @@ describe("Ablauf in der Seite: Kasten → Dialog → Meldung", () => {
   it("ohne Bearbeitungsrecht: im Kasten kein „Unterlagen nachfordern…“", async () => {
     fetchMit(vorgang({ unterlagen: unterlagen({ nachforderungen: [], darfAktionen: false }) }));
     await seite({ ...USER, role: "VORGESETZTER" });
-    expect(screen.queryByRole("button", { name: "Unterlagen nachfordern…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unterlagen nachfordern …" })).toBeNull();
   });
 });
 

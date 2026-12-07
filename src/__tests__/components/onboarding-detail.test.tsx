@@ -23,6 +23,7 @@ import { AKTION_TEXT, type DetailData, type SeitenRechte } from "@/app/(portal)/
 import { toast } from "@/components/ui/toast";
 import { vorgangPfad } from "@/lib/adressen";
 import { NUR_LEITUNG_SATZ, onboardingPille } from "@/lib/prozess/onboarding";
+import { uebersichtBauen } from "@/lib/unterlagen";
 import { axeVerstoesse } from "../hilfen/axe";
 import { onboardingRechte } from "../hilfen/onboarding-rechte";
 
@@ -362,6 +363,72 @@ describe("Kopf und Reiter", () => {
     await seite({ status: "EXPIRED", ...LINK });
     expect(document.querySelector('[data-ende="abgesagt"]')).toHaveTextContent("Abgesagt");
     expect(jetztDran()).toBeNull();
+  });
+});
+
+// =============================================
+// Nachweise als Hinweise (Tag 5)
+// =============================================
+
+describe("Nachweise: Hinweise über allen Reitern", () => {
+  const UNTERLAGEN = uebersichtBauen({
+    modul: "ONBOARDING",
+    nachforderungen: [],
+    verfuegbar: { ok: true },
+    vorgangEingestellt: false,
+    darfAktionen: true,
+    dateiUrl: (id) => `/api/onboarding/${ID}/unterlagen/dateien/${id}`,
+    apiBasis: `/api/onboarding/${ID}/unterlagen`,
+    dialog: null,
+    jetzt: new Date("2026-12-07T10:00:00.000Z"),
+  });
+  const TITEL_ABGELAUFEN = {
+    ...BEREIT,
+    documents: [{ id: "d-at", type: "AUFENTHALTSTITEL", gueltigBis: "2020-01-01T00:00:00.000Z", status: "APPROVED" }],
+    unterlagen: UNTERLAGEN,
+  };
+  const hinweis = () => document.querySelector<HTMLElement>('[data-kasten="nachweis-fristen"]')!;
+
+  it("abgelaufener Titel: kritischer Hinweis vor den Reitern, genau ein Knopf, der in die Dokumente führt", async () => {
+    await seite(TITEL_ABGELAUFEN);
+    expect(hinweis()).toHaveAttribute("data-ton", "critical");
+    expect(within(hinweis()).getByRole("heading", { name: "Nachweis abgelaufen" })).toBeInTheDocument();
+    const knoepfe = within(hinweis()).getAllByRole("button");
+    expect(knoepfe.map((k) => k.textContent)).toEqual(["Verlängerten Nachweis anfordern …"]);
+    // Vor der Reiterleiste: gilt für den ganzen Vorgang.
+    const leiste = screen.getByRole("tablist");
+    expect(hinweis().compareDocumentPosition(leiste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(knoepfe[0]);
+    await waitFor(() => expect(reiterGewaehlt()).toMatch(/^Dokumente/));
+  });
+
+  it("Personengruppe lesbar in der Übersicht, nicht als Rohwert", async () => {
+    await seite({ questionnaireType: "ERZIEHER" });
+    expect(screen.getByText("Personengruppe").parentElement).toHaveTextContent("Kita-Personal");
+  });
+
+  it("ohne Bearbeitungsrecht: nur „Zu den Dokumenten“", async () => {
+    await seite(TITEL_ABGELAUFEN, { rechte: onboardingRechte("EINRICHTUNGSLEITUNG") });
+    expect(within(hinweis()).getAllByRole("button").map((k) => k.textContent)).toEqual(["Zu den Dokumenten"]);
+  });
+
+  it("neuer Stand nicht geladen: der Knopf bleibt, ist aber gesperrt; der Satz bleibt der für HR", async () => {
+    await seite(TITEL_ABGELAUFEN);
+    await ausloesen({ knopf: AKTION_TEXT.pruefen });
+    const dialog = await screen.findByRole("alertdialog", { name: "Angaben geprüft?" });
+    const aufruf = onboardingAufruf("pruefen", ID);
+    server.antworten.set(`${aufruf.method} ${aufruf.url}`, { status: 200, body: {} });
+    server.ladeAntwort = { status: 500, body: { error: "Serverfehler" } };
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Als geprüft markieren" }));
+    });
+    await screen.findByRole("button", { name: "Neu laden" });
+    const knopf = within(hinweis()).getByRole("button", { name: "Verlängerten Nachweis anfordern …" });
+    expect(knopf).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(knopf);
+    expect(reiterGewaehlt()).not.toMatch(/^Dokumente/);
+    expect(hinweis()).toHaveTextContent("Fordern Sie den verlängerten Nachweis bei der Person an");
+    expect(hinweis()).not.toHaveTextContent("Die Personalabteilung kann");
   });
 });
 
