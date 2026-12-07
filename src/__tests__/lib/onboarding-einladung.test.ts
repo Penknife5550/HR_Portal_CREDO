@@ -128,6 +128,33 @@ describe("Payload-Bausteine = Beispiel-Payloads im Katalog", () => {
 });
 
 describe("einladungMailFelder", () => {
+  it("Merker neuer_link (F11): leer beim Anlegen, „ja“ beim neuen Link — und die Vorlage folgt ihm", () => {
+    expect(einladung().neuer_link).toBe("");
+    const neu = einladungMailFelder(
+      {
+        id: "ob1",
+        displayId: null,
+        email: PRIVAT,
+        firstName: null,
+        lastName: null,
+        token: "fb-token",
+        tokenExpiresAt: new Date("2026-10-22T10:00:00Z"),
+        organization: ORG,
+      },
+      { neuerLink: true },
+    );
+    expect(neu.neuer_link).toBe("ja");
+    const SATZ = "Ihr bisheriger Link zum Personalfragebogen gilt nicht mehr";
+    const ohne = rendere("onboarding-created", einladung());
+    const mit = rendere("onboarding-created", neu);
+    expect(ohne.html).not.toContain(SATZ);
+    expect(ohne.text).not.toContain(SATZ);
+    expect(mit.html).toContain(SATZ);
+    expect(mit.text).toContain(SATZ);
+    expect(mit.text).toContain("Herzlich willkommen!\n\nNeuer Link:");
+    expect(ohne.text).toContain("Herzlich willkommen!\n\nSchön, dass Sie");
+  });
+
   it("fuehrt den Namen in beiden Schreibweisen, getrimmt", () => {
     expect(einladung({ firstName: " Anna ", lastName: "Beispiel " })).toMatchObject({
       vorname: "Anna",

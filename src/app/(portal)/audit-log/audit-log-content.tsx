@@ -75,6 +75,7 @@ const ACTION_LABELS: Record<string, string> = {
   ZEUGNIS_BEWERTUNG_HR_REVIEWED: "Zeugnis-Bewertung von HR geprüft",
   ZEUGNIS_BEWERTUNG_FINALIZED: "Zeugnis-Bewertung abgeschlossen",
   ONBOARDING_CREATED: "Onboarding erstellt",
+  FRAGEBOGEN_LINK_NEU: "Neuer Fragebogen-Link gesendet",
   OFFBOARDING_CREATED: "Offboarding erstellt",
   QUESTIONNAIRE_SUBMITTED: "Fragebogen eingereicht",
   // Der Vermerk „Nachweis offen" aus dem Absendezweig des Fragebogens. Er haelt

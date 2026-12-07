@@ -111,6 +111,11 @@ const BASE_EMAIL_TEMPLATES: EmailTemplateDefinition[] = [
         <!-- Body -->
         <tr><td style="background-color:#ffffff;padding:32px;">
           <h2 style="color:#1a1a2e;font-size:19px;margin:0 0 16px;">Herzlich willkommen{{#vorname}}, {{vorname}}{{/vorname}}!</h2>
+          {{#neuer_link}}<table cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 18px;">
+            <tr><td style="background-color:#f9fafb;border-left:4px solid #575756;padding:13px 16px;">
+              <p style="margin:0;color:#2d2d2d;font-size:14px;line-height:1.6;"><strong>Neuer Link:</strong> Ihr bisheriger Link zum Personalfragebogen gilt nicht mehr. Bitte nutzen Sie den Link in dieser E-Mail. Was Sie schon eingetragen haben, bleibt gespeichert.</p>
+            </td></tr>
+          </table>{{/neuer_link}}
           <p style="color:#374151;font-size:15px;line-height:1.6;margin:0 0 16px;">
             Schön, dass Sie zu <strong>{{einrichtung}}</strong> kommen. Damit zu Ihrem Start alles bereitliegt – vom Arbeitsvertrag bis zur pünktlichen Gehaltszahlung – benötigen wir einmalig einige Angaben von Ihnen.
           </p>
@@ -173,7 +178,9 @@ const BASE_EMAIL_TEMPLATES: EmailTemplateDefinition[] = [
 </body>
 </html>`,
     bodyText: `Herzlich willkommen{{#vorname}}, {{vorname}}{{/vorname}}!
-
+{{#neuer_link}}
+Neuer Link: Ihr bisheriger Link zum Personalfragebogen gilt nicht mehr. Bitte nutzen Sie den Link in dieser E-Mail. Was Sie schon eingetragen haben, bleibt gespeichert.
+{{/neuer_link}}
 Schön, dass Sie zu {{einrichtung}} kommen. Damit zu Ihrem Start alles bereitliegt – vom Arbeitsvertrag bis zur pünktlichen Gehaltszahlung – benötigen wir einmalig einige Angaben von Ihnen.
 
 Bitte füllen Sie dazu den Personalfragebogen aus. Ihre Daten werden verschlüsselt übertragen und vertraulich behandelt.
@@ -207,6 +214,11 @@ CREDO Gruppe – Freie Evangelische Schulen
       { key: "{{einrichtung}}", description: "Name der Einrichtung" },
       { key: "{{link}}", description: "Link zum Personalfragebogen" },
       { key: "{{ablaufdatum}}", description: "Ablaufdatum des Links" },
+      {
+        key: "{{neuer_link}}",
+        description:
+          "„ja“, wenn die Personalabteilung einen neuen Fragebogen-Link sendet – der bisherige gilt dann nicht mehr; sonst leer (Block {{#neuer_link}}…{{/neuer_link}})",
+      },
       { key: "{{vorgangsnummer}}", description: "Vorgangsnummer (z.B. 2026-GYM-001)" },
     ],
   },

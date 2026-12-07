@@ -511,6 +511,8 @@ describe("Anlegen ohne Fuehrungskraft", () => {
       organization: "FES Gymnasium",
       mandantNumber: "10",
       tokenExpiresAt: "2026-10-22T10:00:00.000Z",
+      // Beim Anlegen kein Kasten „Neuer Link“ (F11).
+      neuer_link: "",
     });
   });
 

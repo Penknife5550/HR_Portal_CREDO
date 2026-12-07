@@ -2226,3 +2226,20 @@ Gepusht nach Freigabe: am 01.10.2026 `main` bis `b6e1c8a` und `ux-umbau` bis `75
 `docs/module/loga/` (eigener Strang).
 
 Am 15.10.2026 gepusht: `ux-umbau` bis `7e815f0` (Mailtext im Versandprotokoll samt zwei Durchsichten, Handbuch, DSB-Papier; vorher `e8e4571`). Nicht deployt. Uncommittet blieben `docs/README.md` und `docs/module/loga/` (LOGA-Strang).
+
+### 07.12.2026 – Onboarding, Schritt 2b (neuer Fragebogen-Link, F11)
+
+Entschieden: eigener Satz in der Einladung, immer an die hinterlegte Adresse, angeboten bei abgelaufenem
+Link („Jetzt dran“) und bei gültigem (Menü). Zweig `ux-onboarding-fragebogen-link` (auf Tag 2):
+- Route `POST /api/onboarding/[id]/fragebogen-link`, Merker `neuer_link` in `einladungMailFelder` und in der
+  Vorlage `onboarding-created`, Katalogbeispiel, Protokoll-Beschriftung `FRAGEBOGEN_LINK_NEU`.
+- Adapter: Handlung `fragebogen-link-neu-senden`; die Lage „Fragebogen-Link abgelaufen“ hat jetzt einen Knopf
+  statt des Satzes „Vorgang absagen und neu anlegen“. Gegenprobe gegen die Route erweitert.
+- Abweichung vom Vorschlag: `lastEmployeeReminderAt` = jetzt statt `null`, erst nach zugestellter Mail
+  (Feinplan, Abschnitt 11).
+- Durchsicht (9 Agenten, drei Blickwinkel, jeder Befund gegengeprüft): drei bestätigt und behoben — der
+  Merker der Erinnerung stand auch bei gescheiterter Mail (der Lauf hätte eine Woche geschwiegen), die
+  Musterseite kannte die neue Handlung nicht (Typfehler), `{{neuer_link}}` fehlte in der Variablenliste der
+  Vorlage; drei verworfen.
+- Deploy: „Text auf Standard zurücksetzen“ für `onboarding-created` (Feinplan, Abschnitt 8).
+- Knopf und Dialog kommen mit der Seite (Tage 3 und 5).

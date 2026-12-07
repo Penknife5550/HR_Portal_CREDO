@@ -73,7 +73,8 @@ export interface OnboardingStand {
   /**
    * Ablauf des Fragebogen-Links (Pflichtfeld am Vorgang). Danach weist
    * `validateMagicToken` den Link ab, und der Erinnerungslauf schreibt nicht
-   * mehr — ein neuer laesst sich im Portal nicht erzeugen.
+   * mehr. Einen neuen sendet HR ueber `POST /api/onboarding/[id]/fragebogen-link`
+   * (F11).
    */
   tokenExpiresAt: string;
   submittedAt: string | null;
@@ -129,6 +130,7 @@ export interface OnboardingRechte {
 export type OnboardingAktion =
   | "modalitaeten-link-senden"
   | "modalitaeten-link-neu-senden"
+  | "fragebogen-link-neu-senden"
   | "fragebogen-link-kopieren"
   | "modalitaeten-link-kopieren"
   | "pruefen"
@@ -142,6 +144,7 @@ export type OnboardingAktion =
 export const AKTION_RECHT: Record<OnboardingAktion, keyof OnboardingRechte | null> = {
   "modalitaeten-link-senden": "bearbeiten",
   "modalitaeten-link-neu-senden": "bearbeiten",
+  "fragebogen-link-neu-senden": "bearbeiten",
   "fragebogen-link-kopieren": null,
   "modalitaeten-link-kopieren": null,
   pruefen: "pruefenUndAbschliessen",
@@ -171,8 +174,7 @@ export const ONBOARDING_SCHRITT_REITER = {
 export type OnboardingLage =
   /**
    * Fragebogen offen, sein Link abgelaufen: Die Person kann nicht mehr
-   * antworten, und erneuern laesst er sich nicht — HR ist dran (absagen bzw.
-   * neu anlegen). Vorrang vor allen anderen Spur-Lagen: Ohne Fragebogen kommt
+   * antworten — HR ist dran und sendet einen neuen Link (F11). Vorrang vor allen anderen Spur-Lagen: Ohne Fragebogen kommt
    * der Vorgang nie zur Pruefung.
    */
   | "fragebogen-link-abgelaufen"
@@ -517,16 +519,12 @@ function jetztDranBauen(
   switch (lage) {
     case "fragebogen-link-abgelaufen": {
       const am = formatDatumDE(stand.tokenExpiresAt);
-      // Keine Handlung: Einen neuen Fragebogen-Link erzeugt keine Route
-      // (offene Frage im Feinplan). Der Ausweg „Vorgang als abgesagt markieren …"
-      // steht im Menue.
+      // Neuer Link ueber `/fragebogen-link` (F11); gespeicherte Angaben bleiben.
       return mit({
-        satz: "Fragebogen-Link ist abgelaufen",
+        satz: "Fragebogen-Link ist abgelaufen – neuen senden",
         bei: "HR",
-        unterzeile: [
-          `${fragebogenText(stand)}${am ? ` · abgelaufen am ${am}` : ""}`,
-          "Ein neuer Link lässt sich nicht erzeugen – Vorgang absagen und neu anlegen",
-        ].join(" · "),
+        unterzeile: `${fragebogenText(stand)}${am ? ` · abgelaufen am ${am}` : ""}`,
+        aktion: "fragebogen-link-neu-senden",
       });
     }
     case "link-fehlt":
@@ -667,6 +665,10 @@ export function onboardingMenue(
   // Kopieren nur, solange der Link etwas nuetzt: die Spur darf schreiben UND
   // der Link ist nicht abgelaufen (dieselben Regeln wie die oeffentlichen Gates).
   if (darfMitarbeiterSchreiben(stand) && !fragebogenLinkAbgelaufen(stand, jetzt)) punkte.push("fragebogen-link-kopieren");
+  // Neuer Fragebogen-Link, solange `/fragebogen-link` ihn annimmt (F11): bei
+  // abgelaufenem Link steht er in „Jetzt dran" (und faellt unten heraus), bei
+  // gueltigem hier — etwa nach einer verlorenen Mail; der alte wird ungueltig.
+  if (darfMitarbeiterSchreiben(stand)) punkte.push("fragebogen-link-neu-senden");
   if (modLinkGueltig && darfVorgesetzteSchreiben(stand)) punkte.push("modalitaeten-link-kopieren");
   // Senden bzw. neu senden, solange `/supervisor-link` es annimmt — aber nur,
   // wenn es keinen GUELTIGEN Link gibt: Mit gueltigem Link und derselben
