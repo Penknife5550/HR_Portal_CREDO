@@ -27,7 +27,12 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { decrypt } from "@/lib/encryption";
 import { canAccessProcess, PORTAL_ROLES, HR_EDIT_ROLES, ADMIN_ROLES } from "@/lib/permissions";
-import { LINK_STATUS, pruefungNichtMoeglichGrund } from "@/lib/onboarding-spuren";
+import {
+  MELDUNG_NUR_LEITUNG,
+  NUR_LEITUNG_STATUS,
+  istHrStatusWechsel,
+  statusWechselGesperrt,
+} from "@/lib/onboarding-status-wechsel";
 import { statusAenderungSchema } from "@/lib/validations/onboarding";
 import { MELDUNGEN, onboardingEmpfaengerEinrichtung, ohneLinkSchluessel } from "@/lib/abteilungsaufgaben";
 import { onboardingAbteilungsUebersichtLaden } from "@/lib/abteilungsaufgaben-onboarding";
@@ -257,11 +262,10 @@ export async function PATCH(
     // 04.12.2026, Feinplan Onboarding F2). Die Oberflaeche zeigt beide Knoepfe
     // seit jeher nur diesen Rollen; bis dahin liess der Server die ganze
     // Sachbearbeitung durch. EXPIRED bleibt bei HR_EDIT_ROLES.
-    if ((status === "REVIEWED" || status === "COMPLETED") && !ADMIN_ROLES.includes(session.role)) {
-      return NextResponse.json(
-        { error: "Prüfen und Abschließen darf nur die Personalleitung." },
-        { status: 403 }
-      );
+    // Welche Uebergaenge das sind, steht in `onboarding-status-wechsel.ts` —
+    // dieselbe Liste liest der Adapter der Prozessleiste.
+    if ((NUR_LEITUNG_STATUS as readonly string[]).includes(status) && !ADMIN_ROLES.includes(session.role)) {
+      return NextResponse.json({ error: MELDUNG_NUR_LEITUNG }, { status: 403 });
     }
 
     // Die Link-Status (INVITED bis SUPERVISOR_SUBMITTED) ergeben sich aus den
@@ -269,7 +273,10 @@ export async function PATCH(
     // gesetzt, waeren sie beim naechsten Abgleich wieder falsch — und genau
     // eine solche Handkorrektur (SUBMITTED ohne `submittedAt`) war eine der
     // Quellen festhaengender Vorgaenge. Die Oberflaeche hat sie nie genutzt.
-    if ((LINK_STATUS as readonly string[]).includes(status)) {
+    // `istHrStatusWechsel` statt `LINK_STATUS`: dieselbe Menge (das Enum ist
+    // genau Link- plus HR-Status), aber TypeScript weiss danach, dass nur noch
+    // REVIEWED, COMPLETED oder EXPIRED uebrig ist.
+    if (!istHrStatusWechsel(status)) {
       return NextResponse.json(
         {
           error:
@@ -298,12 +305,13 @@ export async function PATCH(
       );
     }
 
-    // Uebergaenge (Entscheidung 21.09.2026):
-    //   REVIEWED  nur, wenn der Vorgang bereit zur Pruefung ist — Fragebogen
-    //             eingereicht und, falls ein Vorgesetzten-Link besteht, auch
-    //             die Modalitaeten. Frueher liess der Server jeden Uebergang
-    //             zu; nur die Oberflaeche schraenkte den Knopf ein, und im
-    //             festhaengenden Fall zeigte sie ihn trotz fehlendem Fragebogen.
+    // Uebergaenge (Entscheidung 21.09.2026) — die Regel steht rein in
+    // `onboarding-status-wechsel.ts` (`statusWechselGesperrt`), damit die
+    // Prozessleiste nur anbietet, was hier angenommen wird:
+    //   REVIEWED  nur, wenn der Vorgang bereit zur Pruefung ist. Frueher liess
+    //             der Server jeden Uebergang zu; nur die Oberflaeche schraenkte
+    //             den Knopf ein, und im festhaengenden Fall zeigte sie ihn
+    //             trotz fehlendem Fragebogen.
     //   COMPLETED nur aus REVIEWED — und bei offenen Ausstattungs- oder
     //             Hinweis-Aufgaben nur mit `bestaetigt` (E-A19, unten in der
     //             Transaktion).
@@ -311,33 +319,16 @@ export async function PATCH(
     //             `expiredAt` (F12: die Loeschfrist der Freitexte zaehlt ab
     //             dort — `updatedAt` bewegt sich, das AuditLog wird aufgeraeumt).
     const jetzt = new Date();
-    let data: Prisma.OnboardingProcessUncheckedUpdateManyInput;
-    if (status === "REVIEWED") {
-      const grund = pruefungNichtMoeglichGrund(existing);
-      if (grund) {
-        return NextResponse.json({ error: grund }, { status: 409 });
-      }
-      data = { status, reviewedAt: jetzt, reviewedById: session.userId };
-    } else if (status === "COMPLETED") {
-      if (existing.status !== "REVIEWED") {
-        return NextResponse.json(
-          {
-            error:
-              "Ein Vorgang kann erst abgeschlossen werden, wenn er als geprüft markiert ist.",
-          },
-          { status: 409 }
-        );
-      }
-      data = { status, completedAt: jetzt };
-    } else {
-      if (existing.status === "EXPIRED") {
-        return NextResponse.json(
-          { error: "Der Vorgang ist bereits als abgelaufen markiert." },
-          { status: 409 }
-        );
-      }
-      data = { status, expiredAt: jetzt };
+    const gesperrt = statusWechselGesperrt(existing, status, jetzt);
+    if (gesperrt) {
+      return NextResponse.json({ error: gesperrt }, { status: 409 });
     }
+    const data: Prisma.OnboardingProcessUncheckedUpdateManyInput =
+      status === "REVIEWED"
+        ? { status, reviewedAt: jetzt, reviewedById: session.userId }
+        : status === "COMPLETED"
+          ? { status, completedAt: jetzt }
+          : { status, expiredAt: jetzt };
 
     // Bedingt schreiben statt `update`: Zwischen dem Lesen oben und hier kann
     // die Fuehrungskraft absenden, HR einen Vorgesetzten-Link erzeugen oder ein

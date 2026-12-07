@@ -174,6 +174,14 @@ export interface DetailData {
    * die mit dem toten Link niemand mehr absenden kann).
    */
   supervisorTokenExpiresAt: string | null;
+  /**
+   * Ablauf des Fragebogen-Links (Pflichtfeld am Vorgang, per Spread aus GET
+   * /api/onboarding/[id]). Danach weist `validateMagicToken` den Link ab;
+   * der Adapter der Prozessleiste liest es (`src/lib/prozess/onboarding.ts`).
+   */
+  tokenExpiresAt: string;
+  /** Letzte Erinnerung an die Person (Erinnerungslauf), per Spread. */
+  lastEmployeeReminderAt?: string | null;
   invitedAt: string;
   submittedAt: string | null;
   /**
