@@ -934,6 +934,27 @@ describe("Warnbalken: verlängerten Nachweis anfordern", () => {
     expect(screen.getByRole("heading", { name: "Nachweis läuft in Kürze ab" })).toBeTruthy();
   });
 
+  test("Titel in der Mehrzahl, gezählt in der Lage, die ihn bestimmt", () => {
+    const tag = 24 * 60 * 60 * 1000;
+    const bald = new Date(Date.now() + 5 * tag).toISOString();
+    const alt = "2020-01-01T00:00:00.000Z";
+    const titel = (docs: unknown[]) => {
+      const r = balken({ documents: docs as BalkenProps["documents"] });
+      const text = document.querySelector('[data-kasten="nachweis-fristen"] h2')?.textContent;
+      r.unmount();
+      return text;
+    };
+    expect(titel([{ id: "a", type: "AUFENTHALTSTITEL", gueltigBis: bald }, { id: "b", type: "ARBEITSERLAUBNIS", gueltigBis: bald }])).toBe(
+      "Nachweise laufen in Kürze ab",
+    );
+    expect(titel([{ id: "a", type: "AUFENTHALTSTITEL", gueltigBis: alt }, { id: "b", type: "ARBEITSERLAUBNIS", gueltigBis: alt }])).toBe(
+      "Nachweise abgelaufen",
+    );
+    expect(titel([{ id: "a", type: "AUFENTHALTSTITEL", gueltigBis: alt }, { id: "b", type: "ARBEITSERLAUBNIS", gueltigBis: bald }])).toBe(
+      "Nachweis abgelaufen",
+    );
+  });
+
   test("gesperrt (die Seite wartet auf den neuen Stand): der Knopf bleibt fokussierbar, ruft aber nichts", () => {
     const onNachfordern = jest.fn();
     balken({ unterlagen: uebersicht(), onNachfordern, gesperrt: true });
