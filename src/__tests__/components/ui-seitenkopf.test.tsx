@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { BestaetigungsDialog } from "@/components/ui/dialog";
 import { Segment, SEGMENT_FARBEN } from "@/components/ui/segment";
 import { MENUE_FARBEN, Seitenkopf, SEITENTITEL_ID, type MenuePunkt } from "@/components/ui/seitenkopf";
+import { Menue } from "@/components/ui/menue";
 import { Statuspille } from "@/components/ui/statuspille";
 import { axeVerstoesse } from "../hilfen/axe";
 
@@ -213,6 +214,74 @@ describe("Seitenkopf: Menue", () => {
 // =============================================
 // Segment
 // =============================================
+
+describe("Menue (eigenstaendig, etwa in einer Listenzeile)", () => {
+  it("ohne Punkte zeichnet es nichts", () => {
+    const { container } = render(<Menue punkte={[]} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("`label` benennt den Knopf, `groesse` sm bleibt ein Knopf der Bausteine", () => {
+    render(<Menue label="Weitere Aktionen für IT" groesse="sm" punkte={[{ text: "Link kopieren", onWaehlen: () => {} }]} />);
+    const knopf = screen.getByRole("button", { name: "Weitere Aktionen für IT" });
+    expect(knopf.getAttribute("type")).toBe("button");
+    expect(knopf.getAttribute("aria-haspopup")).toBe("menu");
+  });
+
+  it("gesperrt: fokussierbar, oeffnet aber nicht", async () => {
+    const aktion = jest.fn();
+    render(<Menue gesperrt punkte={[{ text: "Link kopieren", onWaehlen: aktion }]} />);
+    const knopf = screen.getByRole("button", { name: "Weitere Aktionen" });
+    expect(knopf.getAttribute("aria-disabled")).toBe("true");
+    knopf.focus();
+    expect(document.activeElement).toBe(knopf);
+    fireEvent.pointerDown(knopf, { button: 0, pointerType: "mouse" });
+    fireEvent.keyDown(knopf, { key: "Enter" });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it.each([
+    [undefined, "end"],
+    ["start", "start"],
+  ] as const)("`ausrichtung` %s: das Menue ist buendig mit der Kante „%s“ des Knopfs", async (ausrichtung, erwartet) => {
+    render(<Menue ausrichtung={ausrichtung} punkte={[{ text: "Link kopieren", onWaehlen: () => {} }]} />);
+    const knopf = screen.getByRole("button", { name: "Weitere Aktionen" });
+    knopf.focus();
+    fireEvent.keyDown(knopf, { key: "Enter" });
+    expect((await screen.findByRole("menu")).getAttribute("data-align")).toBe(erwartet);
+  });
+
+  it("`laedt`: Ladesymbol statt der Punkte, Knopf gesperrt", () => {
+    render(<Menue laedt punkte={[{ text: "Link kopieren", onWaehlen: () => {} }]} />);
+    const knopf = screen.getByRole("button", { name: "Weitere Aktionen" });
+    expect(knopf.getAttribute("aria-busy")).toBe("true");
+    expect(knopf.getAttribute("aria-disabled")).toBe("true");
+    expect(knopf.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("der Punkt laeuft nach dem Schliessen, der Fokus liegt dann auf dem Knopf", async () => {
+    let fokusBeimLauf: Element | null = null;
+    render(
+      <Menue
+        label="Weitere Aktionen für IT"
+        punkte={[{ text: "Link kopieren", onWaehlen: () => (fokusBeimLauf = document.activeElement) }]}
+      />,
+    );
+    const knopf = screen.getByRole("button", { name: "Weitere Aktionen für IT" });
+    knopf.focus();
+    fireEvent.keyDown(knopf, { key: "Enter" });
+    const punkt = await screen.findByRole("menuitem", { name: "Link kopieren" });
+    await act(async () => {
+      fireEvent.click(punkt);
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(fokusBeimLauf).toBe(knopf);
+  });
+});
 
 describe("Segment", () => {
   const OPTIONEN = [

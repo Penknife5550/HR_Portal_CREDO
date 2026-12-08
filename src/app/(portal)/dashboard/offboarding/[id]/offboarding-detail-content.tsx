@@ -46,6 +46,7 @@ import { MailProtokoll } from "@/components/vorgangs-mails/mail-protokoll";
 import type { AbteilungsAktion } from "@/lib/abteilungsaufgaben";
 import {
   abteilungsAktionSenden,
+  abteilungsMeldungMelden,
   type AktionsMeldung,
 } from "@/components/abteilungsaufgaben/abteilungen-karte";
 import {
@@ -555,8 +556,8 @@ export function OffboardingDetailContent({
   //
   // Eine Route fuer alle vier Aktionen: Informieren (`{}`), Erinnern, Erneut
   // senden und Link erneuern (`{ aktion, departmentKey }`). Die Antwort traegt
-  // den Versandbericht als fertige Meldung (201 gruen, 409/502 rot) samt
-  // Hinweis (gelb). Danach IMMER neu laden — auch ein 409/502 kann den Stand
+  // den Versandbericht als fertige Meldung (Toast: 201 Erfolg, 409/502 Fehler) samt
+  // Hinweis. Danach IMMER neu laden — auch ein 409/502 kann den Stand
   // aendern (etwa „Versand fehlgeschlagen" an der Zeile).
   const abteilungsAktion = async (aktion: AbteilungsAktion, departmentKey?: string) => {
     setActionInfo(null);
@@ -565,7 +566,9 @@ export function OffboardingDetailContent({
       aktion,
       departmentKey,
     );
-    setActionInfo(meldung);
+    // Erfolg und Fehler als Toast; den Hinweis („Nicht informiert: …“) zeigt die Karte.
+    abteilungsMeldungMelden(meldung);
+    setActionInfo(meldung.hinweis ? meldung : null);
     await loadData(true);
   };
 

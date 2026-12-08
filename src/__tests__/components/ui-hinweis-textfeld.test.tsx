@@ -16,6 +16,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Users } from "lucide-react";
 import { HINWEIS_TOENE, Hinweis, type HinweisTon } from "@/components/ui/hinweis";
 import { TEXTFELD_FARBEN, Textfeld } from "@/components/ui/textfeld";
+import { ZEILEN_HINWEIS_TOENE, ZeilenHinweis, type ZeilenHinweisTon } from "@/components/ui/zeilen-hinweis";
 import { axeVerstoesse } from "../hilfen/axe";
 
 const TOENE = Object.keys(HINWEIS_TOENE) as HinweisTon[];
@@ -256,6 +257,43 @@ describe("Textfeld", () => {
   it("gesperrt bleibt das Feld mit Beschriftung sichtbar", async () => {
     const { container } = render(<Textfeld label="Vorgangsnummer" defaultValue="VE-2026-BK-0007" disabled />);
     expect(screen.getByRole("textbox", { name: "Vorgangsnummer" })).toBeDisabled();
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+});
+
+// =============================================
+// Zeilenhinweis
+// =============================================
+
+describe("ZeilenHinweis", () => {
+  const ZTOENE = Object.keys(ZEILEN_HINWEIS_TOENE) as ZeilenHinweisTon[];
+
+  it.each(ZTOENE)("%s: Farben aus ZEILEN_HINWEIS_TOENE, Symbol ist Zierde, keine getoente Flaeche", (ton) => {
+    const { container } = render(<ZeilenHinweis ton={ton}>Satz</ZeilenHinweis>);
+    const el = container.firstElementChild as HTMLElement;
+    expect(el).toHaveAttribute("data-ton", ton);
+    expect(el.className.split(/\s+/)).toContain(ZEILEN_HINWEIS_TOENE[ton].text);
+    expect(el.className).not.toMatch(/\bbg-/);
+    const symbol = el.querySelector("svg")!;
+    expect(symbol).toHaveAttribute("aria-hidden", "true");
+    expect(symbol.getAttribute("class")).toContain(ZEILEN_HINWEIS_TOENE[ton].farbe);
+    expect(el.textContent).toBe("Satz");
+  });
+
+  it("jeder Ton hat ein eigenes Symbol – die Form unterscheidet, nicht nur die Farbe", () => {
+    expect(new Set(ZTOENE.map((ton) => ZEILEN_HINWEIS_TOENE[ton].symbol)).size).toBe(ZTOENE.length);
+  });
+
+  it("der Knopf steht hinter dem Text; axe ohne Befund", async () => {
+    const { container } = render(
+      <main>
+        <ZeilenHinweis ton="wait" aktion={<button type="button">Eintragen</button>}>
+          Keine Führungskraft hinterlegt
+        </ZeilenHinweis>
+      </main>,
+    );
+    expect(screen.getByRole("button", { name: "Eintragen" })).toBeInTheDocument();
+    expect(container.textContent).toBe("Keine Führungskraft hinterlegt Eintragen");
     expect(await axeVerstoesse(container)).toEqual([]);
   });
 });

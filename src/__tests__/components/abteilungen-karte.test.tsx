@@ -11,13 +11,14 @@
  * als Pill, Hinweis und erlaubte Aktion liefert, steht so auf der Karte.
  *
  * Belegt wird:
- *  1. Der Hauptknopf: „Abteilungen informieren…" / „Weitere Abteilungen
+ *  1. Der Hauptknopf: „Abteilungen informieren …" / „Weitere Abteilungen
  *     informieren (2)" / ausgeblendet; er oeffnet seit Paket 5 den Dialog,
  *     dazu die Onboarding-Zustaende (gesperrt, unbekannte Zustaendigkeit,
  *     abgelaufen).
  *  2. Lücken sind sichtbar: Führungskraft ohne Adresse (gelb, „Eintragen"),
  *     übersprungene Abteilung (gelb, mit Grund).
- *  3. Die Sperrzeit graut „Erinnern"/„Erneut senden" aus, mit Uhrzeit im Tooltip.
+ *  3. Die Sperrzeit sperrt „Erinnern"/„Erneut senden" (`aria-disabled`), mit
+ *     der Uhrzeit als Text darunter.
  * 3a. Onboarding, Ausstattung & Zugänge (Paket A3, S17): Knopf „Nachtrag
  *     senden" (auch nur mit „Entfällt“, in der Sperrzeit grau), Zeile „Nach
  *     der Information geändert …“ und der rote Wächter — auch in den
@@ -26,10 +27,11 @@
  *     Hinweis „n Aufgaben nach der Information hinzugekommen – bitte „Erneut
  *     senden““ (Rücknahme- und Sperraufgaben aus „Einstellung zuordnen …“),
  *     gezählt mit der echten Regel `nachInfoNeuZaehlen`.
- *  4. „Link kopieren" nimmt die Adresse vom Server, nie window.location.
- *  5. „Link erneuern…" fragt nach, und erst die Bestätigung löst aus.
- *  6. Nach einer Aktion: grüne bzw. rote Leiste mit der Meldung des Servers,
- *     gelbe mit dem Hinweis.
+ *  4. „Link kopieren" (im „…“-Menue der Stelle) nimmt die Adresse vom Server,
+ *     nie window.location, und meldet sich per Toast.
+ *  5. „Link erneuern …" fragt nach, und erst die Bestätigung löst aus.
+ *  6. Nach einer Aktion: Erfolg bzw. Fehler als Toast mit der Meldung des
+ *     Servers, der Hinweis („Nicht informiert: …“) bleibt in der Karte.
  *  7. Abgeschlossener Vorgang: nur lesen.
  * 7a. Onboarding, abgelaufen (Paket A3, S19, E-A20): Block „Absage an die
  *     Stellen“ mit Rückfrage; nur mit Stand vom Server, Knopf nur mit Recht.
@@ -58,11 +60,12 @@
  * @testing-library/jest-dom.
  */
 import { useState } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import {
   ABTEILUNGEN_KARTE_TITEL_ID,
   AbteilungenKarte,
   abteilungsAktionSenden,
+  abteilungsMeldungMelden,
   type AbteilungenKarteDaten,
   type AktionsMeldung,
 } from "@/components/abteilungsaufgaben/abteilungen-karte";
@@ -89,6 +92,8 @@ import { type ChecklistItemData as OnboardingChecklistItem } from "@/app/(portal
 import { NeuerAustrittModal } from "@/components/neuer-austritt-modal";
 import { ZUSATZ_TEXTE } from "@/components/ausstattung/aufgabe-zusatz";
 import { ABSAGE_TEXTE } from "@/components/ausstattung/absage-block";
+import { toast } from "@/components/ui/toast";
+import { STATUS_TOENE } from "@/components/ui/statuspille";
 import { ausstattungsUebersichtBauen, bemerkungLabel } from "@/lib/ausstattung";
 import { GEDAECHTNISSTUETZE, LAGE_TEXTE } from "@/lib/ausgaben";
 import type { RueckgabenUebersicht } from "@/lib/offboarding-ausgaben";
@@ -205,6 +210,46 @@ function karte(d: AbteilungenKarteDaten, extra: Partial<React.ComponentProps<typ
 const zeile = (key: string) => document.querySelector(`[data-zeile="${key}"]`) as HTMLElement;
 const knopf = (name: string | RegExp) => screen.queryByRole("button", { name });
 const seitentext = () => document.body.textContent ?? "";
+/** Gesperrt heisst bei den Bausteinen `aria-disabled`, nicht `disabled` (der Knopf bleibt fokussierbar). */
+const gesperrt = (el: Element | null) => el?.getAttribute("aria-disabled") === "true";
+
+/**
+ * Waehlt einen Punkt im „…“-Menue einer Stelle. Radix oeffnet per Taste; der
+ * Punkt laeuft erst, nachdem das Menue zu ist (Baustein `Menue`).
+ */
+async function menueWaehlen(key: string, punkt: string) {
+  const ausloeser = within(zeile(key)).getByRole("button", { name: /^Weitere Aktionen für / });
+  ausloeser.focus();
+  fireEvent.keyDown(ausloeser, { key: "Enter" });
+  const eintrag = await screen.findByRole("menuitem", { name: punkt });
+  await act(async () => {
+    fireEvent.click(eintrag);
+    await new Promise((fertig) => setTimeout(fertig, 0));
+  });
+}
+
+/** Punkte im „…“-Menue einer Stelle (leer ohne Menue). */
+async function menuePunkte(key: string): Promise<string[]> {
+  const ausloeser = within(zeile(key)).queryByRole("button", { name: /^Weitere Aktionen für / });
+  if (!ausloeser) return [];
+  ausloeser.focus();
+  fireEvent.keyDown(ausloeser, { key: "Enter" });
+  await screen.findByRole("menu");
+  const punkte = screen.getAllByRole("menuitem").map((m) => m.textContent ?? "");
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  return punkte;
+}
+
+let toastOk: jest.SpyInstance;
+let toastFehler: jest.SpyInstance;
+beforeEach(() => {
+  toastOk = jest.spyOn(toast, "ok").mockImplementation(() => null);
+  toastFehler = jest.spyOn(toast, "fehler").mockImplementation(() => null);
+});
+afterEach(() => {
+  toastOk.mockRestore();
+  toastFehler.mockRestore();
+});
 
 /**
  * Der Hauptknopf oeffnet seit Paket 5 den Dialog; erst dessen „n E-Mails
@@ -224,19 +269,19 @@ async function informieren() {
 // =============================================
 
 describe("Hauptknopf", () => {
-  it("heißt „Abteilungen informieren…“, solange niemand informiert ist", () => {
+  it("heißt „Abteilungen informieren …“, solange niemand informiert ist", () => {
     const d = daten();
     expect(d.niemandInformiert).toBe(true);
     expect(d.informierbar).toBe(2); // IT und Facility; Verwaltung ohne Adresse, Führungskraft fehlt
     karte(d);
-    expect(knopf("Abteilungen informieren…")).not.toBeNull();
+    expect(knopf("Abteilungen informieren …")).not.toBeNull();
   });
 
-  it("zählt die noch offenen: „Weitere Abteilungen informieren (2)“", () => {
+  it("zählt die noch offenen: „Weitere Abteilungen informieren (2) …“", () => {
     // IT informiert; Facility und die (jetzt hinterlegte) Führungskraft fehlen noch.
     karte(daten({ links: [linkIt()], fuehrungskraft: { email: "leitung@fes-minden.de", name: "Anna Leitung" } }));
-    expect(knopf("Weitere Abteilungen informieren (2)")).not.toBeNull();
-    expect(knopf("Abteilungen informieren…")).toBeNull();
+    expect(knopf("Weitere Abteilungen informieren (2) …")).not.toBeNull();
+    expect(knopf("Abteilungen informieren …")).toBeNull();
   });
 
   it("verschwindet, wenn niemand mehr zu informieren ist", () => {
@@ -254,7 +299,7 @@ describe("Hauptknopf", () => {
     const onAktion = jest.fn(() => new Promise<void>((r) => (fertig = r)));
     karte(daten(), { onAktion });
     await act(async () => {
-      fireEvent.click(knopf("Abteilungen informieren…")!);
+      fireEvent.click(knopf("Abteilungen informieren …")!);
     });
     // Der Klick allein versendet nichts.
     expect(onAktion).not.toHaveBeenCalled();
@@ -264,22 +309,58 @@ describe("Hauptknopf", () => {
       fireEvent.click(screen.getByRole("button", { name: "2 E-Mails senden" }));
     });
     expect(onAktion).toHaveBeenCalledWith("informieren", undefined);
-    expect(screen.getAllByRole("button", { name: "Wird gesendet…" }).length).toBeGreaterThan(0);
+    const laufend = screen.getAllByRole("button", { name: "Wird gesendet …" });
+    expect(laufend.length).toBeGreaterThan(0);
     // Doppelklick waehrend des Versands: kein zweiter Aufruf.
-    fireEvent.click(screen.getAllByRole("button", { name: "Wird gesendet…" })[0]);
+    fireEvent.click(laufend[0]);
     expect(onAktion).toHaveBeenCalledTimes(1);
+    // Waehrend des Versands schliessen weder Abbrechen noch Escape.
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Abbrechen" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
     await act(async () => fertig());
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(knopf("Abteilungen informieren…")).not.toBeNull();
+    expect(knopf("Abteilungen informieren …")).not.toBeNull();
   });
 
-  it("gesperrt (Onboarding ohne Modalitäten): Knopf grau, Grund im Text und im Tooltip", () => {
+  it("nach dem letzten Informieren ist der Knopf weg — der Fokus geht auf den Kartentitel", async () => {
+    let fertig!: () => void;
+    const onAktion = jest.fn(() => new Promise<void>((res) => (fertig = res)));
+    const props = { onAktion, onFuehrungskraftEintragen: jest.fn(), jetzt: JETZT };
+    const vorher = daten({ aufgaben: AUFGABEN.filter((a) => a.assigneeDepartment === "IT" || a.assigneeDepartment === "HR") });
+    const { rerender } = render(<AbteilungenKarte abteilungen={vorher} {...props} />);
+    const ausloeser = knopf("Abteilungen informieren …")!;
+    ausloeser.focus();
+    await act(async () => {
+      fireEvent.click(ausloeser);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "1 E-Mail senden" }));
+    });
+    // Neuer Stand: IT informiert, niemand mehr offen — der Hauptknopf verschwindet.
+    rerender(
+      <AbteilungenKarte
+        abteilungen={daten({ aufgaben: AUFGABEN.filter((a) => a.assigneeDepartment === "IT" || a.assigneeDepartment === "HR"), links: [linkIt()] })}
+        {...props}
+      />,
+    );
+    await act(async () => fertig());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(knopf(/Abteilungen informieren/)).toBeNull();
+    await waitFor(() => expect(document.activeElement?.id).toBe(ABTEILUNGEN_KARTE_TITEL_ID));
+  });
+
+  it("gesperrt (Onboarding ohne Modalitäten): Knopf gesperrt, Grund als Text und am Knopf beschrieben", () => {
     const sperre: VersandSperre = { grund: "MODALITAETEN_FEHLEN", text: MELDUNGEN.MODALITAETEN_FEHLEN };
-    karte(daten({ modul: "ONBOARDING", gesperrt: sperre, bezugsdatum: null }));
-    const k = knopf("Abteilungen informieren…") as HTMLButtonElement;
-    expect(k.disabled).toBe(true);
-    expect(k.title).toBe(sperre.text);
-    expect(document.querySelector('[data-hinweis="gesperrt"]')?.textContent).toBe(sperre.text);
+    const setDialogOffen = jest.fn();
+    karte(daten({ modul: "ONBOARDING", gesperrt: sperre, bezugsdatum: null }), { setDialogOffen, dialogOffen: false });
+    const k = knopf("Abteilungen informieren …") as HTMLButtonElement;
+    expect(gesperrt(k)).toBe(true);
+    const grund = document.querySelector('[data-hinweis="gesperrt"]') as HTMLElement;
+    expect(grund.textContent).toBe(sperre.text);
+    expect(k.getAttribute("aria-describedby")).toBe(grund.id);
+    fireEvent.click(k);
+    expect(setDialogOffen).not.toHaveBeenCalled();
     // Die Zeilen bleiben als Vorschau stehen, samt Aufgabenzahl.
     expect(zeile("IT").textContent).toContain("2 Aufgaben, 1 offen");
     // Ohne Bezugsdatum kein Klammerteil im Untertitel.
@@ -325,10 +406,10 @@ describe("Zeilen ohne Versand", () => {
     karte(daten());
     const z = zeile("VERWALTUNG");
     expect(z.getAttribute("data-art")).toBe("uebersprungen");
-    expect(z.textContent).toContain(
-      "Verwaltung / Sekretariat · keine aktive Adresse hinterlegt (Einstellungen → Abteilungen)",
-    );
-    expect(z.className).toContain("credo-gelb");
+    expect(z.textContent).toContain("Verwaltung / Sekretariat");
+    const pille = z.querySelector("[data-status]") as HTMLElement;
+    expect(pille.textContent).toBe("keine aktive Adresse hinterlegt (Einstellungen → Abteilungen)");
+    expect(pille.className).toContain(STATUS_TOENE.wait);
   });
 
   it("noch nicht informierte Abteilung: graue Pill, Aufgabenzahl, keine Aktionen", () => {
@@ -338,8 +419,9 @@ describe("Zeilen ohne Versand", () => {
     // Zahl UND naechste Frist — „2 Aufgaben" allein sagt nichts ueber die Eile.
     expect(z.textContent).toContain("2 Aufgaben, 1 offen, nächste fällig 31.07.2027");
     expect(z.querySelector("[data-status]")?.textContent).toBe("Noch nicht informiert");
+    expect((z.querySelector("[data-status]") as HTMLElement).className).toContain(STATUS_TOENE.neutral);
     expect(within(z).queryByRole("button", { name: "Erinnern" })).toBeNull();
-    expect(within(z).queryByRole("button", { name: "Link kopieren" })).toBeNull();
+    expect(within(z).queryByRole("button", { name: /^Weitere Aktionen/ })).toBeNull();
   });
 
   it("Führungskraft mit Adresse: „leitung@… (Name)“, Quelle aus der Zeugnis-Bewertung", () => {
@@ -354,7 +436,7 @@ describe("Zeilen ohne Versand", () => {
   it("ohne jede Abteilungsaufgabe: Hinweis auf die Checklisten-Vorlagen", () => {
     karte(daten({ aufgaben: [{ assigneeDepartment: "HR", isCompleted: false, dueDate: null }] }));
     expect(seitentext()).toContain(
-      "In dieser Checkliste ist keine Aufgabe einer Abteilung zugeordnet. Zuständigkeiten legen Sie in den Checklisten-Vorlagen fest.",
+      "In dieser Checkliste ist keine Aufgabe einer Abteilung zugeordnet. Zuständigkeiten stehen in den Checklisten-Vorlagen.",
     );
   });
 
@@ -371,6 +453,7 @@ describe("Zeilen ohne Versand", () => {
     );
     const z = zeile("IT");
     expect(z.querySelector("[data-status]")?.textContent).toBe("Versand fehlgeschlagen");
+    expect((z.querySelector("[data-status]") as HTMLElement).className).toContain(STATUS_TOENE.critical);
     expect(z.querySelector('[data-hinweis="rot"]')?.textContent).toContain("SMTP-Server nicht erreichbar");
     // Erneut senden ja, Erinnern nein (nie zugestellt).
     expect(within(z).queryByRole("button", { name: "Erneut senden" })).not.toBeNull();
@@ -383,7 +466,7 @@ describe("Zeilen ohne Versand", () => {
 // =============================================
 
 describe("Sperrzeit nach einem Versand", () => {
-  it("graut Erinnern und Erneut senden aus, mit Uhrzeit im Tooltip", () => {
+  it("sperrt Erinnern und Erneut senden, mit der Uhrzeit als Text darunter", () => {
     // Vor zwei Minuten erneut gesendet → gesperrt bis 10:08 UTC = 12:08 Uhr.
     const d = daten({ links: [linkIt({ lastSentAt: "2027-07-20T09:58:00.000Z" })] });
     expect(d.zeilen.find((z) => z.departmentKey === "IT")?.aktionen.erinnern).toBe(false);
@@ -391,9 +474,11 @@ describe("Sperrzeit nach einem Versand", () => {
     const z = zeile("IT");
     const erinnern = within(z).getByRole("button", { name: "Erinnern" }) as HTMLButtonElement;
     const erneut = within(z).getByRole("button", { name: "Erneut senden" }) as HTMLButtonElement;
-    expect(erinnern.disabled).toBe(true);
-    expect(erneut.disabled).toBe(true);
-    expect(erinnern.title).toBe("Bitte kurz warten (bis 12:08 Uhr).");
+    expect(gesperrt(erinnern)).toBe(true);
+    expect(gesperrt(erneut)).toBe(true);
+    const sperre = z.querySelector('[data-zeile="sperre"]') as HTMLElement;
+    expect(sperre.textContent).toBe("Bitte kurz warten – wieder möglich ab 12:08 Uhr.");
+    expect(erinnern.getAttribute("aria-describedby")).toBe(sperre.id);
     fireEvent.click(erinnern);
     expect(onAktion).not.toHaveBeenCalled();
   });
@@ -461,20 +546,40 @@ describe("Nachtrag senden und Wächter (Ausstattung & Zugänge)", () => {
     expect(z.querySelector('[data-hinweis="nachtrag"]')?.className).not.toMatch(/amber|yellow|gray-/);
 
     const knopfNachtrag = within(z).getByRole("button", { name: "Nachtrag senden" }) as HTMLButtonElement;
-    expect(knopfNachtrag.disabled).toBe(false);
+    expect(gesperrt(knopfNachtrag)).toBe(false);
     await act(async () => {
       fireEvent.click(knopfNachtrag);
     });
     expect(onAktion).toHaveBeenCalledWith("nachtrag", "IT");
   });
 
-  it("Sperrzeit: Knopf sichtbar, aber grau — mit Uhrzeit im Tooltip", () => {
+  it("nach dem Nachtrag ist der Knopf weg — der Fokus geht auf den Kartentitel, nicht auf `body`", async () => {
+    const props = { onFuehrungskraftEintragen: jest.fn(), jetzt: JETZT };
+    let neu!: () => void;
+    const onAktion = jest.fn(() => new Promise<void>((res) => (neu = res)));
+    const { rerender } = render(<AbteilungenKarte abteilungen={onboardingDaten({ nachtraege: LAPTOP })} onAktion={onAktion} {...props} />);
+    const k = within(zeile("IT")).getByRole("button", { name: "Nachtrag senden" });
+    k.focus();
+    await act(async () => {
+      fireEvent.click(k);
+    });
+    // Neuer Stand ohne offenen Nachtrag: der Knopf verschwindet.
+    rerender(<AbteilungenKarte abteilungen={onboardingDaten()} onAktion={onAktion} {...props} />);
+    await act(async () => neu());
+    expect(within(zeile("IT")).queryByRole("button", { name: "Nachtrag senden" })).toBeNull();
+    // Die Karte faengt den Fokus im naechsten Takt auf.
+    await waitFor(() => expect(document.activeElement?.id).toBe(ABTEILUNGEN_KARTE_TITEL_ID));
+  });
+
+  it("Sperrzeit: Knopf sichtbar, aber gesperrt — mit der Uhrzeit als Text", () => {
     const { onAktion } = karte(
       onboardingDaten({ links: [linkIt({ lastSentAt: "2027-07-20T09:58:00.000Z" })], nachtraege: LAPTOP }),
     );
     const knopfNachtrag = within(zeile("IT")).getByRole("button", { name: "Nachtrag senden" }) as HTMLButtonElement;
-    expect(knopfNachtrag.disabled).toBe(true);
-    expect(knopfNachtrag.title).toBe("Bitte kurz warten (bis 12:08 Uhr).");
+    expect(gesperrt(knopfNachtrag)).toBe(true);
+    expect(zeile("IT").querySelector('[data-zeile="sperre"]')?.textContent).toBe(
+      "Bitte kurz warten – wieder möglich ab 12:08 Uhr.",
+    );
     fireEvent.click(knopfNachtrag);
     expect(onAktion).not.toHaveBeenCalled();
   });
@@ -588,12 +693,20 @@ describe("Link kopieren", () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     karte(daten({ links: [linkIt()] }));
-    await act(async () => {
-      fireEvent.click(within(zeile("IT")).getByRole("button", { name: "Link kopieren" }));
-    });
+    await menueWaehlen("IT", "Link kopieren");
     expect(writeText).toHaveBeenCalledWith("https://hr.fes-credo.de/offboarding-tasks/tok-it");
     expect(writeText.mock.calls[0][0]).not.toContain(window.location.origin);
-    expect(within(zeile("IT")).getByRole("button", { name: "Kopiert!" })).not.toBeNull();
+    expect(toastOk).toHaveBeenCalledWith("Link der IT-Abteilung kopiert.");
+  });
+
+  it("ohne Zwischenablage: Fehler-Toast mit der Adresse zum Abschreiben", async () => {
+    const writeText = jest.fn().mockRejectedValue(new Error("nicht erlaubt"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    karte(daten({ links: [linkIt()] }));
+    await menueWaehlen("IT", "Link kopieren");
+    expect(toastFehler).toHaveBeenCalledWith(
+      "Kopieren war nicht möglich. Link: https://hr.fes-credo.de/offboarding-tasks/tok-it",
+    );
   });
 });
 
@@ -601,17 +714,16 @@ describe("Link kopieren", () => {
 // 5. Link erneuern (Rueckfrage)
 // =============================================
 
-describe("Link erneuern…", () => {
+describe("Link erneuern …", () => {
   async function dialogOeffnen() {
     const aktionen = karte(daten({ links: [linkIt()] }));
-    fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen für IT-Abteilung" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Link erneuern…" }));
+    await menueWaehlen("IT", "Link erneuern …");
     return aktionen;
   }
 
   it("fragt mit den Texten des Vertrags nach", async () => {
     await dialogOeffnen();
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     expect(within(dialog).getByRole("heading").textContent).toBe("Link der IT-Abteilung erneuern?");
     expect(dialog.textContent).toContain(
       "Der bisherige Link wird sofort ungültig. IT-Abteilung erhält eine neue E-Mail mit neuem Link an it@credo-gruppe.de.",
@@ -622,9 +734,13 @@ describe("Link erneuern…", () => {
 
   it("„Abbrechen“ löst nichts aus", async () => {
     const { onAktion } = await dialogOeffnen();
-    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onAktion).not.toHaveBeenCalled();
+    // Der Fokus geht zurueck auf den „…“-Knopf der Zeile.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Weitere Aktionen für IT-Abteilung");
   });
 
   it("erst die Bestätigung löst „link-erneuern“ aus", async () => {
@@ -633,16 +749,55 @@ describe("Link erneuern…", () => {
       fireEvent.click(screen.getByRole("button", { name: "Link erneuern und senden" }));
     });
     expect(onAktion).toHaveBeenCalledWith("link-erneuern", "IT");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
-  it("bei erledigter Abteilung nicht angeboten (der Server lehnt ab, die Mail listete nur Erledigtes)", () => {
+  it("während des Versands: Ladezustand am „…“-Knopf der Zeile, danach wieder normal", async () => {
+    let fertig!: () => void;
+    const onAktion = jest.fn(() => new Promise<void>((res) => (fertig = res)));
+    karte(daten({ links: [linkIt()] }), { onAktion });
+    await menueWaehlen("IT", "Link erneuern …");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Link erneuern und senden" }));
+    });
+    const menueKnopf = within(zeile("IT")).getByRole("button", { name: "Weitere Aktionen für IT-Abteilung" });
+    expect(menueKnopf.getAttribute("aria-busy")).toBe("true");
+    expect(gesperrt(menueKnopf)).toBe(true);
+    await act(async () => fertig());
+    expect(menueKnopf.getAttribute("aria-busy")).toBeNull();
+    expect(gesperrt(menueKnopf)).toBe(false);
+  });
+
+  it("während eine andere Aktion läuft, bleibt „Link kopieren“ frei; nur „Link erneuern …“ ist gesperrt", async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    let fertig!: () => void;
+    const onAktion = jest.fn(() => new Promise<void>((res) => (fertig = res)));
+    karte(daten({ links: [linkIt()] }), { onAktion });
+    await act(async () => {
+      fireEvent.click(within(zeile("IT")).getByRole("button", { name: "Erinnern" }));
+    });
+    const menueKnopf = within(zeile("IT")).getByRole("button", { name: "Weitere Aktionen für IT-Abteilung" });
+    expect(gesperrt(menueKnopf)).toBe(false);
+    menueKnopf.focus();
+    fireEvent.keyDown(menueKnopf, { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Link erneuern …" })).getAttribute("aria-disabled")).toBe("true");
+    const kopieren = screen.getByRole("menuitem", { name: "Link kopieren" });
+    expect(kopieren.getAttribute("aria-disabled")).toBeNull();
+    await act(async () => {
+      fireEvent.click(kopieren);
+      await new Promise((res) => setTimeout(res, 0));
+    });
+    expect(writeText).toHaveBeenCalledWith("https://hr.fes-credo.de/offboarding-tasks/tok-it");
+    await act(async () => fertig());
+  });
+
+  it("bei erledigter Abteilung nicht angeboten (der Server lehnt ab, die Mail listete nur Erledigtes)", async () => {
     const erledigt = AUFGABEN.map((a) => (a.assigneeDepartment === "IT" ? { ...a, isCompleted: true } : a));
     karte(daten({ aufgaben: erledigt, links: [linkIt({ allTasksComplete: true, completedAt: "2027-07-19T08:00:00.000Z" })] }));
-    expect(screen.queryByRole("button", { name: "Weitere Aktionen für IT-Abteilung" })).toBeNull();
     expect(within(zeile("IT")).queryByRole("button", { name: "Erneut senden" })).toBeNull();
-    // Link kopieren bleibt.
-    expect(within(zeile("IT")).queryByRole("button", { name: "Link kopieren" })).not.toBeNull();
+    // Link kopieren bleibt, „Link erneuern …“ nicht.
+    expect(await menuePunkte("IT")).toEqual(["Link kopieren"]);
   });
 });
 
@@ -662,7 +817,7 @@ describe("Meldungen nach einer Aktion", () => {
     }) as unknown as typeof fetch;
   }
 
-  /** Wie die Detailseite: Zustand halten, Route rufen, Meldung zeigen. */
+  /** Wie die Detailseiten: Route rufen, Erfolg/Fehler als Toast, den Hinweis halten. */
   function Seite({ d }: { d: AbteilungenKarteDaten }) {
     const [meldung, setMeldung] = useState<AktionsMeldung | null>(null);
     return (
@@ -671,12 +826,16 @@ describe("Meldungen nach einer Aktion", () => {
         jetzt={JETZT}
         meldung={meldung}
         onMeldungSchliessen={() => setMeldung(null)}
-        onAktion={async (aktion, key) => setMeldung(await abteilungsAktionSenden(ROUTE, aktion, key))}
+        onAktion={async (aktion, key) => {
+          const m = await abteilungsAktionSenden(ROUTE, aktion, key);
+          abteilungsMeldungMelden(m);
+          setMeldung(m.hinweis ? m : null);
+        }}
       />
     );
   }
 
-  it("201: grüne Leiste mit der Meldung, gelbe mit dem Hinweis; Body {}", async () => {
+  it("201: Erfolg als Toast, der Hinweis bleibt in der Karte; Body {}", async () => {
     antwortet(201, {
       data: { aktion: "informieren", versendet: [], uebersprungen: [] },
       meldung: "2 Abteilungen informiert: IT-Abteilung, Facility Management.",
@@ -686,16 +845,49 @@ describe("Meldungen nach einer Aktion", () => {
     await informieren();
     expect(anfragen[0].url).toBe(ROUTE);
     expect(JSON.parse(String(anfragen[0].init.body))).toEqual({});
-    const status = screen.getAllByRole("status");
-    const gruen = status.find((s) => s.getAttribute("data-art") === "erfolg")!;
-    const gelb = status.find((s) => s.getAttribute("data-art") === "hinweis")!;
-    expect(gruen.textContent).toBe("2 Abteilungen informiert: IT-Abteilung, Facility Management.");
-    expect(gelb.textContent).toContain("Nicht informiert: Führungskraft");
-    fireEvent.click(screen.getByRole("button", { name: "Meldung schließen" }));
-    expect(document.querySelector('[data-testid="aktions-meldungen"]')).toBeNull();
+    expect(toastOk).toHaveBeenCalledWith("2 Abteilungen informiert: IT-Abteilung, Facility Management.");
+    expect(toastFehler).not.toHaveBeenCalled();
+    const hinweis = document.querySelector('[data-art="hinweis"]') as HTMLElement;
+    expect(hinweis.textContent).toContain("Nicht informiert: Führungskraft");
+    // Angesagt ueber die Region, die immer da ist (nicht ueber die neue Zeile).
+    const ansage = document.querySelector('[data-ansage="hinweis"]') as HTMLElement;
+    expect(ansage.getAttribute("role")).toBe("status");
+    expect(ansage.textContent).toContain("Nicht informiert: Führungskraft");
+    const ausblenden = within(hinweis).getByRole("button", { name: "Ausblenden" });
+    ausblenden.focus();
+    fireEvent.click(ausblenden);
+    expect(document.querySelector('[data-art="hinweis"]')).toBeNull();
+    expect(ansage.textContent).toBe("");
+    // Der Knopf ist mit seinem Hinweis weg — der Fokus liegt auf dem Kartentitel.
+    expect(document.activeElement?.id).toBe(ABTEILUNGEN_KARTE_TITEL_ID);
   });
 
-  it("409: rote Leiste mit dem Text des Servers", async () => {
+  it("die Ansage-Region steht auch ohne Hinweis da (leer)", () => {
+    render(<Seite d={daten()} />);
+    const ansage = document.querySelector('[data-ansage="hinweis"]') as HTMLElement;
+    expect(ansage.getAttribute("role")).toBe("status");
+    expect(ansage.textContent).toBe("");
+  });
+
+  it("ein neues Ergebnis löst den stehenden Fehler-Toast ab (nur das letzte gilt)", () => {
+    toastFehler.mockImplementation(() => 7);
+    const schliessen = jest.spyOn(toast, "schliessen").mockImplementation(() => undefined);
+    try {
+      abteilungsMeldungMelden({ art: "fehler", meldung: "Versand fehlgeschlagen.", hinweis: null });
+      expect(schliessen).not.toHaveBeenCalledWith(7);
+      abteilungsMeldungMelden({ art: "erfolg", meldung: "Erinnerung an IT-Abteilung gesendet.", hinweis: null });
+      expect(schliessen).toHaveBeenCalledWith(7);
+      expect(toastOk).toHaveBeenCalledWith("Erinnerung an IT-Abteilung gesendet.");
+      // Ein Erfolg merkt sich nichts — der naechste Aufruf schliesst nichts mehr.
+      schliessen.mockClear();
+      abteilungsMeldungMelden({ art: "erfolg", meldung: "x", hinweis: null });
+      expect(schliessen).not.toHaveBeenCalled();
+    } finally {
+      schliessen.mockRestore();
+    }
+  });
+
+  it("409: Fehler-Toast mit dem Text des Servers, kein Hinweis in der Karte", async () => {
     antwortet(409, {
       error: "Es wurde niemand informiert. IT-Abteilung: keine aktive Adresse hinterlegt (Einstellungen → Abteilungen).",
       meldung: "Es wurde niemand informiert. IT-Abteilung: keine aktive Adresse hinterlegt (Einstellungen → Abteilungen).",
@@ -703,9 +895,11 @@ describe("Meldungen nach einer Aktion", () => {
     });
     render(<Seite d={daten()} />);
     await informieren();
-    const rot = screen.getByRole("alert");
-    expect(rot.getAttribute("data-art")).toBe("fehler");
-    expect(rot.textContent).toContain("Es wurde niemand informiert.");
+    expect(toastFehler).toHaveBeenCalledWith(
+      "Es wurde niemand informiert. IT-Abteilung: keine aktive Adresse hinterlegt (Einstellungen → Abteilungen).",
+    );
+    expect(toastOk).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-art="hinweis"]')).toBeNull();
   });
 
   it("Erinnern schickt { aktion, departmentKey }", async () => {
@@ -715,10 +909,10 @@ describe("Meldungen nach einer Aktion", () => {
       fireEvent.click(within(zeile("IT")).getByRole("button", { name: "Erinnern" }));
     });
     expect(JSON.parse(String(anfragen[0].init.body))).toEqual({ aktion: "erinnern", departmentKey: "IT" });
-    expect(seitentext()).toContain("Erinnerung an IT-Abteilung gesendet.");
+    expect(toastOk).toHaveBeenCalledWith("Erinnerung an IT-Abteilung gesendet.");
   });
 
-  it("Netzfehler: rote Leiste statt stiller Erfolg", async () => {
+  it("Netzfehler: Fehler statt stillem Erfolg", async () => {
     global.fetch = jest.fn(() => Promise.reject(new Error("offline"))) as unknown as typeof fetch;
     const m = await abteilungsAktionSenden(ROUTE, "informieren");
     expect(m).toEqual({ art: "fehler", meldung: "Verbindungsfehler beim Versenden.", hinweis: null });
@@ -737,7 +931,7 @@ describe("Meldungen nach einer Aktion", () => {
 // =============================================
 
 describe("nur lesen", () => {
-  it("abgeschlossener Vorgang: Hinweis, kein Hauptknopf, nur „Link kopieren“", () => {
+  it("abgeschlossener Vorgang: Hinweis, kein Hauptknopf, nur „Link kopieren“", async () => {
     karte(daten({ links: [linkIt()], abgeschlossen: true }));
     expect(seitentext()).toContain(
       "Der Vorgang ist abgeschlossen. Abteilungen können nicht mehr informiert werden.",
@@ -746,8 +940,7 @@ describe("nur lesen", () => {
     const z = zeile("IT");
     expect(within(z).queryByRole("button", { name: "Erinnern" })).toBeNull();
     expect(within(z).queryByRole("button", { name: "Erneut senden" })).toBeNull();
-    expect(within(z).queryByRole("button", { name: /Weitere Aktionen/ })).toBeNull();
-    expect(within(z).queryByRole("button", { name: "Link kopieren" })).not.toBeNull();
+    expect(await menuePunkte("IT")).toEqual(["Link kopieren"]);
     // Auch „Eintragen" fehlt — der Vorgang ist zu.
     expect(knopf("Eintragen")).toBeNull();
   });
@@ -759,11 +952,11 @@ describe("nur lesen", () => {
     );
   });
 
-  it("Rolle ohne Bearbeitungsrecht: keine Versand-Aktionen", () => {
+  it("Rolle ohne Bearbeitungsrecht: keine Versand-Aktionen", async () => {
     karte(daten({ links: [linkIt()] }), { darfAktionen: false });
     expect(knopf(/Abteilungen informieren/)).toBeNull();
     expect(within(zeile("IT")).queryByRole("button", { name: "Erinnern" })).toBeNull();
-    expect(within(zeile("IT")).queryByRole("button", { name: "Link kopieren" })).not.toBeNull();
+    expect(await menuePunkte("IT")).toEqual(["Link kopieren"]);
   });
 
   it("von aussen geoeffneter Dialog erscheint ohne Recht nicht (Durchsicht 09/2026)", () => {
@@ -814,7 +1007,7 @@ describe("Absage an die Stellen (Onboarding, E-A20)", () => {
       fireEvent.click(knopf(ABSAGE_TEXTE.knopf)!);
     });
     expect(onAktion).not.toHaveBeenCalled();
-    const dlg = screen.getByRole("dialog");
+    const dlg = screen.getByRole("alertdialog");
     expect(dlg.textContent).toContain(ABSAGE_TEXTE.dialogTitel);
     expect([...dlg.querySelectorAll('[data-liste="absage-empfaenger"] li')].map((li) => li.textContent)).toEqual([
       "IT-Abteilung",
@@ -825,9 +1018,9 @@ describe("Absage an die Stellen (Onboarding, E-A20)", () => {
       fireEvent.click(within(dlg).getByRole("button", { name: "2 Absagen senden" }));
     });
     expect(onAktion).toHaveBeenCalledWith("absage", undefined);
-    expect(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Wird gesendet…" }).length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("alertdialog")).getAllByRole("button", { name: ABSAGE_TEXTE.sendet }).length).toBeGreaterThan(0);
     await act(async () => fertig());
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("nach der letzten Absage ist der Knopf weg — der Fokus geht auf den Kartentitel, nicht auf `body`", async () => {
@@ -842,7 +1035,7 @@ describe("Absage an die Stellen (Onboarding, E-A20)", () => {
       fireEvent.click(ausloeser);
     });
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "2 Absagen senden" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "2 Absagen senden" }));
     });
     // Neu geladen: Alle haben die Absage — Knopf und Dialog verschwinden.
     rerender(
@@ -850,7 +1043,7 @@ describe("Absage an die Stellen (Onboarding, E-A20)", () => {
     );
     await act(async () => fertig());
 
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(knopf(ABSAGE_TEXTE.knopf)).toBeNull();
     expect(document.activeElement?.id).toBe(ABTEILUNGEN_KARTE_TITEL_ID);
     expect(document.getElementById(ABTEILUNGEN_KARTE_TITEL_ID)?.getAttribute("tabindex")).toBe("-1");
@@ -861,11 +1054,11 @@ describe("Absage an die Stellen (Onboarding, E-A20)", () => {
     await act(async () => {
       fireEvent.click(knopf(ABSAGE_TEXTE.knopf)!);
     });
-    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Absage senden" })).toBeTruthy();
+    expect(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Absage senden" })).toBeTruthy();
     await act(async () => {
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Abbrechen" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Abbrechen" }));
     });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onAktion).not.toHaveBeenCalled();
   });
 
@@ -910,7 +1103,7 @@ describe("Absage an die Stellen (Onboarding, E-A20)", () => {
     await act(async () => {
       fireEvent.click(knopf(ABSAGE_TEXTE.knopf)!);
     });
-    expect(screen.getByRole("dialog").textContent).toContain("und was sie laut Portal ausgegeben hat");
+    expect(screen.getByRole("alertdialog").textContent).toContain("und was sie laut Portal ausgegeben hat");
   });
 });
 
@@ -1360,7 +1553,7 @@ describe("Onboarding: Tab Checkliste", () => {
 
   it("der Hauptknopf der Karte meldet „Dialog öffnen“ nach oben (Stepper nutzt denselben)", () => {
     const { setDialog } = onboarding([onbAufgabe()]);
-    fireEvent.click(knopf("Abteilungen informieren…")!);
+    fireEvent.click(knopf("Abteilungen informieren …")!);
     expect(setDialog).toHaveBeenCalledWith(true);
     // Solange die Seite den Zustand nicht umlegt, bleibt der Dialog zu.
     expect(screen.queryByRole("dialog")).toBeNull();

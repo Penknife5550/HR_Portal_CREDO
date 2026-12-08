@@ -29,13 +29,29 @@
  * und Rueckfrage in src/components/ausstattung/absage-block.tsx).
  *
  * Nebenbei exportiert: `abteilungsAktionSenden` (ruft die Versandroute und
- * macht aus der Antwort eine Meldung) und `AktionsMeldungen` (gruene/rote
- * Leiste plus gelber Hinweis). Die Detailseite haelt den Zustand, die Karte
- * zeigt ihn an.
+ * macht aus der Antwort eine Meldung) und `abteilungsMeldungMelden` (Erfolg
+ * bzw. Fehler als Toast). Die Detailseite haelt den Hinweis der Meldung
+ * („Nicht informiert: …“), die Karte zeigt ihn an.
+ *
+ * Seit dem UX-Umbau (Feinplan Onboarding, Tag 7; gilt fuer Onboarding UND
+ * Offboarding) mit den Bausteinen gezeichnet: `Gruppe` mit einer `Zeile` je
+ * Stelle, Zustand als `Statuspille` (Ton aus `ABTEILUNG_PILLE_TON`), Knoepfe
+ * `Button`, „Link kopieren“ und „Link erneuern …“ im `Menue` der Zeile,
+ * Rueckfragen als `Dialog`/`BestaetigungsDialog`, Rueckmeldungen als Toast.
+ * Gesperrte Knoepfe bleiben fokussierbar (`aria-disabled`), der Grund steht
+ * als Text darunter, nicht im Tooltip. `PILL_FARBEN` und `AktionsMeldungen`
+ * bleiben fuer die Karte „Unterlagen nachfordern“ (U10), `PILL_FARBEN`
+ * zusaetzlich fuer den Offboarding-Stepper (`tabs/tab-overview.tsx`); die
+ * Karte selbst nutzt sie nicht mehr.
+ *
+ * Fokus: Verschwindet der Ausloeser mit dem neuen Stand (der Hauptknopf nach
+ * dem letzten Informieren, „Nachtrag senden“ nach dem Nachtrag, „Ausblenden“
+ * mit seinem Hinweis), geht der Fokus auf den Kartentitel
+ * (`ABTEILUNGEN_KARTE_TITEL_ID`), nie auf `body`.
  */
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Send } from "lucide-react";
 import {
   MELDUNGEN,
   MODUL_TEXTE,
@@ -46,10 +62,20 @@ import {
   type ErledigtVon,
   type Fuehrungskraft,
 } from "@/lib/abteilungsaufgaben";
+import { MELDUNGEN_AUSGABEN } from "@/lib/ausgaben";
 import { AbteilungenDialog } from "@/components/abteilungsaufgaben/abteilungen-dialog";
 import { NachtragHinweis, WaechterHinweis } from "@/components/ausstattung/nachtrag-hinweis";
-import { ZuordnungEmpfohlenHinweis } from "@/components/ausgaben/einstellung-zuordnen-dialog";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { ZUORDNEN_TEXTE } from "@/components/ausgaben/einstellung-zuordnen-dialog";
 import { AbsageBlock } from "@/components/ausstattung/absage-block";
+import { Button } from "@/components/ui/button";
+import { BestaetigungsDialog } from "@/components/ui/dialog";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { Leerzustand } from "@/components/ui/leerzustand";
+import { Menue, type MenuePunkt } from "@/components/ui/menue";
+import { Statuspille, type StatusTon } from "@/components/ui/statuspille";
+import { Textverweis } from "@/components/ui/textverweis";
+import { toast } from "@/components/ui/toast";
 import { formatDatumDE } from "@/lib/format";
 
 // =============================================
@@ -181,7 +207,11 @@ export function aufgabenText(aufgaben: { gesamt: number; offen: number }): strin
   return aufgaben.gesamt === 1 ? "1 Aufgabe" : `${aufgaben.gesamt} Aufgaben`;
 }
 
-/** Pill-Farben zu `anzeige.farbe` (Gelb mit dunkler Schrift, sonst kaum lesbar). */
+/**
+ * Pill-Farben zu `anzeige.farbe` — Altbestand fuer die Karte „Unterlagen
+ * nachfordern“ (U10) und den Offboarding-Stepper (`tabs/tab-overview.tsx`);
+ * die Abteilungskarte nimmt `ABTEILUNG_PILLE_TON`.
+ */
 export const PILL_FARBEN: Record<AnzeigeFarbe, string> = {
   gruen: "bg-credo-gruen/10 text-credo-gruen",
   blau: "bg-credo-blau/10 text-credo-blau",
@@ -248,6 +278,7 @@ export async function abteilungsAktionSenden(
 // Leisten: Erfolg / Fehler / Hinweis
 // =============================================
 
+/** Altbestand fuer die Karte „Unterlagen nachfordern“ (U10); die Abteilungskarte meldet per Toast. */
 export function AktionsMeldungen({
   meldung,
   onSchliessen,
@@ -306,6 +337,42 @@ export function AktionsMeldungen({
 // Karte
 // =============================================
 
+/** Ton der Statuspille zu `anzeige.farbe` (der Server waehlt die Farbe, die Karte nur das Token). */
+export const ABTEILUNG_PILLE_TON: Record<AnzeigeFarbe, StatusTon> = {
+  gruen: "ok",
+  blau: "info",
+  gelb: "wait",
+  rot: "critical",
+  grau: "neutral",
+};
+
+/**
+ * Meldet das Ergebnis einer Abteilungsaktion als Toast (Feinplan Onboarding,
+ * 2, Punkt 8: die Mailaktionen bleiben ohne Rueckfrage, bekommen aber einen
+ * Toast). Erfolg verschwindet von selbst, ein Fehler bleibt stehen. Den
+ * `hinweis` („Nicht informiert: …“) zeigt die Karte selbst, bis er geschlossen
+ * oder durch die naechste Aktion ersetzt wird — er nennt Stellen, um die sich
+ * HR noch kuemmern muss, und soll nicht nach fuenf Sekunden verschwinden.
+ */
+/** Kennung des letzten Fehler-Toasts — ein Fehler bleibt stehen, bis ihn die naechste Meldung abloest. */
+let letzterFehlerToast: number | null = null;
+
+export function abteilungsMeldungMelden(meldung: AktionsMeldung): void {
+  // Wie frueher die Leiste: Es gilt nur das letzte Ergebnis. Sonst stuende
+  // nach einem gelungenen zweiten Versuch der ueberholte Fehler weiter da.
+  if (letzterFehlerToast !== null) toast.schliessen(letzterFehlerToast);
+  letzterFehlerToast = null;
+  if (meldung.art === "erfolg") toast.ok(meldung.meldung);
+  else letzterFehlerToast = toast.fehler(meldung.meldung);
+}
+
+/** Fokus auf den Kartentitel, wenn er sonst auf `body` laege (Ausloeser verschwunden). */
+function fokusAufKarteFallsVerloren(): void {
+  const aktiv = document.activeElement;
+  if (aktiv && aktiv !== document.body && aktiv.isConnected) return;
+  document.getElementById(ABTEILUNGEN_KARTE_TITEL_ID)?.focus();
+}
+
 export function AbteilungenKarte({
   abteilungen,
   fuehrungskraft = null,
@@ -327,11 +394,12 @@ export function AbteilungenKarte({
   // saehen beide noch `laeuft === null`.
   const laeuftRef = useRef(false);
   const [erneuernFuer, setErneuernFuer] = useState<AbteilungsZeile | null>(null);
-  // Der Dialog laesst sich von aussen steuern (Stepper-Schritt „Checkliste
-  // abarbeiten" oeffnet denselben); ohne die Props haelt die Karte ihn selbst.
+  // Der Dialog laesst sich von aussen steuern („Jetzt dran“ bzw. der Stepper
+  // oeffnen denselben); ohne die Props haelt die Karte ihn selbst.
   const [dialogIntern, setDialogIntern] = useState(false);
   const dialogAn = dialogOffen ?? dialogIntern;
   const dialogSetzen = setDialogOffen ?? setDialogIntern;
+  const gesperrtGrundId = useId();
 
   const { zeilen, informierbar, niemandInformiert, vorgangAbgeschlossen, gesperrt } = abteilungen;
   const nurLesen = vorgangAbgeschlossen || !darfAktionen;
@@ -349,182 +417,229 @@ export function AbteilungenKarte({
     } finally {
       laeuftRef.current = false;
       setLaeuft(null);
+      // Nach dem Neuzeichnen: War der Ausloeser („Nachtrag senden“ …) mit dem
+      // neuen Stand verschwunden, laege der Fokus auf `body`. Dialoge geben
+      // ihn selbst zurueck (fokusZiel) — daher erst im naechsten Takt.
+      setTimeout(fokusAufKarteFallsVerloren, 0);
     }
   };
 
   // Gesperrt (Onboarding ohne eingereichte Modalitaeten): Der Knopf bleibt
-  // sichtbar, aber grau — sonst suchte HR ihn, statt den Grund zu lesen.
+  // sichtbar, aber gesperrt — sonst suchte HR ihn, statt den Grund zu lesen.
   // `informierbar` ist dann 0 (abteilungsZeilenBauen), deshalb der eigene Zweig.
   const zeigeGesperrtenKnopf = !nurLesen && !!gesperrt && zeilen.length > 0;
   const hauptknopfText =
     nurLesen || (informierbar <= 0 && !zeigeGesperrtenKnopf)
       ? null
       : niemandInformiert || zeigeGesperrtenKnopf
-        ? "Abteilungen informieren…"
-        : `Weitere Abteilungen informieren (${informierbar})`;
+        ? "Abteilungen informieren …"
+        : `Weitere Abteilungen informieren (${informierbar}) …`;
 
   const bezug = formatDatumDE(abteilungen.bezugsdatum);
+  const beschreibung =
+    "Aufgaben mit zuständiger Abteilung erhält die Abteilung per Link, ohne Anmeldung. " +
+    `Fälligkeiten richten sich nach dem ${bezugImSatz}${bezug ? ` (${bezug})` : ""}.`;
+
+  // Hinweise ueber den Stellen, in der Reihenfolge, in der sie zu lesen sind.
+  const zeigeZuordnung = !!zuordnung?.empfohlen && !nurLesen;
+  const zeigeGesperrt = !!gesperrt && !vorgangAbgeschlossen;
 
   return (
-    <section
-      aria-labelledby={ABTEILUNGEN_KARTE_TITEL_ID}
-      className="rounded-xl border border-border bg-card p-5 transition-shadow hover:shadow-sm"
-    >
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h3
-            id={ABTEILUNGEN_KARTE_TITEL_ID}
-            tabIndex={-1}
-            className="flex items-center gap-2 text-sm font-bold text-foreground outline-none"
-          >
-            <span className="h-1 w-1 rounded-full bg-credo-gruen" />
-            Aufgaben für Abteilungen
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Aufgaben mit zuständiger Abteilung erhält die Abteilung per Link, ohne Anmeldung.
-            Fälligkeiten richten sich nach dem {bezugImSatz}
-            {bezug ? ` (${bezug})` : ""}.
-          </p>
-        </div>
-        {hauptknopfText && (
-          <button
-            type="button"
+    <Gruppe
+      titel="Aufgaben für Abteilungen"
+      titelId={ABTEILUNGEN_KARTE_TITEL_ID}
+      beschreibung={beschreibung}
+      ebene={3}
+      data-karte="abteilungen"
+      aktion={
+        hauptknopfText && (
+          <Button
+            groesse="sm"
+            variante="primary"
+            aria-disabled={laeuft !== null || !!gesperrt || undefined}
+            aria-describedby={gesperrt ? gesperrtGrundId : undefined}
+            laedt={laeuft === "informieren"}
             onClick={() => dialogSetzen(true)}
-            disabled={laeuft !== null || !!gesperrt}
-            title={gesperrt?.text}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-credo-gruen px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#5a9420] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-            </svg>
-            {laeuft === "informieren" ? "Wird gesendet…" : hauptknopfText}
-          </button>
-        )}
+            {laeuft === "informieren" ? "Wird gesendet …" : hauptknopfText}
+          </Button>
+        )
+      }
+    >
+      {/* Ansage des Hinweises: Die Region steht immer da (eine Live-Region, die
+          mit ihrem Text entsteht, sagen Screenreader oft nicht an). Erste
+          Stelle, damit `divide-y` keine sichtbare Linie zieht. */}
+      <div role="status" className="sr-only" data-ansage="hinweis">
+        {meldung?.hinweis ?? ""}
       </div>
-
       {/* Offboarding, Stufe 2 (G12): erst die Einstellung zuordnen, dann informieren. */}
-      {zuordnung?.empfohlen && !nurLesen && (
-        <div className="mb-3">
-          <ZuordnungEmpfohlenHinweis onZuordnen={zuordnung.onZuordnen} gesperrt={laeuft !== null} />
-        </div>
+      {zeigeZuordnung && (
+        <Zeile>
+          <ZeilenHinweis
+            ton="wait"
+            data-hinweis="zuordnung-empfohlen"
+            aktion={
+              zuordnung?.onZuordnen && (
+                <Button
+                  groesse="sm"
+                  variante="secondary"
+                  className="mt-1.5 flex"
+                  aria-disabled={laeuft !== null || undefined}
+                  onClick={zuordnung.onZuordnen}
+                >
+                  {ZUORDNEN_TEXTE.knopf}
+                </Button>
+              )
+            }
+          >
+            {MELDUNGEN_AUSGABEN.ZUORDNUNG_EMPFOHLEN}
+          </ZeilenHinweis>
+        </Zeile>
       )}
 
       {/* Voraussetzung fehlt (Onboarding): Grund im Klartext, nicht nur ein
-          grauer Knopf. Die Zeilen darunter bleiben als Vorschau stehen. */}
-      {gesperrt && !vorgangAbgeschlossen && (
-        <p
-          className="mb-3 rounded-lg border border-credo-gelb/40 bg-credo-gelb/10 px-3 py-2 text-xs text-amber-900"
-          data-hinweis="gesperrt"
-        >
-          {gesperrt.text}
-        </p>
+          gesperrter Knopf. Die Zeilen darunter bleiben als Vorschau stehen. */}
+      {zeigeGesperrt && (
+        <Zeile>
+          <ZeilenHinweis ton="info" id={gesperrtGrundId} data-hinweis="gesperrt">
+            {gesperrt.text}
+          </ZeilenHinweis>
+        </Zeile>
       )}
 
-      {meldung && (
-        <div className="mb-3">
-          <AktionsMeldungen meldung={meldung} onSchliessen={onMeldungSchliessen} />
-        </div>
+      {/* Hinweis der letzten Aktion („Nicht informiert: …“); Erfolg und Fehler
+          selbst meldet die Seite als Toast (`abteilungsMeldungMelden`). */}
+      {meldung?.hinweis && (
+        <Zeile>
+          <ZeilenHinweis
+            ton="wait"
+            data-art="hinweis"
+            aktion={
+              onMeldungSchliessen && (
+                <Button
+                  variante="ghost"
+                  groesse="sm"
+                  className="-my-1.5"
+                  onClick={() => {
+                    // Der Knopf verschwindet mit seinem Hinweis.
+                    document.getElementById(ABTEILUNGEN_KARTE_TITEL_ID)?.focus();
+                    onMeldungSchliessen();
+                  }}
+                >
+                  Ausblenden
+                </Button>
+              )
+            }
+          >
+            {meldung.hinweis}
+          </ZeilenHinweis>
+        </Zeile>
       )}
 
       {vorgangAbgeschlossen && (
-        <p className="mb-3 rounded-lg border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          {!abgebrochenEff
-            ? MELDUNGEN.HR_VORGANG_ABGESCHLOSSEN
-            : abteilungen.modul === "ONBOARDING"
-              ? MELDUNGEN.HR_VORGANG_ABGELAUFEN
-              : MELDUNGEN.HR_VORGANG_ABGEBROCHEN}
-        </p>
+        <Zeile>
+          <ZeilenHinweis ton="info" data-hinweis="abgeschlossen">
+            {!abgebrochenEff
+              ? MELDUNGEN.HR_VORGANG_ABGESCHLOSSEN
+              : abteilungen.modul === "ONBOARDING"
+                ? MELDUNGEN.HR_VORGANG_ABGELAUFEN
+                : MELDUNGEN.HR_VORGANG_ABGEBROCHEN}
+          </ZeilenHinweis>
+        </Zeile>
       )}
 
       {/* Absage nach EXPIRED (Onboarding, E-A20): nur mit Stand vom Server.
           Bewusst NICHT an `nurLesen` gebunden — der Vorgang ist abgeschlossen,
           die Absage ist die eine Aktion, die danach noch geht. */}
       {abteilungen.absage && (
-        <AbsageBlock
-          absage={abteilungen.absage}
-          darfAktionen={darfAktionen}
-          sendet={laeuft === "absage"}
-          gesperrt={laeuft !== null}
-          onSenden={() => ausfuehren("absage")}
-          fokusZiel={ABTEILUNGEN_KARTE_TITEL_ID}
-        />
+        <Zeile>
+          <AbsageBlock
+            absage={abteilungen.absage}
+            darfAktionen={darfAktionen}
+            sendet={laeuft === "absage"}
+            gesperrt={laeuft !== null}
+            onSenden={() => ausfuehren("absage")}
+            fokusZiel={ABTEILUNGEN_KARTE_TITEL_ID}
+          />
+        </Zeile>
       )}
 
       {zeilen.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
-          {MELDUNGEN.KEINE_ABTEILUNGSAUFGABEN} Zuständigkeiten legen Sie in den{" "}
-          {zeigeVorlagenLink ? (
-            <Link href="/checklisten" className="font-semibold text-credo-blau underline-offset-2 hover:underline">
-              Checklisten-Vorlagen
-            </Link>
-          ) : (
-            "Checklisten-Vorlagen"
-          )}{" "}
-          fest.
-        </p>
+        <Leerzustand symbol={Send} titel="Keine Aufgaben für Abteilungen" data-leer="abteilungen">
+          {MELDUNGEN.KEINE_ABTEILUNGSAUFGABEN} Zuständigkeiten stehen in den{" "}
+          {zeigeVorlagenLink ? <Textverweis href="/checklisten">Checklisten-Vorlagen</Textverweis> : "Checklisten-Vorlagen"}.
+        </Leerzustand>
       ) : (
-        <ul className="space-y-2">
-          {zeilen.map((zeile) => (
-            <AbteilungsZeileAnzeige
-              key={zeile.departmentKey}
-              zeile={zeile}
-              fuehrungskraft={fuehrungskraft}
-              nurLesen={nurLesen}
-              laeuft={laeuft}
-              onAktion={ausfuehren}
-              onLinkErneuern={() => setErneuernFuer(zeile)}
-              onFuehrungskraftEintragen={nurLesen ? undefined : onFuehrungskraftEintragen}
-              jetzt={jetzt}
-            />
-          ))}
-        </ul>
+        zeilen.map((zeile) => (
+          <AbteilungsZeileAnzeige
+            key={zeile.departmentKey}
+            zeile={zeile}
+            fuehrungskraft={fuehrungskraft}
+            nurLesen={nurLesen}
+            laeuft={laeuft}
+            onAktion={ausfuehren}
+            onLinkErneuern={() => setErneuernFuer(zeile)}
+            onFuehrungskraftEintragen={nurLesen ? undefined : onFuehrungskraftEintragen}
+            jetzt={jetzt}
+          />
+        ))
       )}
 
       {/* Freitext-Zustaendigkeiten: Sie gehen nie per Link hinaus. Ohne diesen
           Hinweis waere die Aufgabe einfach nicht da — die schlimmste Form von
           „nicht verschickt". */}
       {abteilungen.unbekannteZustaendigkeiten.length > 0 && (
-        <p
-          className="mt-3 rounded-lg border border-credo-gelb/40 bg-credo-gelb/10 px-3 py-2 text-xs text-amber-900"
-          data-hinweis="unbekannte-zustaendigkeiten"
-        >
-          Aufgaben mit unbekannter Zuständigkeit (
-          {abteilungen.unbekannteZustaendigkeiten.map((t) => `„${t}“`).join(", ")}) werden nicht per
-          Link verschickt – bitte in den Checklisten-Vorlagen zuordnen.
-        </p>
+        <Zeile>
+          <ZeilenHinweis ton="wait" data-hinweis="unbekannte-zustaendigkeiten">
+            Aufgaben mit unbekannter Zuständigkeit (
+            {abteilungen.unbekannteZustaendigkeiten.map((t) => `„${t}“`).join(", ")}) werden nicht per
+            Link verschickt – bitte in den Checklisten-Vorlagen zuordnen.
+          </ZeilenHinweis>
+        </Zeile>
       )}
 
       {/* `!nurLesen` auch hier, nicht nur am eigenen Knopf: Der Dialog laesst
-          sich von aussen oeffnen (Stepper der Uebersicht). Ohne Recht oder bei
-          abgeschlossenem Vorgang endete „Senden" nur in 403 bzw. 409. */}
-      {dialogAn && !nurLesen && (
-        <AbteilungenDialog
-          abteilungen={abteilungen}
-          sendet={laeuft === "informieren"}
-          onAbbrechen={() => dialogSetzen(false)}
-          onSenden={() => {
-            void ausfuehren("informieren").then(() => dialogSetzen(false));
-          }}
-        />
-      )}
+          sich von aussen oeffnen. Ohne Recht oder bei abgeschlossenem Vorgang
+          endete „Senden" nur in 403 bzw. 409. */}
+      <AbteilungenDialog
+        offen={dialogAn && !nurLesen}
+        abteilungen={abteilungen}
+        sendet={laeuft === "informieren"}
+        fokusZiel={ABTEILUNGEN_KARTE_TITEL_ID}
+        onAbbrechen={() => dialogSetzen(false)}
+        onSenden={() => {
+          void ausfuehren("informieren").then(() => dialogSetzen(false));
+        }}
+      />
 
-      {erneuernFuer && (
-        <LinkErneuernDialog
-          zeile={erneuernFuer}
-          onAbbrechen={() => setErneuernFuer(null)}
-          onBestaetigen={() => {
-            const key = erneuernFuer.departmentKey;
-            setErneuernFuer(null);
-            void ausfuehren("link-erneuern", key);
-          }}
-        />
-      )}
-    </section>
+      <BestaetigungsDialog
+        offen={erneuernFuer !== null}
+        name="link-erneuern"
+        titel={erneuernFuer ? `Link der ${erneuernFuer.departmentName} erneuern?` : ""}
+        bestaetigenText="Link erneuern und senden"
+        variante="critical"
+        fokusZiel={ABTEILUNGEN_KARTE_TITEL_ID}
+        onAbbrechen={() => setErneuernFuer(null)}
+        onBestaetigen={() => {
+          if (!erneuernFuer) return;
+          const key = erneuernFuer.departmentKey;
+          setErneuernFuer(null);
+          void ausfuehren("link-erneuern", key);
+        }}
+      >
+        {/* Der neue Link geht an die AKTUELL aufgeloeste Adresse (nach einer
+            Adressaenderung nicht mehr an die des alten Links). */}
+        {erneuernFuer &&
+          `Der bisherige Link wird sofort ungültig. ${erneuernFuer.departmentName} erhält eine neue E-Mail mit neuem Link an ${
+            erneuernFuer.empfaenger.email ?? erneuernFuer.email ?? ""
+          }.`}
+      </BestaetigungsDialog>
+    </Gruppe>
   );
 }
 
 // =============================================
-// Eine Zeile
+// Eine Stelle
 // =============================================
 
 function AbteilungsZeileAnzeige({
@@ -546,16 +661,13 @@ function AbteilungsZeileAnzeige({
   onFuehrungskraftEintragen?: () => void;
   jetzt?: Date;
 }) {
-  const [kopiert, setKopiert] = useState(false);
-  const [menueOffen, setMenueOffen] = useState(false);
-  const menueRef = useRef<HTMLDivElement>(null);
   const [, setTick] = useState(0);
 
   const { link, anzeige } = zeile;
   const key = zeile.departmentKey;
 
   // Sperre („Bitte kurz warten") gegen die aktuelle Uhr pruefen und zum Ende
-  // der Sperre neu zeichnen — sonst bliebe der Knopf grau, bis jemand neu laedt.
+  // der Sperre neu zeichnen — sonst bliebe der Knopf gesperrt, bis jemand neu laedt.
   const sperreBis = gueltigesDatum(zeile.sperreBis);
   const nun = jetzt ?? new Date();
   const gesperrt = !!sperreBis && sperreBis.getTime() > nun.getTime();
@@ -567,45 +679,30 @@ function AbteilungsZeileAnzeige({
     return () => clearTimeout(timer);
   }, [gesperrt, sperreBisMs, jetzt]);
 
-  // Menue schliessen bei Klick ausserhalb oder Escape.
-  useEffect(() => {
-    if (!menueOffen) return;
-    const klick = (e: MouseEvent) => {
-      if (!menueRef.current?.contains(e.target as Node)) setMenueOffen(false);
-    };
-    const taste = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenueOffen(false);
-    };
-    document.addEventListener("mousedown", klick);
-    document.addEventListener("keydown", taste);
-    return () => {
-      document.removeEventListener("mousedown", klick);
-      document.removeEventListener("keydown", taste);
-    };
-  }, [menueOffen]);
-
   // Der Server sperrt „Erinnern"/„Erneut senden" waehrend der Sperrzeit
   // (aktionen.* = false, aktionen.*Gesperrt = true). Sichtbar bleiben sie
-  // trotzdem — grau, mit dem Grund im Tooltip —, damit HR sieht, dass und wann
-  // es weitergeht. Die Regel selbst steht nur in abteilungsZeilenBauen.
+  // trotzdem — gesperrt, mit dem Grund als Text darunter —, damit HR sieht,
+  // dass und wann es weitergeht. Die Regel selbst steht nur in abteilungsZeilenBauen.
   const zeigeErinnern = !nurLesen && (zeile.aktionen.erinnern || zeile.aktionen.erinnernGesperrt);
   const zeigeErneut = !nurLesen && (zeile.aktionen.erneutSenden || zeile.aktionen.erneutSendenGesperrt);
   // Nur Onboarding (Regel 10): Die Felder fehlen im Offboarding, dann kein Knopf.
   const zeigeNachtrag = !nurLesen && (zeile.aktionen.nachtrag === true || zeile.aktionen.nachtragGesperrt === true);
   const zeigeErneuern = !nurLesen && zeile.aktionen.linkErneuern;
   const zeigeKopieren = zeile.aktionen.linkKopieren && !!link?.url;
-  const sperrTitel = gesperrt && sperreBis
-    ? `Bitte kurz warten (bis ${BERLIN_ZEIT.format(sperreBis)} Uhr).`
-    : undefined;
+  const sperrText =
+    gesperrt && sperreBis && (zeigeErinnern || zeigeErneut || zeigeNachtrag)
+      ? `Bitte kurz warten – wieder möglich ab ${BERLIN_ZEIT.format(sperreBis)} Uhr.`
+      : null;
+  const sperrTextId = `abteilung-sperre-${key}`;
 
   const kopieren = async () => {
     if (!link?.url) return;
     try {
       await navigator.clipboard.writeText(link.url);
-      setKopiert(true);
-      setTimeout(() => setKopiert(false), 2000);
+      toast.ok(`Link der ${zeile.departmentName} kopiert.`);
     } catch {
-      // Ohne Zwischenablage (unsicherer Kontext): Die Adresse steht im Tooltip.
+      // Ohne Zwischenablage (unsicherer Kontext): die Adresse zum Abschreiben.
+      toast.fehler(`Kopieren war nicht möglich. Link: ${link.url}`);
     }
   };
 
@@ -613,6 +710,11 @@ function AbteilungsZeileAnzeige({
   const hinweisRot = ROTE_HINWEISE.has(anzeige.status) || anzeige.hinweisTon === "rot";
   const quelleText =
     zeile.istFuehrungskraft && fuehrungskraft?.quelle ? QUELLEN_TEXT[fuehrungskraft.quelle] : undefined;
+  const eintragenKnopf = onFuehrungskraftEintragen && (
+    <Button variante="ghost" groesse="sm" className="-my-1.5 underline underline-offset-2" onClick={onFuehrungskraftEintragen}>
+      Eintragen
+    </Button>
+  );
 
   // --- Sonderfall: Fuehrungskraft ohne Adresse und ohne Link ---
   if (
@@ -622,254 +724,135 @@ function AbteilungsZeileAnzeige({
     zeile.aufgaben.offen > 0
   ) {
     return (
-      <li
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-credo-gelb/40 bg-credo-gelb/10 px-3 py-2.5 text-sm"
-        data-zeile={key}
-        data-art="fuehrungskraft-fehlt"
-      >
-        <span className="inline-flex rounded-full bg-credo-gelb/20 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-          {zeile.departmentName}
-        </span>
-        <span className="min-w-0 flex-1 text-amber-900">
+      <Zeile data-zeile={key} data-art="fuehrungskraft-fehlt" className="space-y-1.5">
+        <ZeilenKopf name={zeile.departmentName} pille={<Statuspille ton="wait">Keine Führungskraft</Statuspille>}>
+          {aufgabenText(zeile.aufgaben)}
+        </ZeilenKopf>
+        <ZeilenHinweis ton="wait" aktion={eintragenKnopf}>
           Keine Führungskraft hinterlegt – bitte im Tab Übersicht eintragen
-        </span>
-        <span className="text-xs text-amber-900/80">{aufgabenText(zeile.aufgaben)}</span>
-        {onFuehrungskraftEintragen && (
-          <button
-            type="button"
-            onClick={onFuehrungskraftEintragen}
-            className="text-xs font-semibold text-credo-blau underline-offset-2 hover:underline"
-          >
-            Eintragen
-          </button>
-        )}
+        </ZeilenHinweis>
         <WaechterHinweis anzeige={anzeige} />
-      </li>
+      </Zeile>
     );
   }
 
   // --- Sonderfall: uebersprungen (kein Link, Grund) ---
   if (!link && anzeige.status === "UEBERSPRUNGEN") {
     return (
-      <li
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-credo-gelb/40 bg-credo-gelb/10 px-3 py-2.5 text-sm text-amber-900"
-        data-zeile={key}
-        data-art="uebersprungen"
-      >
-        <span className="min-w-0 flex-1 break-words">
-          {zeile.departmentName} · {anzeige.text}
-        </span>
-        <span className="text-xs text-amber-900/80">{aufgabenText(zeile.aufgaben)}</span>
+      <Zeile data-zeile={key} data-art="uebersprungen" className="space-y-1.5">
+        <ZeilenKopf
+          name={zeile.departmentName}
+          pille={
+            <Statuspille ton="wait" data-status={anzeige.status}>
+              {anzeige.text}
+            </Statuspille>
+          }
+        >
+          {aufgabenText(zeile.aufgaben)}
+        </ZeilenKopf>
         <WaechterHinweis anzeige={anzeige} />
-      </li>
+      </Zeile>
     );
   }
 
-  const knopf =
-    "rounded-md border border-border px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50";
+  const mitKnoepfen = zeigeErinnern || zeigeErneut || zeigeNachtrag || zeigeKopieren || zeigeErneuern;
+  const sperre = gesperrt || laeuft !== null;
+  const mailKnopf = (aktion: AbteilungsAktion, text: string) => (
+    <Button
+      groesse="sm"
+      variante="secondary"
+      aria-disabled={sperre || undefined}
+      aria-describedby={gesperrt && sperrText ? sperrTextId : undefined}
+      laedt={laeuft === `${aktion}:${key}`}
+      onClick={() => onAktion(aktion, key)}
+    >
+      {laeuft === `${aktion}:${key}` ? "Wird gesendet …" : text}
+    </Button>
+  );
+  const menue: MenuePunkt[] = [
+    ...(zeigeKopieren ? [{ text: "Link kopieren", onWaehlen: () => void kopieren() }] : []),
+    ...(zeigeErneuern ? [{ text: "Link erneuern …", onWaehlen: onLinkErneuern, gesperrt: laeuft !== null }] : []),
+  ];
 
   return (
-    <li className="rounded-lg border border-border bg-muted/30 p-3" data-zeile={key}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="inline-flex rounded-full bg-credo-blau/10 px-2.5 py-0.5 text-[11px] font-semibold text-credo-blau">
-            {zeile.departmentName}
-          </span>
-          {zeile.email && (
-            <span className="break-all text-xs text-muted-foreground">
+    <Zeile data-zeile={key} className="space-y-1.5">
+      <ZeilenKopf
+        name={zeile.departmentName}
+        pille={
+          <Statuspille ton={ABTEILUNG_PILLE_TON[anzeige.farbe]} data-status={anzeige.status}>
+            {anzeige.text}
+          </Statuspille>
+        }
+      >
+        {zeile.email && (
+          <>
+            <span className="wrap-anywhere">
               {zeile.email}
               {zeile.istFuehrungskraft && zeile.fuehrungskraftName ? ` (${zeile.fuehrungskraftName})` : ""}
             </span>
-          )}
-          <span className="text-xs text-muted-foreground">
-            · {aufgabenText(zeile.aufgaben)}
-            {/* Die naechste Frist gehoert neben die Zahl: Ohne sie steht „3
-                Aufgaben" da, und wie eilig es ist, weiss nur die Abteilung. */}
-            {zeile.aufgaben.naechsteFaelligkeit
-              ? `, nächste fällig ${formatDatumDE(zeile.aufgaben.naechsteFaelligkeit)}`
-              : ""}
-          </span>
-          <span
-            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${PILL_FARBEN[anzeige.farbe]}`}
-            title={anzeige.status === "FEHLGESCHLAGEN" && anzeige.hinweis ? anzeige.hinweis : undefined}
-            data-status={anzeige.status}
-          >
-            {anzeige.text}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {zeigeErinnern && (
-            <button
-              type="button"
-              onClick={() => onAktion("erinnern", key)}
-              disabled={gesperrt || laeuft !== null}
-              title={sperrTitel}
-              className={knopf}
-            >
-              {laeuft === `erinnern:${key}` ? "Wird gesendet…" : "Erinnern"}
-            </button>
-          )}
-          {zeigeErneut && (
-            <button
-              type="button"
-              onClick={() => onAktion("erneut-senden", key)}
-              disabled={gesperrt || laeuft !== null}
-              title={sperrTitel}
-              className={knopf}
-            >
-              {laeuft === `erneut-senden:${key}` ? "Wird gesendet…" : "Erneut senden"}
-            </button>
-          )}
-          {zeigeNachtrag && (
-            <button
-              type="button"
-              onClick={() => onAktion("nachtrag", key)}
-              disabled={gesperrt || laeuft !== null}
-              title={sperrTitel}
-              className={knopf}
-            >
-              {laeuft === `nachtrag:${key}` ? "Wird gesendet…" : "Nachtrag senden"}
-            </button>
-          )}
-          {zeigeKopieren && (
-            <button type="button" onClick={kopieren} title={link?.url} className={knopf}>
-              {kopiert ? <span className="text-credo-gruen">Kopiert!</span> : "Link kopieren"}
-            </button>
-          )}
-          {zeigeErneuern && (
-            <div className="relative" ref={menueRef}>
-              <button
-                type="button"
-                onClick={() => setMenueOffen((o) => !o)}
-                aria-label={`Weitere Aktionen für ${zeile.departmentName}`}
-                aria-haspopup="menu"
-                aria-expanded={menueOffen}
-                disabled={laeuft !== null}
-                className={knopf}
-              >
-                {laeuft === `link-erneuern:${key}` ? "Wird gesendet…" : "…"}
-              </button>
-              {menueOffen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full z-20 mt-1 min-w-[160px] rounded-lg border border-border bg-card py-1 shadow-lg"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenueOffen(false);
-                      onLinkErneuern();
-                    }}
-                    className="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-muted"
-                  >
-                    Link erneuern…
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+            {" · "}
+          </>
+        )}
+        {aufgabenText(zeile.aufgaben)}
+        {/* Die naechste Frist gehoert neben die Zahl: Ohne sie steht „3
+            Aufgaben" da, und wie eilig es ist, weiss nur die Abteilung. */}
+        {zeile.aufgaben.naechsteFaelligkeit
+          ? `, nächste fällig ${formatDatumDE(zeile.aufgaben.naechsteFaelligkeit)}`
+          : ""}
+      </ZeilenKopf>
 
       {(anzeige.zusatz || quelleText) && (
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
+        <p className="text-xs text-ink-2" data-zeile="zusatz">
           {[quelleText, anzeige.zusatz].filter(Boolean).join(" · ")}
         </p>
       )}
 
       {anzeige.hinweis && (
-        <p
-          className={`mt-1.5 rounded-md px-2 py-1 text-xs ${
-            hinweisRot ? "bg-credo-rot/10 text-credo-rot" : "bg-credo-gelb/10 text-amber-900"
-          }`}
+        <ZeilenHinweis
+          ton={hinweisRot ? "critical" : "wait"}
           data-hinweis={hinweisRot ? "rot" : "gelb"}
+          aktion={
+            zeile.istFuehrungskraft && zeile.empfaenger.grund === "KEINE_FUEHRUNGSKRAFT" ? eintragenKnopf : undefined
+          }
         >
           {anzeige.hinweis}
-          {zeile.istFuehrungskraft &&
-            zeile.empfaenger.grund === "KEINE_FUEHRUNGSKRAFT" &&
-            onFuehrungskraftEintragen && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  onClick={onFuehrungskraftEintragen}
-                  className="font-semibold text-credo-blau underline-offset-2 hover:underline"
-                >
-                  Eintragen
-                </button>
-              </>
-            )}
-        </p>
+        </ZeilenHinweis>
       )}
 
       <NachtragHinweis nachtrag={zeile.nachtrag} />
-    </li>
+
+      {mitKnoepfen && (
+        <div className="flex flex-wrap items-center gap-2 pt-1" data-zeile="aktionen">
+          {zeigeErinnern && mailKnopf("erinnern", "Erinnern")}
+          {zeigeErneut && mailKnopf("erneut-senden", "Erneut senden")}
+          {zeigeNachtrag && mailKnopf("nachtrag", "Nachtrag senden")}
+          <Menue
+            punkte={menue}
+            groesse="sm"
+            ausrichtung="start"
+            label={`Weitere Aktionen für ${zeile.departmentName}`}
+            laedt={laeuft === `link-erneuern:${key}`}
+          />
+        </div>
+      )}
+      {sperrText && (
+        <p id={sperrTextId} className="text-xs text-ink-2" data-zeile="sperre">
+          {sperrText}
+        </p>
+      )}
+    </Zeile>
   );
 }
 
-// =============================================
-// Rueckfrage „Link erneuern"
-// =============================================
-
-function LinkErneuernDialog({
-  zeile,
-  onAbbrechen,
-  onBestaetigen,
-}: {
-  zeile: AbteilungsZeile;
-  onAbbrechen: () => void;
-  onBestaetigen: () => void;
-}) {
-  const abbrechenRef = useRef<HTMLButtonElement>(null);
-  // Der neue Link geht an die AKTUELL aufgeloeste Adresse (nach einer
-  // Adressaenderung nicht mehr an die des alten Links).
-  const adresse = zeile.empfaenger.email ?? zeile.email ?? "";
-
-  useEffect(() => {
-    abbrechenRef.current?.focus();
-    const taste = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onAbbrechen();
-    };
-    document.addEventListener("keydown", taste);
-    return () => document.removeEventListener("keydown", taste);
-  }, [onAbbrechen]);
-
+/** Name links, Zustand rechts, darunter eine Zeile in `ink-2` (Adresse, Aufgaben). */
+function ZeilenKopf({ name, pille, children }: { name: string; pille: ReactNode; children?: ReactNode }) {
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="link-erneuern-titel"
-      aria-describedby="link-erneuern-text"
-    >
-      <div className="w-full max-w-md rounded-xl bg-card p-5 shadow-2xl">
-        <h2 id="link-erneuern-titel" className="text-base font-bold text-foreground">
-          Link der {zeile.departmentName} erneuern?
-        </h2>
-        <p id="link-erneuern-text" className="mt-2 text-sm text-muted-foreground">
-          Der bisherige Link wird sofort ungültig. {zeile.departmentName} erhält eine neue E-Mail
-          mit neuem Link an {adresse}.
-        </p>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            ref={abbrechenRef}
-            type="button"
-            onClick={onAbbrechen}
-            className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
-          >
-            Abbrechen
-          </button>
-          <button
-            type="button"
-            onClick={onBestaetigen}
-            className="rounded-lg bg-credo-rot px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-credo-rot/90"
-          >
-            Link erneuern und senden
-          </button>
-        </div>
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium text-ink wrap-break-word">{name}</p>
+        {children && <p className="text-xs text-ink-2">{children}</p>}
       </div>
+      {pille}
     </div>
   );
 }

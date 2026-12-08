@@ -9,23 +9,23 @@
  * informiert — `absageStand` in src/lib/abteilungsaufgaben.ts).
  *
  *   - Solange eine informierte Stelle noch keine Absage hat (`moeglich`) und
- *     die Rolle handeln darf: Knopf „Stellen über die Absage informieren…“.
- *     Er oeffnet eine Rueckfrage (DialogRahmen); erst „Absage senden“ ruft die
- *     Aktion `absage`. Nie automatisch (E-A20, wie „Nachtrag senden“).
+ *     die Rolle handeln darf: Knopf „Stellen über die Absage informieren …“.
+ *     Er oeffnet eine Rueckfrage; erst „Absage senden“ ruft die Aktion
+ *     `absage`. Nie automatisch (E-A20, wie „Nachtrag senden“).
  *   - Danach (alle haben sie): nur die Zeile „Absage … gesendet“.
  *   - Immer (A4, G10): der Satz, dass HR Ausgegebenes nach der Ruecknahme in
  *     der Karte vermerkt (‚zurückgenommen‘) — die Absage-Mail nennt die
  *     Ausgaben der Stelle, Aufgaben dafuer gibt es nicht.
  *
  * Der Block rechnet nichts: Stellen, Datum und Moeglichkeit kommen fertig vom
- * Server, das Ergebnis der Aktion zeigt die Karte in ihrer Meldungsleiste.
- * Portal: Texte ohne Anrede. Eigene Datei, nur Farb-Tokens (Sperrklinke: neue
- * Oberflaeche Stand 0, die Karte bindet nur ein).
+ * Server, das Ergebnis der Aktion meldet die Seite als Toast. Portal: Texte
+ * ohne Anrede. Seit dem UX-Umbau (Feinplan Onboarding, Tag 7) eine Zeile der
+ * Karte mit den Bausteinen `Button` und `BestaetigungsDialog`.
  */
 
 import { useState } from "react";
-import { Ban } from "lucide-react";
-import { DialogRahmen } from "@/components/unterlagen/dialog-rahmen";
+import { Button } from "@/components/ui/button";
+import { BestaetigungsDialog } from "@/components/ui/dialog";
 import type { AbsageStand } from "@/lib/abteilungsaufgaben";
 import { formatDatumDE } from "@/lib/format";
 
@@ -44,20 +44,21 @@ export const ABSAGE_TEXTE = {
     datum
       ? `Absage an alle informierten Stellen gesendet (zuletzt am ${datum}).`
       : "Absage an alle informierten Stellen gesendet.",
-  knopf: "Stellen über die Absage informieren…",
+  knopf: "Stellen über die Absage informieren …",
   dialogTitel: "Stellen über die Absage informieren?",
   dialogSatz:
     "Jede Stelle erhält eine E-Mail ohne Link an die Adresse, an die sie informiert wurde. Sie nennt die Aufgaben, die die Stelle schon erledigt hat, und was sie laut Portal ausgegeben hat, damit Zugänge gelöscht und Ausgegebenes zurückgenommen werden kann.",
   dialogEinmal: "Jede Stelle erhält die Absage nur einmal.",
   empfaenger: "Empfänger",
   senden: (anzahl: number) => (anzahl === 1 ? "Absage senden" : `${anzahl} Absagen senden`),
+  sendet: "Wird gesendet …",
 } as const;
 
 export interface AbsageBlockProps {
   absage: AbsageStand;
   /** Darf die Rolle handeln (HR_EDIT_ROLES)? Sonst nur der Stand. */
   darfAktionen: boolean;
-  /** Laeuft gerade die Absage? Dann „Wird gesendet…“ im Dialog. */
+  /** Laeuft gerade die Absage? Dann „Wird gesendet …“ im Dialog. */
   sendet: boolean;
   /** Laeuft irgendeine Aktion der Karte? Dann ist der Knopf gesperrt. */
   gesperrt: boolean;
@@ -85,59 +86,56 @@ export function AbsageBlock({ absage, darfAktionen, sendet, gesperrt, onSenden, 
   };
 
   return (
-    <div
-      className="mb-3 space-y-2 rounded-lg border border-border bg-card px-3 py-2.5 text-xs text-muted-foreground"
-      data-block="absage"
-    >
-      <p className="flex items-center gap-1.5 font-semibold text-foreground">
-        <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-        {ABSAGE_TEXTE.titel}
-      </p>
+    <div className="space-y-2 text-xs text-ink-2" data-block="absage">
+      <p className="text-sm font-medium text-ink">{ABSAGE_TEXTE.titel}</p>
       {absage.moeglich ? (
         <>
           <p>{ABSAGE_TEXTE.satz}</p>
-          <p className="text-foreground" data-zeile="absage-offen">
+          <p className="text-ink" data-zeile="absage-offen">
             {ABSAGE_TEXTE.offen(absage.stellen)}
             {datum ? ` ${ABSAGE_TEXTE.zuletzt(datum)}` : ""}
           </p>
         </>
       ) : (
-        <p className="text-foreground" data-zeile="absage-gesendet">
+        <p className="text-ink" data-zeile="absage-gesendet">
           {ABSAGE_TEXTE.alleGesendet(datum)}
         </p>
       )}
       <p data-zeile="absage-rueckbau">{ABSAGE_TEXTE.rueckbau}</p>
       {zeigeKnopf && (
-        <button
-          type="button"
+        <Button
+          groesse="sm"
+          variante="secondary"
+          aria-disabled={gesperrt || undefined}
+          laedt={sendet}
           onClick={() => setDialogOffen(true)}
-          disabled={gesperrt}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-[11px] font-semibold text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {sendet ? "Wird gesendet…" : ABSAGE_TEXTE.knopf}
-        </button>
+          {sendet ? ABSAGE_TEXTE.sendet : ABSAGE_TEXTE.knopf}
+        </Button>
       )}
-      {dialogOffen && zeigeKnopf && (
-        <DialogRahmen
-          name="absage"
-          titel={ABSAGE_TEXTE.dialogTitel}
-          sendet={sendet}
-          fokusZiel={fokusZiel}
-          onAbbrechen={() => setDialogOffen(false)}
-          bestaetigen={{ text: ABSAGE_TEXTE.senden(absage.stellen.length), onClick: () => void senden(), farbe: "rot" }}
-        >
-          <p className="text-foreground">{ABSAGE_TEXTE.dialogSatz}</p>
-          <div>
-            <p className="mb-1 text-xs font-semibold text-muted-foreground">{ABSAGE_TEXTE.empfaenger}</p>
-            <ul className="list-disc space-y-0.5 pl-5 text-foreground" data-liste="absage-empfaenger">
-              {absage.stellen.map((name, i) => (
-                <li key={`${i}-${name}`}>{name}</li>
-              ))}
-            </ul>
-          </div>
-          <p className="text-xs text-muted-foreground">{ABSAGE_TEXTE.dialogEinmal}</p>
-        </DialogRahmen>
-      )}
+      <BestaetigungsDialog
+        offen={dialogOffen && zeigeKnopf}
+        name="absage"
+        titel={ABSAGE_TEXTE.dialogTitel}
+        bestaetigenText={ABSAGE_TEXTE.senden(absage.stellen.length)}
+        laeuftText={ABSAGE_TEXTE.sendet}
+        variante="critical"
+        gesperrt={sendet}
+        fokusZiel={fokusZiel}
+        onAbbrechen={() => setDialogOffen(false)}
+        onBestaetigen={() => void senden()}
+      >
+        <p>{ABSAGE_TEXTE.dialogSatz}</p>
+        <div>
+          <p className="mb-1 text-xs font-medium text-ink-2">{ABSAGE_TEXTE.empfaenger}</p>
+          <ul className="list-disc space-y-0.5 pl-5" data-liste="absage-empfaenger">
+            {absage.stellen.map((name, i) => (
+              <li key={`${i}-${name}`}>{name}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-ink-2">{ABSAGE_TEXTE.dialogEinmal}</p>
+      </BestaetigungsDialog>
     </div>
   );
 }

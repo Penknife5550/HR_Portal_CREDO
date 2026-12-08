@@ -51,7 +51,11 @@ import { SEITENTITEL_ID, Seitenkopf, type MenuePunkt } from "@/components/ui/sei
 import { Skelett } from "@/components/ui/skelett";
 import { Statuspille } from "@/components/ui/statuspille";
 import { toast } from "@/components/ui/toast";
-import { abteilungsAktionSenden, type AktionsMeldung } from "@/components/abteilungsaufgaben/abteilungen-karte";
+import {
+  abteilungsAktionSenden,
+  abteilungsMeldungMelden,
+  type AktionsMeldung,
+} from "@/components/abteilungsaufgaben/abteilungen-karte";
 import { AbschlussDialog, abschlussSenden } from "@/components/ausstattung/abschluss-dialog";
 import { ausgabenAktionSenden, ausstattungAktionSenden, type AusstattungAktionsAusgang } from "@/components/ausstattung/ausstattung-karte";
 import type { AusstattungAktionBody } from "@/components/ausstattung/ausstattung-dialoge";
@@ -356,7 +360,9 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
   const abteilungsAktion = async (aktion: AbteilungsAktion, departmentKey?: string) => {
     setAbteilungsMeldung(null);
     const meldung = await abteilungsAktionSenden(`/api/onboarding/${vorgangId}/abteilungen`, aktion, departmentKey);
-    setAbteilungsMeldung(meldung);
+    // Erfolg und Fehler als Toast; den Hinweis („Nicht informiert: …“) zeigt die Karte.
+    abteilungsMeldungMelden(meldung);
+    setAbteilungsMeldung(meldung.hinweis ? meldung : null);
     await laden();
   };
 

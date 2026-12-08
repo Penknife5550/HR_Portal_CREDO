@@ -15,6 +15,8 @@
  *     Screenreader (`aria-labelledby`). Vorgabe ist `h2`: Gruppen stehen direkt
  *     unter dem Seitentitel (`h1`). Liegt die Gruppe tiefer, `ebene` setzen —
  *     eine uebersprungene Ebene meldet axe als `heading-order`.
+ *   - `titelId` gibt der Ueberschrift eine feste Id und macht sie zum
+ *     Fokusziel (`tabIndex={-1}`) — fuer Dialoge, deren Ausloeser verschwinden kann.
  *   - Zwei Gruppen mit demselben Titel auf einer Seite sind zwei gleichnamige
  *     Bereiche; dann einen der Titel genauer fassen.
  *   - Beschriftungen in `ink-2`, nie `ink-3` (kein Textton). Gruppentitel nach
@@ -47,6 +49,12 @@ export interface GruppeProps extends Omit<HTMLAttributes<HTMLElement>, "title"> 
   aktion?: ReactNode;
   /** Ueberschriften-Ebene der Beschriftung (Vorgabe 2). */
   ebene?: 2 | 3 | 4;
+  /**
+   * Feste Id der Ueberschrift. Sie ist dann per Skript fokussierbar
+   * (`tabIndex={-1}`): Ersatzziel des Fokus, wenn ein Dialog schliesst und sein
+   * Ausloeser in der Gruppe verschwunden ist (`<Dialog fokusZiel={…}>`).
+   */
+  titelId?: string;
 }
 
 export function Gruppe({
@@ -54,12 +62,14 @@ export function Gruppe({
   beschreibung,
   aktion,
   ebene = 2,
+  titelId: festeTitelId,
   className,
   children,
   "aria-labelledby": benanntDurch,
   ...rest
 }: GruppeProps) {
-  const titelId = useId();
+  const eigeneId = useId();
+  const titelId = festeTitelId ?? eigeneId;
   const Ueberschrift = `h${ebene}` as "h2" | "h3" | "h4";
 
   return (
@@ -74,7 +84,8 @@ export function Gruppe({
             {titel && (
               <Ueberschrift
                 id={titelId}
-                className="font-heading text-2xs font-semibold uppercase tracking-label text-ink-2"
+                tabIndex={festeTitelId ? -1 : undefined}
+                className="rounded-sm font-heading text-2xs font-semibold uppercase tracking-label text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
               >
                 {titel}
               </Ueberschrift>

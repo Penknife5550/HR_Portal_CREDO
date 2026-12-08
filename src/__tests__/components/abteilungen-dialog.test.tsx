@@ -17,7 +17,7 @@
  *  2. „Was die Empfänger sehen" nennt die Zusatzfelder genau der Stellen, die
  *     sie bekommen (IT ja, Buchhaltung nein) — im Offboarding gar keine.
  *  3. Gelber Block „Nicht informiert werden" mit dem Grund des Servers.
- *  4. Knopf „n E-Mails senden", „Wird gesendet…", Abbrechen ohne Wirkung;
+ *  4. Knopf „n E-Mails senden", „Wird gesendet …", Abbrechen ohne Wirkung;
  *     Escape schliesst wie „Abbrechen" — waehrend des Versands nicht.
  *  5. Die Gueltigkeit im Einleitungssatz; bei verschiedenen Daten die
  *     frueheste als Untergrenze.
@@ -28,6 +28,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   AbteilungenDialog,
+  KEINE_EMPFAENGER,
   gueltigkeitsText,
   nichtInformierteZeilen,
 } from "@/components/abteilungsaufgaben/abteilungen-dialog";
@@ -179,10 +180,10 @@ describe("Was die Empfänger sehen", () => {
 // =============================================
 
 describe("Nicht informiert werden", () => {
-  it("gelber Block mit Name und Grund des Servers", () => {
+  it("eigener Abschnitt mit Name und Grund des Servers, Ton „wartet“ am Symbol", () => {
     zeige(daten());
     const b = document.querySelector('[data-block="nicht-informiert"]') as HTMLElement;
-    expect(b.className).toContain("credo-gelb");
+    expect(b.querySelector("svg")?.getAttribute("class")).toContain("text-wait");
     expect(b.textContent).toContain(
       "Facility Management – keine aktive Adresse hinterlegt (Einstellungen → Abteilungen)",
     );
@@ -251,12 +252,16 @@ describe("Knöpfe", () => {
     expect(screen.getByRole("button", { name: "1 E-Mail senden" })).not.toBeNull();
   });
 
-  it("während des Versands „Wird gesendet…“, beide Knöpfe gesperrt", () => {
-    zeige(daten(), { sendet: true });
-    const senden = screen.getByRole("button", { name: "Wird gesendet…" }) as HTMLButtonElement;
-    const abbrechen = screen.getByRole("button", { name: "Abbrechen" }) as HTMLButtonElement;
-    expect(senden.disabled).toBe(true);
-    expect(abbrechen.disabled).toBe(true);
+  it("während des Versands „Wird gesendet …“, beide Knöpfe gesperrt (fokussierbar, ohne Wirkung)", () => {
+    const { onAbbrechen, onSenden } = zeige(daten(), { sendet: true });
+    const senden = screen.getByRole("button", { name: "Wird gesendet …" });
+    const abbrechen = screen.getByRole("button", { name: "Abbrechen" });
+    expect(senden.getAttribute("aria-disabled")).toBe("true");
+    expect(abbrechen.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(senden);
+    fireEvent.click(abbrechen);
+    expect(onSenden).not.toHaveBeenCalled();
+    expect(onAbbrechen).not.toHaveBeenCalled();
   });
 
   it("„Abbrechen“ und Escape schließen, ohne zu senden", () => {
@@ -322,11 +327,17 @@ describe("Knöpfe", () => {
     expect(document.activeElement).toBe(senden);
   });
 
-  it("ohne Empfänger: Hinweis statt Versand, Knopf gesperrt", () => {
+  it("ohne Empfänger: Grund sichtbar unter dem Knopf, Knopf gesperrt", () => {
     const d = daten({ aufgaben: [{ id: "h1", title: "Akte anlegen", assigneeDepartment: "HR", isCompleted: false, dueDate: null }] });
-    zeige(d);
-    expect(dialogtext()).toContain("Es gibt keine Abteilung, die jetzt informiert werden kann.");
-    expect((screen.getByRole("button", { name: "0 E-Mails senden" }) as HTMLButtonElement).disabled).toBe(true);
+    const { onSenden } = zeige(d);
+    const grund = document.querySelector('[data-zeile="grund"]') as HTMLElement;
+    expect(grund.textContent).toBe(KEINE_EMPFAENGER);
+    expect(KEINE_EMPFAENGER).toBe("Es gibt keine Abteilung, die jetzt informiert werden kann.");
+    const senden = screen.getByRole("button", { name: "0 E-Mails senden" });
+    expect(senden.getAttribute("aria-disabled")).toBe("true");
+    expect(senden.getAttribute("aria-describedby")).toBe(grund.id);
+    fireEvent.click(senden);
+    expect(onSenden).not.toHaveBeenCalled();
   });
 });
 

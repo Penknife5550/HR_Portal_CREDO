@@ -15,6 +15,7 @@ import { Download, History, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BestaetigungsDialog, Dialog } from "@/components/ui/dialog";
 import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { Menue } from "@/components/ui/menue";
 import { Segment } from "@/components/ui/segment";
 import { Seitenkopf, SEITENTITEL_ID } from "@/components/ui/seitenkopf";
 import { Skelett } from "@/components/ui/skelett";
@@ -133,6 +134,34 @@ export function ToastMuster() {
       <Button onClick={() => toast.fehler("Speichern fehlgeschlagen. Bitte erneut versuchen.")}>Fehler</Button>
       <Button onClick={() => toast.hinweis("Die Liste wurde aktualisiert.")}>Hinweis</Button>
     </div>
+  );
+}
+
+/**
+ * Eine Listenzeile mit Knopf und eigenem „…"-Menue (wie die Stellen der
+ * Abteilungskarte): Der Name der Zeile steht im Namen des Menueknopfs.
+ */
+export function MenueMuster() {
+  return (
+    <Zeile className="flex flex-wrap items-center justify-between gap-4">
+      <span>
+        <span className="block font-semibold">IT-Abteilung</span>
+        <span className="block text-xs text-ink-2">it@beispiel.invalid · 3 Aufgaben, 1 offen</span>
+      </span>
+      <span className="flex items-center gap-2">
+        <Button groesse="sm" variante="secondary" onClick={() => toast.ok("Erinnerung gesendet.")}>
+          Erinnern
+        </Button>
+        <Menue
+          groesse="sm"
+          label="Weitere Aktionen für IT-Abteilung"
+          punkte={[
+            { text: "Link kopieren", onWaehlen: () => toast.ok("Link kopiert.") },
+            { text: "Link erneuern …", onWaehlen: () => toast.hinweis("Hier öffnete sich die Rückfrage.") },
+          ]}
+        />
+      </span>
+    </Zeile>
   );
 }
 

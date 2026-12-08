@@ -34,15 +34,16 @@
  * Hausmuster (ausgaben-dialoge.tsx, dialog-rahmen.tsx). Die Vorschau ist
  * gelesen ohne Sperre; der Server prueft beim Zuordnen alles erneut.
  *
- * Dazu der Hinweis `ZuordnungEmpfohlenHinweis` („Einstellung zuordnen, bevor
- * Sie die Abteilungen informieren“, G12) fuer die Abteilungskarte.
+ * Den Hinweis „Einstellung zuordnen, bevor Sie die Abteilungen informieren“
+ * (G12) zeichnet seit dem UX-Umbau die Abteilungskarte selbst, mit dem Knopf
+ * `ZUORDNEN_TEXTE.knopf` von hier.
  *
  * Portal: Texte ohne Anrede (die Meldungen des Servers bleiben, wie sie sind).
  * Nur Farb-Tokens und lucide-react (neue Datei, Stand 0 in der Sperrklinke).
  */
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Search, TriangleAlert } from "lucide-react";
+import { Search } from "lucide-react";
 import { DialogRahmen } from "@/components/unterlagen/dialog-rahmen";
 import {
   AUSGABE_GRENZEN,
@@ -226,41 +227,6 @@ export function zuordnenGrund(opts: {
   if (opts.vorschauLaedt) return ZUORDNEN_TEXTE.vorschauLaedt;
   if (opts.vorschauFehler) return opts.vorschauFehler;
   return opts.vorschau?.sperrGrund ?? null;
-}
-
-// =============================================
-// Hinweis fuer Abteilungskarte und Stepper (G12)
-// =============================================
-
-/**
- * „Einstellung zuordnen, bevor Sie die Abteilungen informieren“ samt Knopf –
- * solange keine Einstellung zugeordnet ist, der Austritt laeuft und ein
- * starker oder mittlerer Vorschlag vorliegt (`rueckgaben.zuordnungEmpfohlen`).
- * Sonst kaeme die Zuordnung zu spaet fuer den Arbeitsort (G12), und Ausgaben
- * blieben unbemerkt.
- */
-export function ZuordnungEmpfohlenHinweis({ onZuordnen, gesperrt = false }: { onZuordnen?: () => void; gesperrt?: boolean }) {
-  return (
-    <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-credo-gelb/50 bg-credo-gelb/10 px-3 py-2 text-xs text-foreground"
-      data-hinweis="zuordnung-empfohlen"
-    >
-      <span className="flex min-w-0 flex-1 items-start gap-2">
-        <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 break-words font-medium">{MELDUNGEN_AUSGABEN.ZUORDNUNG_EMPFOHLEN}</span>
-      </span>
-      {onZuordnen && (
-        <button
-          type="button"
-          onClick={onZuordnen}
-          disabled={gesperrt}
-          className="shrink-0 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {ZUORDNEN_TEXTE.knopf}
-        </button>
-      )}
-    </div>
-  );
 }
 
 // =============================================

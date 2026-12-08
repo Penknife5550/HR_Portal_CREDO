@@ -8,7 +8,7 @@ import { Gruppe, Zeile } from "@/components/ui/gruppe";
 import { Leerzustand } from "@/components/ui/leerzustand";
 import { STATUS_TOENE, Statuspille, type StatusTon } from "@/components/ui/statuspille";
 import { Textverweis } from "@/components/ui/textverweis";
-import { DialogMuster, LadeMuster, MusterKopf, SegmentMuster, ToastMuster } from "./dialog-muster";
+import { DialogMuster, LadeMuster, MenueMuster, MusterKopf, SegmentMuster, ToastMuster } from "./dialog-muster";
 import { OnboardingLeisteMuster } from "./prozessleiste-onboarding-muster";
 import { ProzessleisteMuster } from "./prozessleiste-muster";
 import { ReiterMuster } from "./reiter-muster";
@@ -280,6 +280,7 @@ export default async function UiMusterPage() {
               </span>
               <Statuspille ton="wait">Wartet auf Einstellungsmodalitäten der Führungskraft</Statuspille>
             </Zeile>
+            <MenueMuster />
           </Gruppe>
         </div>
       </main>
