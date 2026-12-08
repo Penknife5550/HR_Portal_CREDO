@@ -1366,7 +1366,7 @@ export function linkAnzeige(
       text: "Link abgelaufen",
       farbe: "rot",
       zusatz,
-      hinweis: "Mit „Link erneuern…“ einen neuen Link senden.",
+      hinweis: "Über „…“ und „Link erneuern …“ einen neuen Link senden.",
     };
   }
   if (alsDatum(link.firstOpenedAt)) {

@@ -2301,6 +2301,57 @@ Auf `ux-onboarding-abnahme` (Tag 3–5 mit PR #26 in `main`, `55da7b6`).
 - `npm run pruefen`: grün bis auf einen Zeitüberlauf in `checklisten-editor.test.tsx` im Gesamtlauf (Datei
   unberührt, einzeln 34/34 grün).
 
+### 08.12.2026 – Onboarding, Tag 7 (Karte „Aufgaben für Abteilungen“, beide Module)
+
+Auf `ux-onboarding-karten` (Tag 6 mit PR #27 in `main`, `7f495ae`). Aufteilung der Tage 7–9 (Feinplan,
+Punkt 8): Tag 7 Abteilungskarte und Dialog, Tag 8 Ausstattungskarte samt Ausgaben-Zeilen, Tag 9
+Offboarding-Abnahme in drei Breiten.
+- **Neuer Baustein `Menue`** (`src/components/ui/menue.tsx`), aus dem Seitenkopf herausgelöst (Regeln
+  unverändert, `MENUE_FARBEN` zieht mit, der Seitenkopf re-exportiert); neu `groesse`, `gesperrt` und
+  `ausrichtung` (`start`, wenn der Knopf links in der Zeile steht — sonst klappte das Menü über den
+  Kartenrand). Auf der Musterseite in „Gruppe als Liste“. **`Gruppe`** nimmt `titelId` (Fokusziel).
+- **Karte** `abteilungen-karte.tsx` neu gezeichnet: `Gruppe`/`Zeile`, `Statuspille` über
+  `ABTEILUNG_PILLE_TON`, Hinweise als `ZeilenHinweis` (Symbol je Ton, Text in `ink`), Leerzustand mit
+  Verweis auf die Checklisten-Vorlagen (nur Admin). Erinnern/Erneut senden/Nachtrag ohne Rückfrage, mit
+  Toast; „Link kopieren“ und „Link erneuern …“ ins „…“-Menü der Zeile (Kopieren meldet sich per Toast,
+  ohne Zwischenablage mit der Adresse zum Abschreiben). Sperrzeit als sichtbarer Text statt Tooltip, am
+  Knopf über `aria-describedby`; gesperrt heißt `aria-disabled`. Link erneuern und Absage als
+  `BestaetigungsDialog`, „Abteilungen informieren“ als `Dialog` (fester Fuß, Sperrgrund
+  `KEINE_EMPFAENGER`, während des Versands schließt nichts).
+- **Meldungen:** Erfolg und Fehler zeigt die Seite (Onboarding und Offboarding) als Toast
+  (`abteilungsMeldungMelden`); der gelbe Hinweis („Nicht informiert: …“) bleibt in der Karte mit
+  „Ausblenden“. `PILL_FARBEN`/`AktionsMeldungen` bleiben bis U10 für die Unterlagen-Karte.
+- Weggefallen: `ZuordnungEmpfohlenHinweis` (jetzt eine Zeile der Karte), ebenso die eigenen
+  Escape-Horcher des Dialogs. Der Satz des Servers bei abgelaufenem Link nennt jetzt das Menü
+  („Über „…“ und „Link erneuern …““).
+- Sperrklinke: zwei Dateien ohne Altmuster, Summen 137→135, 1276→1266, 26→24, 115→114.
+- Tests: Karte (88) und Dialog auf die neue Zeichnung umgestellt (Menü per Tastatur, Toasts als Spione,
+  `aria-disabled`, sichtbare Sperrzeit), neue Tests für `Menue` und `Gruppe titelId`.
+- **Bilder** (nur lesend, drei Breiten): Onboarding laufend (Wächter, Dialog) und abgesagt (Absage,
+  Menü) ohne Befund, bei 390 px kein waagerechtes Rollen. Das Offboarding hat in der
+  Entwicklungsdatenbank keinen Austritt mit Abteilungsaufgaben — seine Bilder kommen mit Testdaten an
+  Tag 9; bis dahin prüfen die Komponententests dieselbe Karte.
+- **Durchsicht** (Workflow, vier Blickwinkel — Verhalten, Barrierefreiheit, Bausteine, Tests —, jeder Befund
+  gegengeprüft, 18 Agenten): elf bestätigt (zwei doppelt), alle behoben —
+  - Fokus fiel auf `body`, wenn der Auslöser mit dem neuen Stand verschwand: nach dem letzten Informieren
+    (Dialog jetzt mit `fokusZiel` = Kartentitel), nach „Nachtrag senden“ (die Karte fängt den Fokus im
+    nächsten Takt auf) und bei „Ausblenden“ des Hinweises.
+  - „Link erneuern“ hatte keinen Ladezustand mehr: `Menue` bekommt `laedt` (Ladesymbol statt der Punkte);
+    während einer Aktion ist das Menü jeder Zeile gesperrt.
+  - Ein Fehler-Toast blieb neben dem Erfolg des zweiten Versuchs stehen: `abteilungsMeldungMelden` schließt
+    den letzten Fehler-Toast, bevor es meldet (wie früher die eine Leiste).
+  - Der Hinweis „Nicht informiert: …“ entstand mit seiner Live-Region und wurde oft nicht angesagt: eigene,
+    immer vorhandene `role="status"`-Region (nur für Screenreader).
+  - Kommentar zu `offen` im Dialog und Doku zu `PILL_FARBEN` (nutzt auch der Offboarding-Stepper)
+    berichtigt; Tests für `ausrichtung`, `laedt` und die Fokusregeln ergänzt.
+  Verworfen: drei Test-Befunde (Seitenlogik als Kopie im Test, Menü-Sperre ungetestet, Farbe des
+  Wächters nicht mehr geprüft — die Tonprüfung steht am `data-ton` bzw. an der Pille).
+- **Code-Review** (`/code-review`): keine Fehler, zwei Kleinigkeiten, beide behoben — „Link kopieren“ war
+  während jeder laufenden Aktion gesperrt (jetzt nur „Link erneuern …“); `ZeilenHinweis` stand außerhalb
+  von `ui/` und damit außerhalb des Kontrasttests: jetzt Baustein `src/components/ui/zeilen-hinweis.tsx`
+  mit `ZEILEN_HINWEIS_TOENE` (Kontrast- und Markup-Test, Musterseite bei den Hinweisen).
+- `npm run pruefen`: grün (8955 Tests).
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

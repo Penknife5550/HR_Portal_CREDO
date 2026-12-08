@@ -39,6 +39,7 @@ import { STATUS_TOENE, type StatusTon } from "@/components/ui/statuspille";
 import { TOAST_TOENE, type ToastTon } from "@/components/ui/toast";
 import { HINWEIS_TOENE, type HinweisTon } from "@/components/ui/hinweis";
 import { TEXTFELD_FARBEN } from "@/components/ui/textfeld";
+import { ZEILEN_HINWEIS_TOENE, type ZeilenHinweisTon } from "@/components/ui/zeilen-hinweis";
 
 /** Tokenname aus der ersten Klasse mit diesem Praefix (`bg-ok-soft` → `ok-soft`). */
 function farbeAus(
@@ -244,6 +245,26 @@ describe("Hinweis: jeder Ton aus HINWEIS_TOENE", () => {
       ),
     );
     expect(schwaechster).toBeLessThan(AA_TEXT);
+  });
+});
+
+describe("Zeilenhinweis: jeder Ton aus ZEILEN_HINWEIS_TOENE", () => {
+  const TOENE = Object.keys(ZEILEN_HINWEIS_TOENE) as ZeilenHinweisTon[];
+
+  it("drei Toene, keiner davon ok", () => {
+    expect(TOENE.sort()).toEqual(["critical", "info", "wait"]);
+  });
+
+  it.each(TOENE)("%s: Text auf Karte und Seitengrund erreicht AA", (ton) => {
+    const text = farbeAus(ZEILEN_HINWEIS_TOENE[ton].text, "text")!;
+    expect(text).not.toBeNull();
+    for (const flaeche of FLAECHEN) expect(kontrast(token(text), token(flaeche))).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  it.each(TOENE)("%s: das Symbol hebt sich von Karte und Seitengrund ab", (ton) => {
+    const symbol = farbeAus(ZEILEN_HINWEIS_TOENE[ton].farbe, "text")!;
+    expect(symbol).not.toBeNull();
+    for (const flaeche of FLAECHEN) expect(kontrast(token(symbol), token(flaeche))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
   });
 });
 

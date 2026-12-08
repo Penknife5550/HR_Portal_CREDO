@@ -452,6 +452,26 @@ describe("Gruppe und Zeile", () => {
     expect(getByRole("heading", { level: 3 }).textContent).toBe("Person");
   });
 
+  it("`titelId`: feste Id und Fokusziel (tabIndex -1); ohne sie nicht fokussierbar", () => {
+    const { getAllByRole } = render(
+      <>
+        <Gruppe titel="Aufgaben" titelId="karte-titel">
+          <Zeile>a</Zeile>
+        </Gruppe>
+        <Gruppe titel="Ohne">
+          <Zeile>b</Zeile>
+        </Gruppe>
+      </>,
+    );
+    const [mit, ohne] = getAllByRole("heading");
+    expect(mit.id).toBe("karte-titel");
+    expect(mit.getAttribute("tabindex")).toBe("-1");
+    expect(getAllByRole("region")[0].getAttribute("aria-labelledby")).toBe("karte-titel");
+    mit.focus();
+    expect(document.activeElement).toBe(mit);
+    expect(ohne.hasAttribute("tabindex")).toBe(false);
+  });
+
   it("zwei Gruppen bekommen verschiedene Kennungen", () => {
     const { getAllByRole } = render(
       <>

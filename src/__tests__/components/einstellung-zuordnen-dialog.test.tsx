@@ -28,7 +28,6 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import {
   EinstellungZuordnenDialog,
   ZUORDNEN_TEXTE,
-  ZuordnungEmpfohlenHinweis,
   auswahlUrl,
   einstellungAuswahlLaden,
   sucheStand,
@@ -484,16 +483,6 @@ describe("Laden und Hinweis für die Abteilungskarte", () => {
     await zeige({ laden });
     expect(within(dialog()).getAllByRole("alert")[0].textContent).toBe("Vorgang nicht gefunden");
     expect(zuordnenKnopf().disabled).toBe(true);
-  });
-
-  it("Hinweis „Einstellung zuordnen, bevor Sie die Abteilungen informieren“ mit Knopf", () => {
-    const zuordnen = jest.fn();
-    render(<ZuordnungEmpfohlenHinweis onZuordnen={zuordnen} />);
-    const hinweis = document.querySelector('[data-hinweis="zuordnung-empfohlen"]') as HTMLElement;
-    expect(hinweis.textContent).toContain(MELDUNGEN_AUSGABEN.ZUORDNUNG_EMPFOHLEN);
-    expect(MELDUNGEN_AUSGABEN.ZUORDNUNG_EMPFOHLEN).toBe("Einstellung zuordnen, bevor Sie die Abteilungen informieren");
-    fireEvent.click(within(hinweis).getByRole("button", { name: "Einstellung zuordnen …" }));
-    expect(zuordnen).toHaveBeenCalledTimes(1);
   });
 
   it("die Vorschau-Stücke kommen aus `ausgabeKurz` (ohne Adresse, mit Stelle)", () => {

@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Musterseite, die Hinweise: je Ton ein Beispiel aus dem Vertragsende, dazu
+ * Musterseite, die Hinweise: je Ton ein Beispiel aus dem Vertragsende, die
+ * Zeilenhinweise (je Ton einer aus der Abteilungskarte), dazu
  * einer, der erst nach einer Aktion erscheint und deshalb angesagt wird
  * (`ansagen`, nur bei `critical`).
  *
@@ -13,6 +14,7 @@ import { useState } from "react";
 import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hinweis } from "@/components/ui/hinweis";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
 
 export function HinweisMuster() {
   const [gescheitert, setGescheitert] = useState(false);
@@ -34,6 +36,19 @@ export function HinweisMuster() {
       >
         Zwei weitere Verträge an anderen Einrichtungen.
       </Hinweis>
+
+      <div className="space-y-2 rounded-xl bg-card px-4 py-3 ring-1 ring-hairline">
+        <p className="text-sm text-ink-2">
+          Zeilenhinweise stehen in einer Zeile, ohne Titel und ohne Fläche – den Ton trägt das Symbol.
+        </p>
+        <ZeilenHinweis ton="critical">Früheste Fälligkeit 24.07.2027 – Stelle noch nicht informiert</ZeilenHinweis>
+        <ZeilenHinweis ton="wait" aktion={<Button variante="ghost" groesse="sm" className="-my-1.5">Eintragen</Button>}>
+          Keine Führungskraft hinterlegt – bitte im Tab Übersicht eintragen
+        </ZeilenHinweis>
+        <ZeilenHinweis ton="info">
+          Nach der Information geändert: „Dienst-Laptop/PC bereitstellen“ hinzugefügt.
+        </ZeilenHinweis>
+      </div>
 
       <div className="space-y-3 rounded-xl bg-card px-4 py-3 ring-1 ring-hairline">
         <p className="text-sm text-ink-2">
