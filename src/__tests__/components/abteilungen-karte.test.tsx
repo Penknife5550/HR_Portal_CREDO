@@ -294,6 +294,24 @@ describe("Hauptknopf", () => {
     expect(knopf(/Abteilungen informieren/)).toBeNull();
   });
 
+  it("meldet `onAktion` `false` (nichts gesendet, Seite gesperrt), bleibt der Dialog offen", async () => {
+    const onAktion = jest.fn(async () => false);
+    karte(daten(), { onAktion });
+    await act(async () => {
+      fireEvent.click(knopf("Abteilungen informieren …")!);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "2 E-Mails senden" }));
+    });
+    expect(onAktion).toHaveBeenCalledWith("informieren", undefined);
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+    // Ein zweiter Versuch geht.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "2 E-Mails senden" }));
+    });
+    expect(onAktion).toHaveBeenCalledTimes(2);
+  });
+
   it("öffnet den Dialog und schickt „informieren“ erst nach der Bestätigung", async () => {
     let fertig!: () => void;
     const onAktion = jest.fn(() => new Promise<void>((r) => (fertig = r)));

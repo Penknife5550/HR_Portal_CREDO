@@ -70,6 +70,14 @@ describe("onboardingHinweise", () => {
     expect(titel(NT, NI)).toBe("Aufgaben bald fällig – Stellen noch nicht informiert oder Nachtrag offen");
   });
 
+  it("Wächter vor einem weiteren Hinweis der Zeile: Nachtrag bleibt Nachtrag, ein Schlusspunkt", () => {
+    // abteilungsZeilenBauen: „<Wächter> · <Hinweis>“ — etwa nach gescheitertem Versand (Durchsicht Tag 10).
+    const NT = "Früheste Fälligkeit 24.01.2027 – Nachtrag noch nicht gesendet · Letzte E-Mail nicht zugestellt (SMTP).";
+    const h = onboardingHinweise(stand("REVIEWED", [zeile("IT", ROT(NT))]));
+    expect(h[0].titel).toBe("Aufgaben bald fällig – ein Nachtrag ist noch nicht gesendet");
+    expect(h[0].text).toBe(`IT: ${NT}`);
+  });
+
   it("Nachtrag offen → info; eine Stelle im Wächter steht nur dort", () => {
     const nachtrag = { anzahl: 2, text: "Nach der Information geändert: …" };
     const h = onboardingHinweise(

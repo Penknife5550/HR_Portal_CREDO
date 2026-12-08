@@ -844,6 +844,13 @@ describe("Hinweise an Stellen (E-A14, F20)", () => {
     ]);
   });
 
+  it("hat der Aufrufer nichts gesendet und selbst gemeldet (`gesperrt`), meldet die Karte nichts dazu", async () => {
+    karte(uebersicht(), { ausgang: { ok: false, status: null, meldung: "Bitte kurz warten.", gesperrt: true } });
+    await klick(knopf(hinweisEl("IT"), /^Zur Kenntnis genommen/));
+    expect(toastFehler).not.toHaveBeenCalled();
+    expect(toastOk).not.toHaveBeenCalled();
+  });
+
   it("„Zur Kenntnis genommen“ sendet ohne Dialog; ein Fehler steht als Meldung in der Karte", async () => {
     const { onAktion } = karte(uebersicht(), { ausgang: { ok: false, status: 409, meldung: MELDUNGEN.KARTE_VERSAND_LAEUFT } });
     await klick(knopf(hinweisEl("IT"), /^Zur Kenntnis genommen/));

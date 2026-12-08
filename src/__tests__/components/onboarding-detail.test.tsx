@@ -51,20 +51,30 @@ jest.mock("@/app/(portal)/vorgaenge/onboarding/[id]/reiter-fragebogen", () => ({
   ReiterFragebogen: () => <h2>Attrappe Fragebogen</h2>,
 }));
 jest.mock("@/app/(portal)/vorgaenge/onboarding/[id]/reiter-dokumente", () => ({
-  TabDocuments: () => <h2>Attrappe Dokumente</h2>,
+  TabDocuments: () => <h3>Attrappe Dokumente</h3>,
 }));
 jest.mock("@/app/(portal)/vorgaenge/onboarding/[id]/reiter-checkliste", () => ({
   ReiterCheckliste: ({
     abteilungenDialogOffen,
     editingNoteId,
     setEditingNoteId,
+    darfAbteilungsAktionen,
+    darfAusstattungBearbeiten,
+    onAbteilungsAktion,
   }: {
     abteilungenDialogOffen: boolean;
     editingNoteId: string | null;
     setEditingNoteId: (id: string | null) => void;
+    darfAbteilungsAktionen: boolean;
+    darfAusstattungBearbeiten: boolean;
+    onAbteilungsAktion: (aktion: string, departmentKey?: string) => Promise<unknown>;
   }) => (
     <div>
       <h2>Attrappe Checkliste</h2>
+      <p data-karten-recht={`${darfAbteilungsAktionen}/${darfAusstattungBearbeiten}`} />
+      <button type="button" onClick={() => void onAbteilungsAktion("erinnern", "IT")}>
+        Karte: Erinnern
+      </button>
       {abteilungenDialogOffen && <p>Dialog Abteilungen offen</p>}
       <button type="button" onClick={() => setEditingNoteId("c1")}>
         Notiz öffnen
@@ -176,6 +186,8 @@ type Antwort = { status: number; body: unknown };
 const server = {
   vorgang: vorgang(),
   ladeAntwort: null as Antwort | null,
+  /** Haelt das Laden des Vorgangs an, bis das Versprechen erfuellt ist. */
+  ladeSperre: null as Promise<void> | null,
   antworten: new Map<string, Antwort>(),
   aufrufe: [] as { url: string; method: string; body?: string }[],
 };
@@ -187,6 +199,7 @@ const fetchVorher = global.fetch;
 beforeEach(() => {
   server.vorgang = vorgang();
   server.ladeAntwort = null;
+  server.ladeSperre = null;
   server.antworten = new Map();
   server.aufrufe = [];
   toastOk.mockReset();
@@ -196,6 +209,7 @@ beforeEach(() => {
     const url = String(eingabe);
     const method = init?.method ?? "GET";
     server.aufrufe.push({ url, method, body: typeof init?.body === "string" ? init.body : undefined });
+    if (method === "GET" && url === VORGANG_URL && server.ladeSperre) await server.ladeSperre;
     const antwort =
       method === "GET" && url === VORGANG_URL
         ? (server.ladeAntwort ?? { status: 200, body: server.vorgang })
@@ -299,6 +313,11 @@ describe("Kopf und Reiter", () => {
     expect(reiterGewaehlt()).toBe(name);
   });
 
+  it("Reiter Dokumente: eine h2 vor den h3 der Karten (heading-order)", async () => {
+    await seite({}, { tab: "dokumente" });
+    expect(screen.getByRole("heading", { level: 2, name: "Dokumente" })).toHaveClass("sr-only");
+  });
+
   it("ein Reiterwechsel schreibt den deutschen Namen in die Adresse", async () => {
     await seite();
     klick(screen.getByRole("tab", { name: "Modalitäten" }));
@@ -317,6 +336,26 @@ describe("Kopf und Reiter", () => {
       AKTION_TEXT["csv-export"],
       "JSON exportieren",
     ]);
+  });
+
+  it("„JSON exportieren“ lädt eine Datei (`<a download>`), statt die Antwort als Seite zu öffnen", async () => {
+    const geklickt: { href: string; download: string }[] = [];
+    const klickVorher = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      geklickt.push({ href: this.getAttribute("href") ?? "", download: this.getAttribute("download") ?? "fehlt" });
+    };
+    try {
+      await seite({}, { rechte: onboardingRechte("EINRICHTUNGSLEITUNG") });
+      await menueOeffnen();
+      const punkt = screen.getByRole("menuitem", { name: "JSON exportieren" });
+      expect(punkt.tagName).not.toBe("A");
+      fireEvent.click(punkt);
+      await waitFor(() => expect(geklickt).toHaveLength(1));
+      expect(geklickt[0]).toEqual({ href: `/api/onboarding/${ID}/export?format=json`, download: "" });
+      expect(document.querySelector("a[download]")).toBeNull();
+    } finally {
+      HTMLAnchorElement.prototype.click = klickVorher;
+    }
   });
 
   it("ohne Bearbeitungsrecht: Links kopieren bleibt (wie auf der alten Seite)", async () => {
@@ -568,6 +607,36 @@ describe("Dialoge senden denselben Aufruf wie `onboardingAufruf`", () => {
     await seite(BEREIT, { rechte: onboardingRechte("HR_SACHBEARBEITER") });
     expect(handlungenInJetztDran()).not.toContain(AKTION_TEXT.pruefen);
     expect(jetztDran()).toHaveTextContent(NUR_LEITUNG_SATZ);
+  });
+
+  it("Karten der Checkliste: gesperrt, solange der neue Stand lädt, und ohne aktuellen Stand nur lesend", async () => {
+    await seite(BEREIT);
+    const toastHinweis = toast.hinweis as jest.Mock;
+    toastHinweis.mockClear();
+    await ausloesen({ knopf: AKTION_TEXT.pruefen });
+    const dialog = await screen.findByRole("alertdialog", { name: "Angaben geprüft?" });
+    const aufruf = onboardingAufruf("pruefen", ID);
+    server.antworten.set(`${aufruf.method} ${aufruf.url}`, { status: 200, body: {} });
+    let freigeben = () => {};
+    server.ladeSperre = new Promise<void>((r) => (freigeben = r));
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Als geprüft markieren" }));
+    });
+    klick(screen.getByRole("tab", { name: /^Checkliste/ }));
+    const vorher = schreibAufrufe().length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Karte: Erinnern" }));
+    });
+    expect(toastHinweis).toHaveBeenCalledWith("Bitte kurz warten – der neue Stand wird geladen.");
+    expect(schreibAufrufe().length).toBe(vorher);
+
+    // Scheitert das Laden, sind die Karten nur noch lesend (wie Knöpfe und Menü).
+    server.ladeAntwort = { status: 500, body: { error: "Serverfehler" } };
+    await act(async () => {
+      freigeben();
+    });
+    await screen.findByRole("button", { name: "Neu laden" });
+    expect(document.querySelector("[data-karten-recht]")).toHaveAttribute("data-karten-recht", "false/false");
   });
 
   it("„Abteilungen informieren …“ wechselt in die Checkliste und öffnet dort den Dialog", async () => {

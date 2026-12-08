@@ -878,18 +878,18 @@ describe("Prozessleiste: Kompaktzeile", () => {
     expect(kompakt(container)).toBeNull();
   });
 
-  it("verschwindet sie mit dem Fokus auf ihrem Knopf, geht der Fokus auf den Knopf in „Jetzt dran“", () => {
+  it("verschwindet sie mit dem Fokus auf ihrem Knopf, geht der Fokus auf den Knopf in „Jetzt dran“", async () => {
     const io = beobachterNachbauen();
     const { container } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} klebend />);
     io.rollen(false, -10);
     within(kompakt(container)!).getByRole("button").focus();
-    io.rollen(true, 40);
+    await act(async () => io.rollen(true, 40));
     expect(kompakt(container)).toBeNull();
     const haupt = within(container.querySelector<HTMLElement>("[data-jetzt-dran]")!).getByRole("button");
     expect(document.activeElement).toBe(haupt);
   });
 
-  it("… und ohne Knopf in „Jetzt dran“ auf die Leiste selbst, nie auf body", () => {
+  it("… und ohne Knopf in „Jetzt dran“ auf die Leiste selbst, nie auf body", async () => {
     const io = beobachterNachbauen();
     const { container } = render(
       <>
@@ -902,8 +902,28 @@ describe("Prozessleiste: Kompaktzeile", () => {
     // Knopf in „Jetzt dran" der Leiste entfernen, damit nur die Leiste bleibt.
     container.querySelector("[data-jetzt-dran] button")!.remove();
     within(kompakt(container)!).getByRole("button").focus();
-    io.rollen(true, 40);
+    await act(async () => io.rollen(true, 40));
     expect(document.activeElement).toBe(leiste);
+  });
+
+  it.each([
+    ["ausserhalb des Bildes: der Fokus rollt sie hinein", { top: -400, bottom: -100 }, false],
+    ["im Bild: der Fokus rollt nicht", { top: 10, bottom: 300 }, true],
+  ])("endet der Ablauf mit dem Fokus in der Zeile, geht er auf die Leiste – %s", async (_n, lage, ohneRollen) => {
+    const io = beobachterNachbauen();
+    const { container, rerender } = render(<Prozessleiste stand={LAEUFT} aktion={HAUPT} klebend />);
+    const leiste = container.querySelector<HTMLElement>("[data-prozessleiste]")!;
+    leiste.getBoundingClientRect = () => ({ ...lage, left: 0, right: 0, width: 0, height: lage.bottom - lage.top, x: 0, y: lage.top, toJSON: () => ({}) }) as DOMRect;
+    const fokus = jest.spyOn(leiste, "focus");
+    io.rollen(false, -10);
+    within(kompakt(container)!).getByRole("button").focus();
+    // Abschluss aus der Kompaktzeile: neuer Stand ohne „Jetzt dran“ (Durchsicht Tag 10).
+    await act(async () => {
+      rerender(<Prozessleiste stand={ABGESCHLOSSEN} klebend />);
+    });
+    expect(kompakt(container)).toBeNull();
+    expect(document.activeElement).toBe(leiste);
+    expect(fokus).toHaveBeenLastCalledWith({ preventScroll: ohneRollen });
   });
 
   it("ohne `klebend` ist die Leiste kein Fokusziel", () => {

@@ -65,8 +65,22 @@ export function aufzaehlung(namen: readonly string[]): string {
 /** Der Wächter-Text endet auf diesen Satz, wenn die Stelle informiert ist und nur der Nachtrag fehlt (`waechterHinweis`). */
 const NACHTRAG_OFFEN = "Nachtrag noch nicht gesendet";
 
+/**
+ * Der Wächter steht VOR einem weiteren Hinweis der Zeile
+ * (`abteilungsZeilenBauen`: „<Wächter> · <Hinweis>“, etwa „Letzte E-Mail nicht
+ * zugestellt …“) — gezählt wird deshalb nur der Teil vor dem ersten „ · “.
+ */
+function nurWaechter(text: string): string {
+  return text.split(" · ")[0];
+}
+
+/** Ein Satz mit genau einem Schlusspunkt (manche Hinweise der Zeile enden schon auf einen). */
+function alsSatz(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
 function waechterTitel(texte: string[]): string {
-  const nachtrag = texte.filter((t) => t.endsWith(NACHTRAG_OFFEN)).length;
+  const nachtrag = texte.filter((t) => nurWaechter(t).endsWith(NACHTRAG_OFFEN)).length;
   const n = texte.length;
   if (nachtrag === 0) {
     return n === 1
@@ -110,7 +124,7 @@ export function onboardingHinweise(stand: OnboardingHinweisStand): OnboardingHin
       // Der Wächter meldet beides: nicht informiert und Nachtrag offen — der
       // Titel sagt nur, was für ALLE Zeilen stimmt; der Text je Stelle, welches.
       titel: waechterTitel(waechter.map((z) => z.anzeige.hinweis ?? "")),
-      text: waechter.map((z) => `${z.departmentName}: ${z.anzeige.hinweis}.`).join(" "),
+      text: waechter.map((z) => alsSatz(`${z.departmentName}: ${z.anzeige.hinweis}`)).join(" "),
       reiter: "checkliste",
     });
   }

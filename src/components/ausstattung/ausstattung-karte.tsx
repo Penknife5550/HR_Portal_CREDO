@@ -154,6 +154,12 @@ export interface AusstattungAktionsAusgang {
   /** HTTP-Status; `null` bei einem Netzfehler (dann hat der Server nichts getan). */
   status: number | null;
   meldung: string;
+  /**
+   * Der Aufrufer hat nichts gesendet und den Grund schon selbst gemeldet (etwa
+   * „Bitte kurz warten“, solange die Seite neu lädt): Die Karte meldet nichts
+   * dazu, ein offener Dialog bleibt ohne Fehler offen.
+   */
+  gesperrt?: boolean;
 }
 
 /**
@@ -510,7 +516,9 @@ export function AusstattungKarte({ uebersicht, darfBearbeiten = false, onAktion,
     setFehler(null);
     try {
       const ausgang = await aufruf();
-      if (ausgang.ok) {
+      if (ausgang.gesperrt) {
+        // gemeldet hat der Aufrufer
+      } else if (ausgang.ok) {
         setDialog(null);
         ausstattungMeldungMelden("ok", ausgang.meldung);
       } else if (imDialog) {

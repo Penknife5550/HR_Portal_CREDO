@@ -39,7 +39,12 @@ import { AusstattungKarte, type AusstattungAktionsAusgang } from "@/components/a
 import type { AusstattungAktionBody } from "@/components/ausstattung/ausstattung-dialoge";
 import type { AusgabenAktionBody } from "@/components/ausgaben/ausgaben-dialoge";
 import { AufgabeZusatz, EntfaelltHaken, istEntfallen } from "@/components/ausstattung/aufgabe-zusatz";
-import { bemerkungJeAufgabe, checklistFortschritt, type AusstattungsUebersicht } from "@/lib/ausstattung";
+import {
+  AUSSTATTUNG_KATEGORIE,
+  bemerkungJeAufgabe,
+  checklistFortschritt,
+  type AusstattungsUebersicht,
+} from "@/lib/ausstattung";
 import { formatDatumDE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ChecklistItemData } from "./typen";
@@ -154,6 +159,12 @@ export function ReiterCheckliste({
     gruppen.set(item.category, liste);
   }
 
+  // Die Aufgaben aus „Ausstattung & Zugänge“ stehen in einer gleichnamigen
+  // Kategorie; neben der Karte gleichen Titels hiesse die Seite zweimal
+  // „Ausstattung & Zugänge, Bereich“ (axe `landmark-unique`, Durchsicht Tag 10).
+  const kategorieTitel = (kategorie: string) =>
+    ausstattung && kategorie === AUSSTATTUNG_KATEGORIE ? `Aufgaben: ${kategorie}` : kategorie;
+
   function notizUmschalten(item: ChecklistItemData) {
     if (editingNoteId === item.id) {
       setEditingNoteId(null);
@@ -230,7 +241,7 @@ export function ReiterCheckliste({
       )}
 
       {[...gruppen.entries()].map(([kategorie, items]) => (
-        <Gruppe key={kategorie} titel={kategorie} ebene={3}>
+        <Gruppe key={kategorie} titel={kategorieTitel(kategorie)} ebene={3}>
           {items.map((item) => {
             const name = item.assignee ? abteilungsName(item.assignee) : null;
             const entfaellt = istEntfallen(item);

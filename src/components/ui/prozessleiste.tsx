@@ -547,9 +547,23 @@ export function Prozessleiste({
   const kompakt = gerollt && jetztDran ? jetztDran : null;
   const lage = useWaagerechteLage(leisteRef, kompakt !== null);
   const fokusInDieLeiste = useCallback(() => {
-    const leiste = leisteRef.current;
-    const ziel = leiste?.querySelector<HTMLElement>("[data-jetzt-dran] button, [data-jetzt-dran] a[href]") ?? leiste;
-    ziel?.focus({ preventScroll: true });
+    // Erst nach dem Commit suchen: Verschwindet die Zeile mit einem neuen Stand
+    // (etwa nach „Abschließen" aus der Zeile), steht beim Aufraeumen noch der
+    // ALTE Knopf in „Jetzt dran" — der Fokus fiele mit ihm auf body
+    // (Durchsicht Tag 10). Hat ihn inzwischen jemand anderes gesetzt, bleibt er.
+    queueMicrotask(() => {
+      const aktiv = document.activeElement;
+      if (aktiv && aktiv !== document.body) return;
+      const leiste = leisteRef.current;
+      if (!leiste?.isConnected) return;
+      const ziel = leiste.querySelector<HTMLElement>("[data-jetzt-dran] button, [data-jetzt-dran] a[href]") ?? leiste;
+      // Liegt das Ziel ausserhalb des Bildes (die Zeile stand ja, weil die
+      // Leiste oben hinausgerollt war), rollt der Fokus es ins Bild — sonst
+      // laege er unsichtbar (WCAG 2.4.7). Im Bild: nicht rollen.
+      const r = ziel.getBoundingClientRect();
+      const imBild = r.bottom > 0 && r.top < window.innerHeight;
+      ziel.focus({ preventScroll: imBild });
+    });
   }, []);
   const parallel = parallelAktiv(stand);
   // Ohne aktiven Schritt waere die Kurzform das Wort fuer das Ende — das steht
