@@ -1092,9 +1092,12 @@ export function RueckgabenKarte({
         </p>
       ))}
 
-      {/* Tabelle (Mockup 6.8): eine Zeile je Stueck. */}
+      {/* Tabelle (Mockup 6.8): eine Zeile je Stueck. `relative` am Rollrahmen:
+          Die unsichtbaren Bezuege der Knoepfe (`MitBezug`, sr-only = absolut)
+          hingen sonst am Seitenrand statt in diesem Rahmen und verbreiterten
+          die Seite am Handy (Abnahme Offboarding, Tag 9). */}
       {r.zeilen.length > 0 ? (
-        <div className="mt-4 overflow-x-auto rounded-lg border border-border">
+        <div className="relative mt-4 overflow-x-auto rounded-lg border border-border" data-rahmen="rueckgaben-tabelle">
           <table className="w-full text-sm">
             <caption className="sr-only">{RUECKGABEN_KARTE_TEXTE.tabelle}</caption>
             <thead>
