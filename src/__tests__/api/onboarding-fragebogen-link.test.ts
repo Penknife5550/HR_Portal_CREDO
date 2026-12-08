@@ -227,6 +227,18 @@ describe("Mail", () => {
     });
   });
 
+  it("scheitert der Merker nach dem Versand: trotzdem 201 mit Versandergebnis, kein 500", async () => {
+    const fehler = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.onboardingProcess.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockRejectedValueOnce(Object.assign(new Error("Verbindung weg"), { code: "P1001" }));
+    const res = await aufrufen();
+    expect(res.status).toBe(201);
+    expect((await res.json()).data.mailVersand).toBe("SENT");
+    expect(fehler).toHaveBeenCalledWith(expect.stringContaining("[fragebogen-link]"), "ob1", "P1001");
+    fehler.mockRestore();
+  });
+
   it("ein Fehlschlag der Mail rollt nichts zurück", async () => {
     mockWebhook.mockResolvedValue({ status: "FAILED" });
     const res = await aufrufen();

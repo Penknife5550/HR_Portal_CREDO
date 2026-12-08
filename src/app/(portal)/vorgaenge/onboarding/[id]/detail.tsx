@@ -99,6 +99,19 @@ import {
 /** Text, wenn die Route keinen eigenen Fehler nennt oder gar nicht antwortet. */
 const LADEFEHLER_ERSATZ = "Verbindungsfehler.";
 
+/** Laedt eine Adresse als Datei herunter, ohne die Seite zu verlassen (wie `<a download>` der alten Seite). */
+function alsDateiLaden(url: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/** Meldung, wenn eine Karte handeln will, während die Seite noch den neuen Stand lädt. */
+const BITTE_WARTEN = "Bitte kurz warten – der neue Stand wird geladen.";
+
 /** Handlungen, die nichts ändern — sie bleiben auch `beschaeftigt` frei. */
 const NUR_VERWEIS: readonly OnboardingAktion[] = ["zur-checkliste", "csv-export"];
 
@@ -166,6 +179,7 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
   const [neuLaedt, setNeuLaedt] = useState(false);
   const [ladeStand, setLadeStand] = useState(0);
   const ladeNr = useRef(0);
+  const juengstesLaden = useRef<{ nr: number; fertig: Promise<void> } | null>(null);
   const fokusPruefen = useRef(false);
 
   // Rueckfrage „Vorgang abschließen?“ (E-A19): `offen` = Liste aus der 409.
@@ -199,10 +213,24 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
     kopierenGesperrt.current = Boolean(ladeFehler) || beschaeftigt;
   });
 
-  const laden = useCallback(async () => {
+  const laden = useCallback(() => {
     const nr = ++ladeNr.current;
-    const ergebnis = await vorgangLaden(vorgangId);
-    if (nr !== ladeNr.current) return;
+    const dieses: Promise<void> = (async () => {
+      const ergebnis = await vorgangLaden(vorgangId);
+      if (nr !== ladeNr.current) {
+        // Verworfen: Erfuellt wird erst mit dem juengeren Laden — sonst gaebe
+        // `bisZumStand` die Knoepfe auf dem alten Stand frei (Durchsicht Tag 10).
+        const neuer = juengstesLaden.current;
+        if (neuer && neuer.nr !== nr) await neuer.fertig;
+        return;
+      }
+      anwenden(ergebnis);
+    })();
+    juengstesLaden.current = { nr, fertig: dieses };
+    return dieses;
+  }, [vorgangId]);
+
+  function anwenden(ergebnis: Awaited<ReturnType<typeof vorgangLaden>>) {
     setLadeStand((n) => n + 1);
     if (ergebnis.ok) {
       setData(ergebnis.vorgang);
@@ -211,7 +239,7 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
       return;
     }
     setLadeFehler(ergebnis.fehler);
-  }, [vorgangId]);
+  }
 
   useEffect(() => {
     void laden();
@@ -357,22 +385,35 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
     }
   };
 
-  const abteilungsAktion = async (aktion: AbteilungsAktion, departmentKey?: string) => {
+  // Die Karten sind geteilt (auch Offboarding) und kennen die Sperre der Seite
+  // nicht: Ihre Aktionen pruefen sie hier, wie `dialogOeffnen` (Durchsicht Tag 10).
+  const kartenAktionGesperrt = () => {
+    if (!handelnGesperrt.current) return false;
+    toast.hinweis(BITTE_WARTEN);
+    return true;
+  };
+
+  // `false` = nichts gesendet: Die Karte laesst ihren Dialog dann offen.
+  const abteilungsAktion = async (aktion: AbteilungsAktion, departmentKey?: string): Promise<boolean> => {
+    if (kartenAktionGesperrt()) return false;
     setAbteilungsMeldung(null);
     const meldung = await abteilungsAktionSenden(`/api/onboarding/${vorgangId}/abteilungen`, aktion, departmentKey);
     // Erfolg und Fehler als Toast; den Hinweis („Nicht informiert: …“) zeigt die Karte.
     abteilungsMeldungMelden(meldung);
     setAbteilungsMeldung(meldung.hinweis ? meldung : null);
     await laden();
+    return true;
   };
 
   const ausstattungAktion = async (body: AusstattungAktionBody): Promise<AusstattungAktionsAusgang> => {
+    if (kartenAktionGesperrt()) return { ok: false, status: null, meldung: BITTE_WARTEN, gesperrt: true };
     const ausgang = await ausstattungAktionSenden(vorgangId, body);
     if (ausgang.status !== null) await laden();
     return ausgang;
   };
 
   const ausgabenAktion = async (body: AusgabenAktionBody): Promise<AusstattungAktionsAusgang> => {
+    if (kartenAktionGesperrt()) return { ok: false, status: null, meldung: BITTE_WARTEN, gesperrt: true };
     const ausgang = await ausgabenAktionSenden(vorgangId, body);
     if (ausgang.status !== null) await laden();
     return ausgang;
@@ -528,10 +569,13 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
     gesperrt: beschaeftigt && !NUR_VERWEIS.includes(aktion),
   }));
   if (rechte.exportieren) {
-    // JSON wie der Knopf der alten Seite; neben „CSV für LOGA“, vor dem Absagen.
+    // JSON wie der Knopf der alten Seite (`<a download>`): als Datei, nie als
+    // Verweis — `next/link` holte die Antwort ohne `Content-Disposition` und
+    // zeigte das JSON samt IBAN, SV-Nummer und Steuer-ID als Seite an
+    // (Durchsicht Tag 10). Neben „CSV für LOGA“, vor dem Absagen.
     const json: MenuePunkt = {
       text: "JSON exportieren",
-      href: `/api/onboarding/${encodeURIComponent(vorgangId)}/export?format=json`,
+      onWaehlen: () => alsDateiLaden(`/api/onboarding/${encodeURIComponent(vorgangId)}/export?format=json`),
     };
     const absagen = menue.findIndex((p) => p.kritisch);
     menue.splice(absagen === -1 ? menue.length : absagen, 0, json);
@@ -646,6 +690,8 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
             <ReiterModalitaeten data={vorgang} onZurCheckliste={() => reiterWechseln("checkliste")} />
           </ReiterInhalt>
           <ReiterInhalt wert="dokumente">
+            {/* Wie bei Checkliste und E-Mails: Die Karten bringen h3 mit (Durchsicht Tag 10). */}
+            <h2 className="sr-only">Dokumente</h2>
             <TabDocuments
               data={vorgang}
               onboardingId={vorgangId}
@@ -681,7 +727,7 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
               checklistFehler={checklistFehler}
               abteilungen={vorgang.abteilungen}
               fuehrungskraft={vorgang.fuehrungskraft}
-              darfAbteilungsAktionen={darfBearbeiten}
+              darfAbteilungsAktionen={handlungenFrei}
               istAdmin={rechte.pruefenUndAbschliessen}
               onAbteilungsAktion={abteilungsAktion}
               abteilungsMeldung={abteilungsMeldung}
@@ -689,7 +735,7 @@ export function OnboardingDetailAnsicht({ vorgangId, rechte }: OnboardingDetailA
               abteilungenDialogOffen={abteilungenDialogOffen}
               setAbteilungenDialogOffen={setAbteilungenDialogOffen}
               ausstattung={vorgang.ausstattung}
-              darfAusstattungBearbeiten={darfBearbeiten}
+              darfAusstattungBearbeiten={handlungenFrei}
               onAusstattungAktion={ausstattungAktion}
               onAusgabenAktion={ausgabenAktion}
             />

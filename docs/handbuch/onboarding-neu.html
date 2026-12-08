@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CREDO HR-Portal – Onboarding: Was ist neu?</title>
+<style>
+  :root {
+    --grau-hell: #DADADA;
+    --grau-dunkel: #575756;
+    --gelb: #FBC900;
+    --gruen: #6BAA24;
+    --rot: #E2001A;
+    --blau: #009AC6;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #e5e5e5;
+    --bg-soft: #f5f5f5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Montserrat", "Arial", "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    line-height: 1.65;
+    margin: 0;
+    background: #ffffff;
+    font-size: 17px;
+  }
+  .seite { max-width: 920px; margin: 0 auto; padding: 0 1.4rem 4rem; }
+  .credo-linie { display: flex; height: 6px; width: 100%; }
+  .credo-linie .l-grau  { flex: 1;      background-color: var(--grau-hell); }
+  .credo-linie .l-gelb  { flex: 0 0 8%; background-color: var(--gelb); }
+  .credo-linie .l-gruen { flex: 0 0 8%; background-color: var(--gruen); }
+  .credo-linie .l-rot   { flex: 0 0 8%; background-color: var(--rot); }
+  .credo-linie .l-blau  { flex: 0 0 8%; background-color: var(--blau); }
+  header.titel { padding: 3rem 1.4rem 1.5rem; max-width: 920px; margin: 0 auto; }
+  .logo-wort { font-size: 2.6rem; font-weight: 800; letter-spacing: 0.18em; color: var(--grau-dunkel); margin: 0; }
+  .logo-sub { font-size: 1.2rem; color: var(--grau-dunkel); margin: 0.2rem 0 0; font-weight: 600; }
+  header.titel h1 { margin: 1.6rem 0 0.4rem; font-size: 2.1rem; }
+  .untertitel { color: var(--muted); font-size: 1.05rem; margin-top: 0; }
+  h1, h2, h3 { color: var(--grau-dunkel); line-height: 1.25; }
+  h2 { font-size: 1.55rem; border-left: 7px solid var(--grau-hell); padding-left: 0.7rem; margin-top: 3rem; }
+  h3 { font-size: 1.2rem; margin-top: 2rem; }
+  ol, ul { padding-left: 1.5rem; }
+  li { margin: 0.45rem 0; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.7rem; border-bottom: 1px solid var(--border); }
+  th { background: var(--bg-soft); color: var(--grau-dunkel); }
+  .hinweis { padding: 0.85rem 1.1rem; margin: 1.1rem 0; border-left: 5px solid var(--blau); background: var(--bg-soft); border-radius: 0 6px 6px 0; }
+  figure { margin: 1.4rem 0; }
+  figure img { width: 100%; border: 1px solid var(--border); border-radius: 6px; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 0.4rem; }
+  .knopf { display: inline-block; padding: 0 0.45rem; border: 1px solid var(--grau-hell); border-radius: 5px; background: var(--bg-soft); font-size: 0.92em; white-space: nowrap; }
+  .klein { color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="credo-linie" aria-hidden="true"><span class="l-grau"></span><span class="l-gelb"></span><span class="l-gruen"></span><span class="l-rot"></span><span class="l-blau"></span></div>
+
+<header class="titel">
+  <p class="logo-wort">CREDO</p>
+  <p class="logo-sub">HR-Portal</p>
+  <h1>Onboarding: Was ist neu?</h1>
+  <p class="untertitel">Die Seite eines Einstellungsvorgangs sieht seit Dezember 2026 so aus wie beim Vertragsende. Hier steht, wo Sie was finden – und was gleich bleibt.</p>
+</header>
+
+<main class="seite">
+
+<div class="hinweis">
+  <strong>Kurz gesagt:</strong> Die Arbeit ist dieselbe, nur aufgeräumt. Oben steht jetzt immer,
+  <strong>wer gerade dran ist</strong> – HR, die neue Person, die Führungskraft oder beide – und
+  <strong>was als Nächstes zu tun ist</strong>, mit genau dem Knopf, den Sie dafür brauchen. Alles Weitere
+  liegt im Menü <span class="knopf">…</span> oben rechts. Die bisherige Ansicht gibt es nicht mehr.
+</div>
+
+<h2>Vorher und nachher</h2>
+
+<figure>
+  <img src="screenshots/onboarding-detail.png" alt="Bisherige Ansicht eines Einstellungsvorgangs: Nummer und Statusfelder oben, Reiter, darunter ein großer Kasten mit dem aktuellen Schritt und eine Liste der kommenden Schritte.">
+  <figcaption>Bisher: Der aktuelle Schritt stand als großer Kasten im Reiter „Übersicht“, die übrigen Schritte als Liste darunter. Liefen Fragebogen und Modalitäten gleichzeitig, war das schwer zu sehen.</figcaption>
+</figure>
+
+<figure>
+  <img src="screenshots/onboarding-neu.jpg" alt="Neue Ansicht eines Einstellungsvorgangs: Name als Überschrift mit einer Statusmarke, darunter eine Leiste mit sechs Schritten, eine Klammer unter Fragebogen und Modalitäten mit dem Satz „Schritte 2 und 3 laufen parallel“, der Bereich „Jetzt dran“ mit einem Knopf, darunter die Reiter.">
+  <figcaption>Neu: Oben der Name mit einer Statusmarke, darunter die Schrittleiste mit „Jetzt dran“, dann die Reiter. (Beispielvorgang mit erfundenen Daten.)</figcaption>
+</figure>
+
+<h2>So lesen Sie die neue Seite – von oben nach unten</h2>
+
+<ol>
+  <li><strong>Kopf.</strong> Der Name der Person ist die Überschrift. Daneben steht <em>eine</em> Statusmarke,
+    zum Beispiel „Wartet auf Person und Führungskraft“, „Bereit zur Prüfung“ oder „Geprüft · Checkliste offen“.
+    Ein abgesagter Vorgang heißt jetzt „Abgesagt“ (bisher „Abgelaufen“). Darunter stehen Einrichtung und
+    Vorgangsnummer. Ganz oben führt der Pfad <em>Vorgänge › Onboarding</em> zurück zur Liste.</li>
+  <li><strong>Schrittleiste.</strong> Sechs Schritte: Einladung, Fragebogen, Modalitäten, Prüfen, Checkliste
+    und Abschluss. Unter jedem Schritt steht, wer zuständig ist, und beim Fragebogen und den Modalitäten,
+    wie weit sie ausgefüllt sind (zum Beispiel „2/9“).
+    <ul>
+      <li>Haken = erledigt</li>
+      <li>Nummer mit Rahmen und fetter Schrift = gerade dran</li>
+      <li>graue Nummer = kommt noch</li>
+      <li><strong>Fragebogen und Modalitäten laufen nebeneinander.</strong> Sind beide offen, verbindet sie eine
+        Klammer mit dem Satz „Schritte 2 und 3 laufen parallel, in beliebiger Reihenfolge“. Es ist egal,
+        wer zuerst fertig ist.</li>
+    </ul>
+    Ein Klick auf einen Schritt öffnet den passenden Reiter.</li>
+  <li><strong>„Jetzt dran“.</strong> Der wichtigste Teil. Hier steht in einem Satz, was als Nächstes zu tun ist,
+    bei wem und – sobald der Dienstbeginn naht – bis wann. Daneben der passende Knopf, etwa
+    <span class="knopf">Modalitäten-Link senden …</span>, <span class="knopf">Als geprüft markieren …</span> oder
+    <span class="knopf">Abteilungen informieren …</span>. Wartet der Vorgang auf andere, steht dort zum Beispiel
+    „Wartet auf den Fragebogen“ – ohne Knopf.</li>
+  <li><strong>Die Leiste bleibt sichtbar.</strong> Wenn Sie in einem langen Reiter nach unten rollen, erscheint oben
+    eine schmale Zeile mit den Schritten, „Jetzt dran“ und dem Knopf. So müssen Sie für den nächsten Schritt nicht
+    zurückrollen.</li>
+  <li><strong>Hinweise.</strong> Wichtiges steht über allen Reitern, zum Beispiel: eine laufende Nachforderung von
+    Unterlagen, eine Stelle, die kurz vor dem Dienstbeginn noch nicht informiert ist, eine geänderte Ausstattung,
+    die die Stelle noch nicht kennt, oder ein abgesagter Vorgang, von dem die informierten Stellen noch nichts wissen.</li>
+  <li><strong>Reiter.</strong> Übersicht, Fragebogen, Modalitäten, Dokumente, Checkliste und E-Mails. Zwei heißen
+    jetzt kürzer: „Fragebogen-Daten“ ist <strong>„Fragebogen“</strong>, „Vorgesetzter“ ist <strong>„Modalitäten“</strong>.
+    Der gewählte Reiter steht in der Adresse – ein Lesezeichen oder ein Link aus einer Mail öffnet genau diesen Reiter.</li>
+  <li><strong>Menü <span class="knopf">…</span> oben rechts.</strong> Alles, was nicht der nächste Schritt ist:
+    etwa <span class="knopf">Fragebogen-Link kopieren</span>, <span class="knopf">Neuen Fragebogen-Link senden …</span>,
+    <span class="knopf">Modalitäten-Link kopieren</span>, <span class="knopf">Vorgang abschließen …</span>,
+    <span class="knopf">CSV für LOGA</span>, <span class="knopf">JSON exportieren</span> und
+    <span class="knopf">Vorgang als abgesagt markieren …</span>. Welche Punkte dort stehen, hängt vom Stand des
+    Vorgangs und von Ihrer Rolle ab.</li>
+</ol>
+
+<h2>Wo finde ich …?</h2>
+
+<table>
+  <thead>
+    <tr><th>Aufgabe</th><th>Bisher</th><th>Jetzt</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Fragebogen-Link kopieren</td><td>Knopf im Kasten „Personalfragebogen“ bzw. Karte „Links“</td><td>Menü <span class="knopf">…</span> › <span class="knopf">Fragebogen-Link kopieren</span></td></tr>
+    <tr><td>Neuen Fragebogen-Link senden (Link abgelaufen oder Mail nicht angekommen)</td><td><em>gab es nicht</em></td><td>bei abgelaufenem Link <span class="knopf">Neuen Fragebogen-Link senden …</span> in „Jetzt dran“, sonst im Menü <span class="knopf">…</span>. Der bisherige Link gilt danach nicht mehr; Eingaben der Person bleiben erhalten.</td></tr>
+    <tr><td>Modalitäten-Link an die Führungskraft senden</td><td>„Vorgesetzten-Link erstellen“ im Kasten des Schritts oder Karte „Vorgesetzten-Link“</td><td><span class="knopf">Modalitäten-Link senden …</span> in „Jetzt dran“ bzw. im Menü <span class="knopf">…</span></td></tr>
+    <tr><td>Modalitäten-Link an eine andere Adresse senden</td><td>Karte „Vorgesetzten-Link“</td><td>Übersicht › Gruppe „Führungskraft“ › <span class="knopf">An andere Adresse senden …</span></td></tr>
+    <tr><td>Abgelaufenen Modalitäten-Link erneuern</td><td>„Neuen Link erzeugen“ in der Karte</td><td><span class="knopf">Neuen Modalitäten-Link senden …</span> in „Jetzt dran“</td></tr>
+    <tr><td>Arbeitsort ändern</td><td>Feld in der Übersicht</td><td>Übersicht › Gruppe „Person“ › Zeile „Arbeitsort“ › <span class="knopf">Ändern …</span> (nur, solange noch kein Modalitäten-Link erzeugt und der Vorgang nicht geprüft ist)</td></tr>
+    <tr><td>Angaben aus dem Fragebogen ansehen oder korrigieren</td><td>Reiter „Fragebogen-Daten“ › „Daten bearbeiten“</td><td>Reiter „Fragebogen“ › <span class="knopf">Daten bearbeiten …</span></td></tr>
+    <tr><td>Modalitäten der Führungskraft ansehen</td><td>Reiter „Vorgesetzter“</td><td>Reiter „Modalitäten“</td></tr>
+    <tr><td>Als geprüft markieren</td><td>Knopf im Kasten „Daten prüfen“</td><td><span class="knopf">Als geprüft markieren …</span> in „Jetzt dran“ (nur Personalleitung und Administration)</td></tr>
+    <tr><td>Abteilungen informieren</td><td>Knopf im Schritt „Checkliste“ oder Karte im Reiter Checkliste</td><td><span class="knopf">Abteilungen informieren …</span> in „Jetzt dran“ bzw. im Menü <span class="knopf">…</span>; Erinnern, erneut senden und Link erneuern weiter in der Karte „Aufgaben für Abteilungen“ im Reiter Checkliste</td></tr>
+    <tr><td>Vorgang abschließen</td><td>Knopf im Kasten „Abschluss“</td><td><span class="knopf">Vorgang abschließen …</span> in „Jetzt dran“ oder im Menü <span class="knopf">…</span> (nur Personalleitung und Administration)</td></tr>
+    <tr><td>Einstellung absagen (die Person fängt nicht an)</td><td><em>gab es auf der Seite nicht</em></td><td>Menü <span class="knopf">…</span> › <span class="knopf">Vorgang als abgesagt markieren …</span></td></tr>
+    <tr><td>Export für LOGA (CSV) oder als JSON</td><td>Knöpfe im Kasten „Abschluss“</td><td>Menü <span class="knopf">…</span> › <span class="knopf">CSV für LOGA</span> bzw. <span class="knopf">JSON exportieren</span></td></tr>
+    <tr><td>Notizen</td><td>Reiter „Übersicht“</td><td>unverändert Reiter „Übersicht“, Gruppe „Notizen“</td></tr>
+    <tr><td>Unterlagen nachfordern, Dokumentenpaket, individuelle E-Mail</td><td>Reiter „Dokumente“</td><td>unverändert Reiter „Dokumente“</td></tr>
+    <tr><td>Versendete E-Mails ansehen</td><td>Reiter „E-Mails“</td><td>unverändert Reiter „E-Mails“</td></tr>
+  </tbody>
+</table>
+
+<h2>Was neu dazukommt</h2>
+<ul>
+  <li><strong>Wer dran ist, steht immer da.</strong> Auch wenn Fragebogen und Modalitäten gleichzeitig offen sind:
+    „Wartet auf Person und Führungskraft“. Ist ein Link abgelaufen, sagt die Seite das offen, und HR ist dran.</li>
+  <li><strong>Neuer Fragebogen-Link.</strong> Ist der Link der Person abgelaufen oder die Mail verloren gegangen,
+    schicken Sie selbst einen neuen. Was die Person schon eingetragen hat, bleibt.</li>
+  <li><strong>Absagen.</strong> Fängt eine Person nicht an, markieren Sie den Vorgang als abgesagt. Schon informierte
+    Stellen können Sie danach in der Karte „Aufgaben für Abteilungen“ benachrichtigen.</li>
+  <li><strong>Vier Augen bei Prüfen und Abschließen.</strong> „Als geprüft markieren“ und „Vorgang abschließen“ dürfen
+    nur Personalleitung und Administration. Die Sachbearbeitung sieht in „Jetzt dran“ den Satz
+    „Prüfen und Abschließen: Personalleitung“.</li>
+  <li><strong>Rückfrage vor jeder wichtigen Handlung.</strong> Knöpfe mit „…“ am Ende öffnen erst einen Dialog. Er sagt,
+    was passiert, und der Knopf darin heißt wie die Handlung – nicht „OK“.</li>
+  <li><strong>Kein doppelter Klick.</strong> Nach einer Handlung sind die Knöpfe kurz gesperrt, bis der neue Stand
+    geladen ist. So geht zum Beispiel kein Link zweimal hinaus.</li>
+  <li><strong>Aufgeräumte Karten im Reiter Checkliste.</strong> „Aufgaben für Abteilungen“ und „Ausstattung &amp; Zugänge“
+    zeigen je Stelle eine Zeile mit einer Statusmarke. Seltene Handlungen wie <span class="knopf">Link kopieren</span> und
+    <span class="knopf">Link erneuern …</span> liegen im Menü <span class="knopf">…</span> der Zeile. Die Karte
+    „Aufgaben für Abteilungen“ sieht im Offboarding genauso aus.</li>
+</ul>
+
+<h2>Was gleich bleibt</h2>
+<ul>
+  <li>Der Ablauf, die Mails an Person, Führungskraft und Abteilungen und die Formulare hinter den Links ändern sich nicht.</li>
+  <li>Dokumente, Nachforderung von Unterlagen, Dokumentenpaket, individuelle E-Mail und Checkliste stehen in denselben Reitern.</li>
+  <li>Alte Lesezeichen und Links aus Mails funktionieren weiter, auch mit den alten Reiternamen.</li>
+  <li>Was Sie sehen und tun dürfen, hängt wie bisher von Ihrer Rolle ab. Wer nicht bearbeiten darf, sieht keine Knöpfe zum Senden, Prüfen, Abschließen oder Absagen; Links kopieren, exportieren und Checklistenpunkte abhaken gehen je nach Rolle wie bisher.</li>
+  <li>Die übrigen Teile des Offboardings (Kopf, Übersicht, Reiter „Rückgaben“) bekommen ihr neues Aussehen später.</li>
+</ul>
+
+<p class="klein">Fragen oder Ideen zur Seite? Bitte an die Personalbuchhaltung. Stand: Dezember 2026.</p>
+
+</main>
+<div class="credo-linie" aria-hidden="true"><span class="l-grau"></span><span class="l-gelb"></span><span class="l-gruen"></span><span class="l-rot"></span><span class="l-blau"></span></div>
+</body>
+</html>

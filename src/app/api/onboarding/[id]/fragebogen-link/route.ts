@@ -30,7 +30,8 @@
  *     faellig ist (eingeladen vor mehr als 7 Tagen, letzte Erinnerung aelter
  *     als 7 Tage); verlassen darf sich HR darauf nicht. Bedingt auf den neuen
  *     Token: Ein noch neuerer Link gewinnt (der Lauf setzt seinen Merker
- *     ebenso bedingt auf den gelesenen Token).
+ *     ebenso bedingt auf den gelesenen Token). Scheitert der Merker, wird das
+ *     nur geloggt; die Antwort bleibt 201 (Mail und neuer Link sind schon da).
  *   - Status bleibt unberuehrt (die Spur aendert sich nicht), Protokoll im
  *     selben Commit, ohne Token.
  *   - MAIL NACH DEM COMMIT ueber `triggerWebhooks` — derselbe Weg wie beim
@@ -52,6 +53,7 @@ import { generateToken, getTokenExpiryDate } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { canAccessProcess, HR_EDIT_ROLES } from "@/lib/permissions";
 import { triggerWebhooks } from "@/lib/webhooks";
+import { fehlerKennung } from "@/lib/fehler-kennung";
 import { darfMitarbeiterSchreiben, HR_STATUS } from "@/lib/onboarding-spuren";
 import {
   einladungMailFelder,
@@ -136,11 +138,18 @@ export const POST = apiHandler(
       ),
     );
 
+    // Der Merker hilft nur dem Erinnerungslauf. Scheitert er, ist der Link
+    // trotzdem neu und die Mail hinaus: kein 500 (HR klickte sonst erneut und
+    // entwertete den Link der angekommenen Mail) — nur die Kennung loggen.
     if (mail?.status === "SENT" || mail?.status === "SKIPPED") {
-      await prisma.onboardingProcess.updateMany({
-        where: { id, token },
-        data: { lastEmployeeReminderAt: jetzt },
-      });
+      try {
+        await prisma.onboardingProcess.updateMany({
+          where: { id, token },
+          data: { lastEmployeeReminderAt: jetzt },
+        });
+      } catch (error) {
+        console.error("[fragebogen-link] Merker nach dem Versand nicht gesetzt:", id, fehlerKennung(error));
+      }
     }
 
     return NextResponse.json(

@@ -2445,6 +2445,51 @@ zu Punkt 8 und ist zurückgestellt.
   nur die Abteilungskarte samt Protokollzeile).
 - `npm run pruefen`: grün (8960 Tests).
 
+### 08.12.2026 – Onboarding, Tag 10 (Durchsicht, Handbuch, Probe)
+
+Auf `ux-onboarding-abschluss` (Tag 9 mit PR #30 in `main`, `af574de`). Durchsicht des ganzen Pakets seit dem
+letzten Deploy (`a625732..af574de`, 99 Dateien) per Workflow aus sieben Blickwinkeln (Aufrufe alt gegen neu,
+Adapter, Routen und Sicherheit, Seite, geteilte Karten, Bausteine, Doku), jeder Befund von einem eigenen
+Agenten gegengeprüft (19 Agenten): 12 gemeldet, 9 bestätigt (alle niedrig), 3 verworfen. Behoben:
+1. **Titel des Fristhinweises** (`onboarding-hinweise.ts`): Eine informierte Stelle mit offenem Nachtrag hieß
+   „weiß noch nicht Bescheid“, sobald ihre Zeile einen zweiten Hinweis trug (der Wächter steht VOR ihm,
+   gezählt wird jetzt nur der Teil vor „ · “); dazu kein doppelter Schlusspunkt mehr.
+2. **Neuer Fragebogen-Link** (Route): Scheiterte der Merker `lastEmployeeReminderAt` nach dem Versand, kam
+   500 — obwohl Token gewechselt und Mail hinaus. Jetzt nur geloggt, Antwort 201.
+3. **Karten im Reiter Checkliste:** Sie bekommen `handlungenFrei` (ohne aktuellen Stand nur lesend), ihre
+   Aktionen prüfen die Sperre der Seite (Hinweis „Bitte kurz warten – der neue Stand wird geladen.“;
+   Ausstattung mit neuem Ausgang `gesperrt`, damit die Karte nicht zusätzlich einen Fehler meldet), und ein
+   verworfenes Laden erfüllt sich erst mit dem jüngeren — `bisZumStand` gab die Knöpfe sonst auf dem alten
+   Stand frei.
+4. **„JSON exportieren“** war ein `next/link` auf die API und öffnete das JSON samt IBAN, SV-Nummer und
+   Steuer-ID als Seite; jetzt wie früher ein Download (`<a download>`), Route unverändert.
+5. **Doppelter Bereich „Ausstattung & Zugänge“** (Karte und Kategorie): die Kategorie heißt neben der Karte
+   „Aufgaben: Ausstattung & Zugänge“ (axe `landmark-unique`).
+6. **Reiter Dokumente** ohne h2 (h1 → h3): `sr-only`-h2 wie bei Checkliste und E-Mails.
+7. **Fokus nach „Abschließen“ aus der Kompaktzeile:** Die Leiste sucht ihr Fokusziel jetzt erst nach dem
+   Commit (`queueMicrotask`) — vorher fand das Aufräumen noch den ALTEN Knopf in „Jetzt dran“, der Fokus fiel
+   mit ihm auf `body` (zeigte erst der Test). Liegt das Ziel außerhalb des Bildes, rollt der Fokus es hinein.
+8. und 9. **CLAUDE.md** beschrieb noch die alte Seite (Karte „Vorgesetzten-Link“, `SchrittAktionen`,
+   `aktionenAuchKommend`, Stepper im Onboarding, Fortschritt in der Karte) und den abgelaufenen
+   Fragebogen-Link als „ohne Handlung“ — umgeschrieben.
+
+Verworfen: Modalitäten-Link meldet ohne Versandstatus „gesendet“ (Altverhalten, nur jetzt sichtbar);
+angefangene Notiz geht beim Reiterwechsel verloren (Reiter hängen bewusst aus, wie beim Vertragsende); die
+verwaiste Option `aktionenAuchKommend` am Stepper (bleibt bis U4 Offboarding, Feinplan Abschnitt 4).
+Die Korrekturen selbst noch einmal gegengeprüft (7 Agenten): 3 bestätigt und behoben — die doppelte Meldung
+bei gesperrten Ausstattungsaktionen (daraus der Ausgang `gesperrt`) und zwei Sätze im Handbuch (Arbeitsort
+gesperrt ab „Link erzeugt“ bzw. „geprüft“; was Rollen ohne Bearbeitungsrecht noch können).
+Danach `/code-review` (5 Meldungen): behoben, dass „Abteilungen informieren“ bei gesperrter Seite den Dialog
+schloss, ohne zu senden (die Karte bekommt `false` zurück und lässt den Dialog offen). Nicht übernommen:
+JSON-Export speichert eine Fehlerseite (so schon der alte Knopf `<a download>`), Haken und Notiz während des
+Ladens (der Reiter sperrt sie über `gesperrt`), rote Zeile ohne Wächter (`hinweisTon: "rot"` setzt nur der
+Wächter), Fokus beim Aushängen der ganzen Leiste (die Seite hängt sie nie aus, sie behält den alten Stand).
+- **Handbuch** `docs/handbuch/onboarding-neu.html` (Muster Vertragsende: von oben nach unten, „Wo finde ich
+  …?“ alt → neu, neu, gleich), Bild der neuen Ansicht aus der Abnahme (T03, erfundene Daten), eingetragen in
+  `docs/README.md`.
+- Probe durch den Auftraggeber (F1): freigegeben am 08.12.2026. `npm run pruefen`: grün (8970 Tests),
+  `npm run build`: grün. Damit ist das Paket deploybar; der Ablaufplan nach Feinplan Abschnitt 8 steht noch aus.
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

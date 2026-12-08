@@ -408,12 +408,14 @@ export function AbteilungenKarte({
   // lesen sich aber verschieden („abgelaufen" bzw. „wurde abgebrochen").
   const abgebrochenEff = abgebrochen || abteilungen.vorgangAbgebrochen;
 
-  const ausfuehren = async (aktion: AbteilungsAktion, departmentKey?: string) => {
-    if (laeuftRef.current) return;
+  // `false` von `onAktion` heisst: nichts gesendet (die Seite war gesperrt und
+  // hat den Grund selbst gemeldet) — ein offener Dialog bleibt dann offen.
+  const ausfuehren = async (aktion: AbteilungsAktion, departmentKey?: string): Promise<boolean> => {
+    if (laeuftRef.current) return false;
     laeuftRef.current = true;
     setLaeuft(departmentKey ? `${aktion}:${departmentKey}` : aktion);
     try {
-      await onAktion(aktion, departmentKey);
+      return (await onAktion(aktion, departmentKey)) !== false;
     } finally {
       laeuftRef.current = false;
       setLaeuft(null);
@@ -608,7 +610,9 @@ export function AbteilungenKarte({
         fokusZiel={ABTEILUNGEN_KARTE_TITEL_ID}
         onAbbrechen={() => dialogSetzen(false)}
         onSenden={() => {
-          void ausfuehren("informieren").then(() => dialogSetzen(false));
+          void ausfuehren("informieren").then((gesendet) => {
+            if (gesendet) dialogSetzen(false);
+          });
         }}
       />
 

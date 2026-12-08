@@ -23,6 +23,7 @@ import {
 import type { ChecklistItemData } from "@/app/(portal)/vorgaenge/onboarding/[id]/typen";
 import { AA_BEDIENELEMENT, AA_TEXT, kontrast } from "@/lib/ui/kontrast";
 import { axeVerstoesse } from "../hilfen/axe";
+import { AUSSTATTUNG_KATEGORIE, ausstattungsUebersichtBauen } from "@/lib/ausstattung";
 import { FLAECHEN, token } from "../hilfen/farb-tokens";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -227,6 +228,34 @@ describe("Farben des Hakens", () => {
     for (const k of HAKEN_FARBEN.offen.split(" ")) expect(haken("a")).toHaveClass(k);
     for (const k of HAKEN_FARBEN.erledigt.split(" ")) expect(haken("b")).toHaveClass(k);
   });
+});
+
+it("neben der Karte „Ausstattung & Zugänge“ heißt die gleichnamige Kategorie anders (axe `landmark-unique`)", async () => {
+  const ausstattung = ausstattungsUebersichtBauen({
+    vorgang: {
+      status: "SUPERVISOR_SUBMITTED",
+      supervisorSubmittedAt: "2027-01-02T09:00:00.000Z",
+      supervisorData: { isComplete: true, mitAusstattung: true, vertragsbeginn: "2027-01-15" },
+    },
+    darfBearbeiten: true,
+    zeilen: [],
+    hinweise: [],
+    arbeitsortId: "ort-1",
+    konfigs: [],
+    katalog: [],
+    erfasser: {},
+    aufgaben: [],
+    verknuepfungen: [],
+    jetzt: new Date("2027-01-05T09:00:00.000Z"),
+  });
+  const { container } = zeigen(
+    [aufgabe({ id: "a", category: AUSSTATTUNG_KATEGORIE, herkunft: "AUSSTATTUNG" }), aufgabe({ id: "b" })],
+    { ausstattung, onAusstattungAktion: jest.fn(), onAusgabenAktion: jest.fn() },
+  );
+  const titel = screen.getAllByRole("heading").map((h) => h.textContent);
+  expect(titel.filter((x) => x === AUSSTATTUNG_KATEGORIE)).toHaveLength(1);
+  expect(titel).toContain(`Aufgaben: ${AUSSTATTUNG_KATEGORIE}`);
+  expect(await axeVerstoesse(container)).toEqual([]);
 });
 
 it("axe: keine Verstöße", async () => {
