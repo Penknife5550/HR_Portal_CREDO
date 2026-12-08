@@ -37,7 +37,14 @@
  *       vorher `node scripts/vertragsende-testdaten.js --mandant <nr>` laufen
  *       lassen, sonst stimmen „Jetzt dran“ und Ampel nicht mehr.
  *
- * VORAUSSETZUNGEN (muster, seiten, vertragsende)
+ *   onboarding [zielordner]
+ *       Dasselbe fuer die Onboarding-Detailseite (Feinplan Onboarding,
+ *       Abschnitt 7, Punkt 3): die Testvorgaenge <Jahr>-<Kuerzel>-T01 … T11
+ *       aus scripts/onboarding-testdaten.js, Bilder `onboarding-t01-1440.jpg`
+ *       usw. Vorgabe: docs/module/ux-ui/screenshots/onboarding/. Vorher
+ *       `node scripts/onboarding-testdaten.js` laufen lassen.
+ *
+ * VORAUSSETZUNGEN (muster, seiten, vertragsende, onboarding)
  *   1. Entwicklungsserver laeuft (npm run dev, Dev-DB auf 5433).
  *   2. npm install --no-save puppeteer-core   (nutzt den vorhandenen Chrome)
  *   3. Ein SUPER_ADMIN der Dev-Datenbank; Passwort ueber
@@ -189,34 +196,57 @@ async function seiten(ziel) {
 // Pilot Vertragsende
 // =============================================
 
-/** Vom Testdaten-Skript angelegte Vorgaenge: `VE-<Jahr>-<Kuerzel>-T<NN>` (scripts/vertragsende-testdaten.js). */
-const TEST_VERTRAGSENDE = /^VE-\d{4}-.+-T(\d{2})$/;
+/**
+ * Die Module mit Testlagen: wo die Liste der Schnittstelle steht, woran ein
+ * Testvorgang zu erkennen ist und wie die Bilder heissen.
+ */
+const LAGEN_MODULE = {
+  vertragsende: {
+    // Vom Testdaten-Skript angelegt: `VE-<Jahr>-<Kuerzel>-T<NN>` (scripts/vertragsende-testdaten.js).
+    nummer: /^VE-\d{4}-.+-T(\d{2})$/,
+    pfad: "/vorgaenge/vertragsende/",
+    bild: "pilot",
+    skript: "node scripts/vertragsende-testdaten.js --mandant <nr>",
+    liste: (nr) => `/api/contract-end?search=${encodeURIComponent("-T")}&limit=200&page=${nr}`,
+  },
+  onboarding: {
+    // Vom Testdaten-Skript angelegt: `<Jahr>-<Kuerzel>-T<NN>` (scripts/onboarding-testdaten.js).
+    nummer: /^\d{4}-.+-T(\d{2})$/,
+    pfad: "/vorgaenge/onboarding/",
+    bild: "onboarding",
+    skript: "node scripts/onboarding-testdaten.js",
+    liste: (nr) => `/api/onboarding?search=${encodeURIComponent("-T")}&limit=200&offset=${(nr - 1) * 200}`,
+  },
+};
 /** Ziel des Plans: Kopf, Leiste und Reiter hoechstens ein Drittel von 768 px. */
 const DRITTEL_1366 = 256;
-/** Die Testvorgaenge T01 … T10 ueber die Liste der Schnittstelle, nach Nummer sortiert. */
-async function testvorgaengeFinden(seite) {
-  const antwort = await seite.evaluate(async () => {
+/** Die Testvorgaenge T01 … T<NN> ueber die Liste der Schnittstelle, nach Nummer sortiert. */
+async function testvorgaengeFinden(seite, modul) {
+  const adressen = Array.from({ length: 20 }, (_, i) => modul.liste(i + 1));
+  const antwort = await seite.evaluate(async (urls) => {
     const alle = [];
-    for (let nr = 1; nr <= 20; nr++) {
-      const res = await fetch(`/api/contract-end?search=${encodeURIComponent("-T")}&limit=200&page=${nr}`);
+    for (const url of urls) {
+      const res = await fetch(url);
       if (!res.ok) return { status: res.status };
       const json = await res.json();
       alle.push(...json.data.map((v) => ({ id: v.id, displayId: v.displayId })));
-      if (nr >= json.totalPages) break;
+      // Vertragsende meldet `totalPages`, Onboarding `total` mit `limit`/`offset`.
+      const fertig = json.totalPages !== undefined ? urls.indexOf(url) + 1 >= json.totalPages : json.offset + json.limit >= json.total;
+      if (fertig) break;
     }
     return { alle };
-  });
-  if (!antwort.alle) throw new Error(`Liste Vertragsende nicht lesbar (${antwort.status}).`);
+  }, adressen);
+  if (!antwort.alle) throw new Error(`Liste ${modul.bild} nicht lesbar (${antwort.status}).`);
   const jeNummer = new Map();
   for (const v of antwort.alle) {
-    const treffer = TEST_VERTRAGSENDE.exec(v.displayId ?? "");
+    const treffer = modul.nummer.exec(v.displayId ?? "");
     if (!treffer) continue;
     const kurz = `T${treffer[1]}`;
     if (jeNummer.has(kurz)) console.log(`ACHTUNG: ${kurz} gibt es mehrfach — genommen wird ${jeNummer.get(kurz).displayId}.`);
     else jeNummer.set(kurz, { ...v, kurz });
   }
   if (jeNummer.size === 0) {
-    throw new Error("Keine Testvorgaenge VE-…-T<NN> gefunden. Erst: node scripts/vertragsende-testdaten.js --mandant <nr>");
+    throw new Error(`Keine Testvorgaenge …-T<NN> gefunden. Erst: ${modul.skript}`);
   }
   return [...jeNummer.values()].sort((x, y) => x.kurz.localeCompare(y.kurz));
 }
@@ -265,7 +295,7 @@ function seiteLesen(seite) {
   });
 }
 
-async function vertragsende(ziel) {
+async function lagenAbnahme(ziel, modul) {
   fs.mkdirSync(ziel, { recursive: true });
   const browser = await browserStarten();
   const befunde = [];
@@ -281,12 +311,12 @@ async function vertragsende(ziel) {
 
     await seite.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     await anmelden(seite);
-    const vorgaenge = await testvorgaengeFinden(seite);
+    const vorgaenge = await testvorgaengeFinden(seite, modul);
 
     const oeffnen = async (vorgang, breite) => {
       await seite.setViewport({ width: breite.width, height: breite.height, deviceScaleFactor: 1 });
       konsole = [];
-      await seite.goto(`${BASIS}/vorgaenge/vertragsende/${vorgang.id}`, { waitUntil: "networkidle2" });
+      await seite.goto(`${BASIS}${modul.pfad}${vorgang.id}`, { waitUntil: "networkidle2" });
       await seite.waitForSelector("[data-prozessleiste]", { timeout: 60000 });
       await ruhig(seite);
       await seite.evaluate(() => window.scrollTo(0, 0));
@@ -308,11 +338,24 @@ async function vertragsende(ziel) {
         const gelesen = await seiteLesen(seite);
         pruefen(vorgang.kurz, b.name, gelesen);
         if (b.name === "1366") {
-          messungen.push({ kurz: vorgang.kurz, ...gelesen });
-          await bild(`pilot-${klein}-1366.jpg`, false);
-          await bild(`pilot-${klein}-1366-ganz.jpg`, true);
+          // Kompaktzeile (nur Onboarding, `klebend`): bis knapp unter die
+          // Reiterleiste rollen, dann misst die feste Zeile, was oben belegt ist.
+          const kompakt = await seite.evaluate(async () => {
+            const reiter = document.querySelector('[role="tablist"]');
+            if (!reiter) return null;
+            window.scrollTo(0, reiter.getBoundingClientRect().top + window.scrollY - 1);
+            await new Promise((r) => setTimeout(r, 600));
+            const zeile = document.querySelector("[data-prozessleiste-kompakt]");
+            const unten = zeile ? Math.round(zeile.getBoundingClientRect().bottom) : null;
+            window.scrollTo(0, 0);
+            await new Promise((r) => setTimeout(r, 300));
+            return unten;
+          });
+          messungen.push({ kurz: vorgang.kurz, ...gelesen, kompakt });
+          await bild(`${modul.bild}-${klein}-1366.jpg`, false);
+          await bild(`${modul.bild}-${klein}-1366-ganz.jpg`, true);
         } else {
-          await bild(`pilot-${klein}-${b.name}.jpg`, true);
+          await bild(`${modul.bild}-${klein}-${b.name}.jpg`, true);
         }
       }
       console.log(`${vorgang.kurz}  ${vorgang.displayId}  Bilder in 1440, 1366 (sichtbar, ganz), 390`);
@@ -325,12 +368,12 @@ async function vertragsende(ziel) {
   const zelle = (wert, breite) => String(wert ?? "—").padStart(breite);
   const anteil = (px) => (px === null ? "   —" : `${String(Math.round((px / 768) * 100)).padStart(3)} %`);
   console.log("\nMessung 1366×768 — Unterkante in px (Ziel: Reiterleiste <= 256 px = ein Drittel)");
-  console.log("Lage  Kopf  Seitenkopf  Leiste  Hinw.  Reiter  Anteil  ohne Hinw.  Anteil  Pille / Hinweise");
+  console.log("Lage  Kopf  Seitenkopf  Leiste  Hinw.  Reiter  Anteil  ohne Hinw.  Anteil  kompakt  Pille / Hinweise");
   for (const m of messungen) {
     console.log(
       `${m.kurz}  ${zelle(m.kopf, 4)}  ${zelle(m.seitenkopf, 10)}  ${zelle(m.leiste, 6)}  ` +
         `${zelle(m.hinweise, 5)}  ${zelle(m.reiter, 6)}  ${anteil(m.reiter)}  ${zelle(m.reiterOhneHinweise, 10)}  ` +
-        `${anteil(m.reiterOhneHinweise)}  ${m.pille ?? "—"}${m.ende ? ` · Ende ${m.ende}` : ""}` +
+        `${anteil(m.reiterOhneHinweise)}  ${zelle(m.kompakt, 7)}  ${m.pille ?? "—"}${m.ende ? ` · Ende ${m.ende}` : ""}` +
         `${m.hinweisTitel.length > 0 ? ` / ${m.hinweisTitel.join(" · ")}` : ""}`,
     );
   }
@@ -417,10 +460,12 @@ function vergleich(a, b, kopfA) {
   else if (aufgabe === "seiten") await seiten(a);
   else if (aufgabe === "vergleich") vergleich(a, b, c);
   else if (aufgabe === "vertragsende") {
-    await vertragsende(a || path.join(__dirname, "..", "docs", "module", "ux-ui", "screenshots", "pilot"));
+    await lagenAbnahme(a || path.join(__dirname, "..", "docs", "module", "ux-ui", "screenshots", "pilot"), LAGEN_MODULE.vertragsende);
+  } else if (aufgabe === "onboarding") {
+    await lagenAbnahme(a || path.join(__dirname, "..", "docs", "module", "ux-ui", "screenshots", "onboarding"), LAGEN_MODULE.onboarding);
   } else {
     console.error(
-      "Aufruf: node scripts/ux-abnahme.js muster [ziel] | seiten <ziel> | vergleich <a> <b> | vertragsende [ziel]",
+      "Aufruf: node scripts/ux-abnahme.js muster [ziel] | seiten <ziel> | vergleich <a> <b> | vertragsende [ziel] | onboarding [ziel]",
     );
     process.exit(1);
   }

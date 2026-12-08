@@ -114,7 +114,7 @@ export function ReiterUebersicht({
             {PERSONENGRUPPEN[data.questionnaireType as Personengruppe] ?? data.questionnaireType}
           </Zeile>
           <Zeile label="Einrichtung">{`${data.organization.name} (${data.organization.mandantNumber})`}</Zeile>
-          <Zeile>
+          <Zeile label="Arbeitsort">
             {/* Arbeitsort (E-A10): aenderbar nur mit Bearbeitungsrecht, solange
                 der Modalitaeten-Link nicht erzeugt ist und kein HR-Status
                 vorliegt — dieselbe Regel wie PATCH …/arbeitsort. */}

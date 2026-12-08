@@ -9,7 +9,7 @@
  * Belegt wird, was nur die Oberflaeche zeigt:
  *   1. Anzeige: „Wie Einrichtung“ ohne Arbeitsort, sonst sein Name; der Kopf
  *      nennt ihn nur bei Abweichung.
- *   2. „Ändern…“ nur, wenn die Seite `aenderbar` sagt.
+ *   2. „Ändern …“ nur, wenn die Seite `aenderbar` sagt.
  *   3. Der Dialog bietet „Wie Einrichtung“ und die AKTIVEN Einrichtungen an
  *      (nicht die des Vorgangs selbst), sperrt „Speichern“ ohne Aenderung mit
  *      sichtbarem Grund und schickt `null` bzw. die ID.
@@ -69,7 +69,7 @@ async function zeige(teil: Partial<React.ComponentProps<typeof ArbeitsortFeld>> 
 
 async function oeffneDialog() {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Ändern…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ändern …" }));
   });
 }
 
@@ -81,7 +81,9 @@ const patchAufrufe = () => aufrufe.filter((a) => a.init?.method === "PATCH");
 describe("Anzeige", () => {
   it("ohne Arbeitsort steht „Wie Einrichtung“", async () => {
     await zeige();
-    expect(text()).toContain("ArbeitsortWie Einrichtung");
+    // Nur der Wert — die Beschriftung zeichnet `Zeile label="Arbeitsort"`.
+    expect(text()).toContain("Wie Einrichtung");
+    expect(text()).not.toContain("Arbeitsort");
   });
 
   it("mit Arbeitsort steht sein Name", async () => {
@@ -89,9 +91,9 @@ describe("Anzeige", () => {
     expect(text()).toContain("FES Grundschule Nord");
   });
 
-  it("ohne `aenderbar` gibt es keinen Knopf „Ändern…“", async () => {
+  it("ohne `aenderbar` gibt es keinen Knopf „Ändern …“", async () => {
     await zeige({ aenderbar: false });
-    expect(screen.queryByRole("button", { name: "Ändern…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ändern …" })).toBeNull();
   });
 
   it("der Kopf nennt den Arbeitsort nur bei Abweichung", () => {
@@ -171,7 +173,7 @@ describe("Dialog „Arbeitsort ändern“", () => {
     expect(screen.queryByRole("status")?.textContent ?? "").toBe("");
   });
 
-  it("nach dem Neuladen ohne „Ändern…“: Schließen gibt den Fokus an die Beschriftung, nicht an body", async () => {
+  it("nach dem Neuladen ohne „Ändern …“: Schließen gibt den Fokus an den Wert der Zeile, nicht an body", async () => {
     patchAntwort = { ok: false, body: { error: MELDUNGEN.ARBEITSORT_LINK_ERZEUGT, grund: "LINK_ERZEUGT" } };
     const onGeaendert = jest.fn();
     const props = {
@@ -187,7 +189,7 @@ describe("Dialog „Arbeitsort ändern“", () => {
       });
       return r;
     })();
-    const aendernKnopf = screen.getByRole("button", { name: "Ändern…" });
+    const aendernKnopf = screen.getByRole("button", { name: "Ändern …" });
     aendernKnopf.focus();
     await act(async () => {
       fireEvent.click(aendernKnopf);
@@ -198,11 +200,11 @@ describe("Dialog „Arbeitsort ändern“", () => {
     });
     expect(onGeaendert).toHaveBeenCalledTimes(1);
 
-    // Die Seite hat neu geladen: Der Link ist inzwischen erzeugt, „Ändern…“ entfaellt.
+    // Die Seite hat neu geladen: Der Link ist inzwischen erzeugt, „Ändern …“ entfaellt.
     await act(async () => {
       rerender(<ArbeitsortFeld {...props} aenderbar={false} />);
     });
-    expect(screen.queryByRole("button", { name: "Ändern…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ändern …" })).toBeNull();
     expect(screen.getByRole("dialog")).toBeTruthy();
 
     await act(async () => {

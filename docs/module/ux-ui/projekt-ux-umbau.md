@@ -366,6 +366,7 @@ Interaktionsfarbe. Die Fachlogik bleibt unangetastet.
 | [pilot-feinplan.md](pilot-feinplan.md) | Feinplan Pilot Vertragsende (freigegeben 02.10.2026) |
 | [prototyp-tag-leitfaden.md](prototyp-tag-leitfaden.md) | Leitfaden für den Prototyp-Tag (V0) mit dem Personalbüro |
 | [screenshots/pilot/](screenshots/pilot/) | Die zehn Testlagen der neuen Vertragsende-Ansicht in drei Breiten, dazu T04 alt (`scripts/ux-abnahme.js vertragsende`) |
+| [screenshots/onboarding/](screenshots/onboarding/) | Die elf Testlagen der neuen Onboarding-Seite in drei Breiten (`scripts/ux-abnahme.js onboarding`, Testdaten `scripts/onboarding-testdaten.js`) |
 | `projekt-ux-umbau.md` (diese Datei) | Stand, Protokoll, Abweichungen |
 | `CLAUDE.md`, Abschnitt „Oberfläche (UX-Umbau)“ | Die Regeln, die beim Programmieren gelten |
 | [screenshots/](screenshots/) | Vorher-Bilder (erzeugt von `scripts/ux-screenshots.js`) und die Musterseite in drei Breiten (`ui-muster-*.png`, erzeugt von `scripts/ux-abnahme.js`) |
@@ -2253,6 +2254,52 @@ Auf `ux-onboarding-seite` (Tag 4 als `faef8c5` gepusht). Dialoge und `?tab=` war
   Hinweis HR wie eine Rolle ohne Recht an (Satz hing an `handlungenFrei` statt am Recht). Drei verworfen
   (der Knopf der Nachforderungskarte tut bei nicht aktuellem Stand nichts — so gewollt, der Hinweis „nicht
   aktuell“ mit „Neu laden“ steht darüber; die Karte wird mit U10 neu gezeichnet).
+
+### 07.12.2026 – Onboarding, Tag 6 (Testdaten, Abnahme in drei Breiten, Rollen, Tastatur)
+
+Auf `ux-onboarding-abnahme` (Tag 3–5 mit PR #26 in `main`, `55da7b6`).
+- **Testdaten** `scripts/onboarding-testdaten.js`: elf erfundene Vorgänge `<Jahr>-<Kuerzel>-T01 … T11`
+  (Mandant 712, sonst `--mandant`), je einer pro Lage aus Feinplan 3.2 und für jeden Hinweis aus 3.3 —
+  Fragebogen läuft ohne Modalitäten-Link, beide Links abgelaufen, beide Spuren parallel, je eine Spur offen,
+  Masernschutz fehlt, Aufenthaltstitel abgelaufen bzw. läuft ab, Wächter („Stellen wissen noch nicht
+  Bescheid“), abgeschlossen, abgesagt mit informierter Stelle. Daten relativ zu heute; Muster und Schutz wie
+  `vertragsende-testdaten.js` (nur lokal, nur Testadresse UND T-Nummer, Löschen und Anlegen in EINER
+  Transaktion, Protokoll und Ausgaben ohne Kaskade mitgelöscht, Dateien nur unter festen Wurzeln und erst
+  nach dem Commit; Platzhalter-PDF je Nachweis). IBAN, SV-Nummer und Steuer-ID bleiben leer.
+- **Bilder** (`scripts/ux-abnahme.js onboarding`, der Modus `vertragsende` dafür verallgemeinert):
+  44 Bilder in `screenshots/onboarding/`. In allen 33 Aufrufen genau eine `h1`, keine Konsolenfehler, bei
+  390 px kein waagerechtes Rollen. **Messung 1366×768:** Reiterleiste bei 417–485 px (54–63 %) ohne
+  Hinweise, mit einem Hinweis bis 687 px (89 %) — wie beim Vertragsende ist das Drittel oben auf der Seite
+  nicht erreichbar (Leiste ~240 px). Neu gemessen: die **Kompaktzeile** (F4, `klebend`), für die der Plan das
+  Drittel zusagt — 38–58 px (5–8 %); T10/T11 ohne „Jetzt dran“ ohne Zeile (gewollt).
+- **Sichtung der Bilder** (Workflow, 11 Lagen je eine Sichtung, jeder Befund mit Gegenprobe): zwei
+  bestätigt und behoben —
+  - Die Zeile **„Arbeitsort“** fiel in allen Lagen aus dem Raster der Gruppe „Person“ (eigene, kleinere
+    Beschriftung, höhere Zeile, alter Knopf „Ändern…“): `ArbeitsortFeld` zeichnet jetzt nur den Wert in
+    `Zeile label="Arbeitsort"`, „Ändern …“ als `Button` (`ghost`, `sm`, mit negativem Rand, damit die Zeile
+    so hoch bleibt), Statusmeldung nur für Screenreader, der Dialog per Portal ins Dokument (sonst erbte er
+    die rechtsbündige, fette Wertspalte). Fokus-Ersatz ist der Wert.
+  - Der Titel des Nachweis-Hinweises stand bei zwei Nachweisen in der Einzahl: jetzt „Nachweise
+    abgelaufen“ / „Nachweise laufen in Kürze ab“, gezählt in der Lage, die den Titel bestimmt.
+  Verworfen: der Knopf „An andere Adresse senden …“ steht im Kopf der Gruppe einige Pixel über der
+  Überschrift (Verhalten des Bausteins `Gruppe`); „offene Nachweise als Zahl“ fehlt nicht (Feinplan 3.2).
+- **Rollen und Tastatur** (`scripts/ux-abnahme-onboarding.js`, nur lesend, 41 Prüfungen grün): HR-Leitung
+  mit „Als geprüft markieren …“; Sachbearbeitung ohne Prüfen/Abschließen, mit dem Satz der Personalleitung
+  (F2), aber mit „Neuen Modalitäten-Link senden …“; Einrichtungsleitung und Führungskraft (Antwort
+  simuliert) nur lesend — kein Knopf, kein Reiter E-Mails, im Menü nur Kopieren bzw. Export
+  (`EXPORT_ROLES`); fremder Mandant: „Vorgang konnte nicht geladen werden“. Tastatur: Sprunglink → Pfad →
+  Menü → Leiste → „Jetzt dran“ → Reiter, Pfeile/Pos1 mit `?tab=`, Menü und Dialoge mit Fokus auf
+  „Abbrechen“ und zurück zum Auslöser. Wie beim Vertragsende bekommen Einrichtungsleitung und Führungskraft
+  auch MIT Zuweisung 403 vom Mandanten-Gate (bekannt, außerhalb des Umbaus, Weg C).
+- **Seitentest** `onboarding-seite.test.tsx`: Anmeldung, die vier Rechte aus den Rollenlisten, Suspense.
+- Durchsicht (4 Blickwinkel, Gegenprobe je Befund): zwei bestätigt und behoben — die Testdaten schrieben
+  `filePath` ohne `uploads/` (und unter Windows mit „\“), „Herunterladen“ hätte 404 geliefert, jetzt
+  `uploads/<vorgang>/<datei>.pdf` wie der Bestand; die Rollenprobe meldete „ohne Zugriff“ falsch rot, wenn das
+  Testkonto dem Mandanten schon vorher zugewiesen war (jetzt übersprungen und genannt). Verworfen: die
+  Bestätigung „Arbeitsort gespeichert.“ nur für Screenreader (sichtbar ist der neue Wert), der negative Rand
+  von „Ändern …“ bei Umbruch (rein kosmetisch, Rahmen unsichtbar).
+- `npm run pruefen`: grün bis auf einen Zeitüberlauf in `checklisten-editor.test.tsx` im Gesamtlauf (Datei
+  unberührt, einzeln 34/34 grün).
 
 ## 8. Branches und Commits
 

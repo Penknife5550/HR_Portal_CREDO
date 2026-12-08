@@ -416,12 +416,23 @@ export function NachweisFristenWarnung({
   const wegGesperrt = mitRecht && !aktion.aufforderung;
   const balkenSatz = wegSatz && !wegGesperrt ? `Der Vorgang bleibt bedienbar. ${wegSatz}` : wegSatz;
 
-  const abgelaufen = lagen.some((l) => l.ampel?.kategorie === "ABGELAUFEN");
+  // Titel in Ein- oder Mehrzahl, gezaehlt in der Lage, die ihn bestimmt
+  // (zwei Nachweise, einer abgelaufen: „Nachweis abgelaufen").
+  const anzahlAbgelaufen = lagen.filter((l) => l.ampel?.kategorie === "ABGELAUFEN").length;
+  const abgelaufen = anzahlAbgelaufen > 0;
+  const mehrere = (abgelaufen ? anzahlAbgelaufen : lagen.length) > 1;
+  const titel = abgelaufen
+    ? mehrere
+      ? "Nachweise abgelaufen"
+      : "Nachweis abgelaufen"
+    : mehrere
+      ? "Nachweise laufen in Kürze ab"
+      : "Nachweis läuft in Kürze ab";
 
   return (
     <Hinweis
       ton={abgelaufen ? "critical" : "wait"}
-      titel={abgelaufen ? "Nachweis abgelaufen" : "Nachweis läuft in Kürze ab"}
+      titel={titel}
       data-kasten="nachweis-fristen"
       aktion={nachweisKnopf({
         block: "warnbalken-knoepfe",
