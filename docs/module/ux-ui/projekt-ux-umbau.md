@@ -2396,6 +2396,55 @@ Auf `ux-onboarding-ausstattung` (Tag 7 mit PR #28 in `main`, `cf1b114`).
   Karte wird durch den Erfolg der anderen nicht überholt).
 - `npm run pruefen`: grün (8959 Tests).
 
+### 08.12.2026 – Onboarding, Tag 9 (Abnahme der geteilten Karten im Offboarding)
+
+Auf `ux-onboarding-offboarding` (Tag 8 mit PR #29 in `main`, `a969256`). Umfang nach dem Feinplan
+(Punkt 8, „Bewusst nicht in diesem Paket“): Im Offboarding zieht nur mit, was beide Module teilen —
+die Karte „Aufgaben für Abteilungen“ (Tag 7) im Reiter Checkliste und die Zeile „Unterschriebenes
+Rückgabeprotokoll“ (`ProtokollZeile`, Tag 8) im Reiter „Rückgaben“. Die Karte „Ausstattung & Zugänge“
+gibt es nur im Onboarding; im Offboarding stehen die Rücknahmeaufgaben weiter als Checklistenpunkte.
+Reiter „Rückgaben“, Dialog „Einstellung zuordnen …“, Kopf und Reiter des Austritts bleiben für U4
+Offboarding. Am Vortag angekündigt war auch das Neuzeichnen des Reiters „Rückgaben“ — das gehört nicht
+zu Punkt 8 und ist zurückgestellt.
+- **Testdaten** `scripts/offboarding-testdaten.js`: drei erfundene Austritte samt Einstellung mit
+  Ausgaben (Dienst-iPad, Schlüssel, Zugang), Nummern `OFF-<Jahr>-<Kuerzel>-A01` … `A03` bzw.
+  `<Jahr>-<Kuerzel>-A<NN>` — die Skripte für Onboarding und Vertragsende löschen nur `…-T<NN>`, dieses nur
+  `…-A<NN>`, keines räumt das andere ab. A01 neu angelegt (Zuordnung empfohlen), A02 Übergabe läuft
+  (Stellen informiert, Link der Gebäudewirtschaft abgelaufen, Buchhaltung nicht informiert, iPad zurück),
+  A03 abgeschlossen. Schutz wie die anderen Skripte (nur lokale Datenbank, Löschen nur mit Testadresse
+  und A-Nummer, eine Transaktion, Dateien nur unter festen Wurzeln). Die Stellen-Links tragen
+  `.invalid`-Adressen; weichen die eingetragenen Abteilungsadressen ab, zeigt die Karte „Adresse
+  geändert“ — wie im Betrieb.
+- **Abnahme** (Punkt 7; Bilder nur lokal, sie zeigen Namen aus der Dev-Datenbank): je Austritt Reiter
+  Checkliste und Rückgaben in 1440, 1366 und 390 px; am laufenden Austritt „Abteilungen informieren“
+  (Dialog, nicht gesendet), „…“-Menü der Zeile, „Link erneuern …“ (Rückfrage, nicht bestätigt; Fokus
+  danach wieder auf „…“) und „Erinnern“ (scheitert ohne Mailserver, Fehler als Toast, Zeile „Versand
+  fehlgeschlagen“). Ohne Befund an den geteilten Karten.
+- **Befund, behoben:** Bei 390 px rollte die Seite im Reiter „Rückgaben“ 213 px waagerecht, sobald die
+  Tabelle Knöpfe hat — die unsichtbaren Bezüge der Knöpfe (`MitBezug`, `sr-only` = absolut) hingen am
+  Seitenrand statt im Rollrahmen der Tabelle. Seit A4 so, nicht durch Tag 8. Behoben mit `relative` am
+  Rahmen (`rueckgaben-karte.tsx`), Test auf die Ursache (jsdom rechnet kein Layout).
+- **Beobachtet, offen (U4):** Der abgeschlossene Austritt bietet im Reiter „Rückgaben“ noch „Gegenstand
+  hinzufügen …“ an (die Karte sperrt nur bei CANCELLED); die alte Seite fragt `zeugnis-bewertung` ab und
+  bekommt ohne Bewertung 404 (Konsolenfehler bei jedem Laden).
+- **Ungeklärt, zur Entscheidung:** Im ersten Abnahmelauf kam an `POST /api/offboarding/[id]/department-links`
+  ein „Abteilungen informieren“ an (Protokoll `DEPARTMENT_LINKS_SENT`, Testkonto), obwohl das Skript nur
+  „Erinnern“ klickte (`{"aktion":"erinnern",…}`). Es war der erste Aufruf der Route im laufenden
+  Entwicklungsserver (Übersetzung von 2507 Modulen), die Antwort brach durch die nächste Navigation ab.
+  Zweimal nachgestellt, auch mit neu übersetzter Route: Es kam jedes Mal „erinnern“ an. Vermutung: Der
+  Body ging beim ersten Übersetzen verloren, und die Route liest einen **leeren** Body als „informieren“
+  (die Oberfläche schickt dafür immer `{}`). Betroffen war nur ein Testvorgang; hinaus ging nichts (kein
+  Mailserver). Ob ein leerer Body künftig 400 sein soll, ändert den Vertrag der Route und ist keine
+  Frage des Umbaus.
+- **Durchsicht** (Workflow, drei Blickwinkel — Löschumfang des Skripts, Daten gegen die Regeln des
+  Codes, Fix und Doku —, jeder Befund gegengeprüft, 6 Agenten): einer bestätigt und behoben — in A03
+  lagen Rücknahmen und Rückgaben nach dem Abschluss und die Fälligkeit auf heute (im Betrieb unmöglich:
+  nach COMPLETED nimmt der Link nichts an; `ruecknahmeAufgabe` rechnet ab dem Tag der Zuordnung). Zwei
+  verworfen (Löschen nach Über-Kreuz-Zuordnung von Hand; Wortlaut „beide geteilten Karten“ stammt aus
+  dem Feinplan — nach der Probe durch den Auftraggeber oben richtiggestellt: geteilt ist im Offboarding
+  nur die Abteilungskarte samt Protokollzeile).
+- `npm run pruefen`: grün (8960 Tests).
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

@@ -455,6 +455,17 @@ describe("Tabelle: Zustand, Kennung, Löschen, Erfassen", () => {
     expect(zeile("r-hand").textContent).toContain("Notiz: liegt im Fach");
   });
 
+  it("der Rollrahmen der Tabelle ist positioniert: die sr-only-Bezüge der Knöpfe verbreitern die Seite nicht", () => {
+    // jsdom rechnet kein Layout; geprüft wird die Ursache des Befunds der
+    // Abnahme (Tag 9): `sr-only` ist absolut und hing ohne `relative` am
+    // Seitenrand — bei 390 px rollte die Seite 213 px waagerecht.
+    karte();
+    const rahmen = document.querySelector('[data-rahmen="rueckgaben-tabelle"]') as HTMLElement;
+    expect(rahmen.className).toMatch(/\brelative\b/);
+    expect(rahmen.className).toMatch(/\boverflow-x-auto\b/);
+    expect(rahmen.querySelector("td .sr-only")).not.toBeNull();
+  });
+
   it("Löschen nur an der von HR erfassten Zeile – Rückfrage, dann DELETE-Aufruf", async () => {
     const props = karte();
     expect(within(zeile("r-ipad")).queryByRole("button", { name: /^Löschen…/ })).toBeNull();
