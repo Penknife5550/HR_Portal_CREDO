@@ -3,8 +3,8 @@
 /**
  * Die Dialoge der Ausgaben in der Karte „Ausstattung & Zugänge“ (Reiter
  * Checkliste der Onboarding-Detailseite) — Ausstattung & Zugaenge Stufe 2,
- * Feinplan A4, S26, G7, 1.8. Alle ueber `DialogRahmen`
- * (src/components/unterlagen/dialog-rahmen.tsx):
+ * Feinplan A4, S26, G7, 1.8. Seit dem UX-Umbau (Feinplan Onboarding, Tag 8)
+ * alle ueber den Baustein `Dialog` (src/components/ui/dialog.tsx):
  *
  *   vermerken        „Übergabe vermerken“ (Zugang: „Einrichtung vermerken“):
  *                    1 bis 10 Stueck, je Kennung (beschriftet mit
@@ -36,8 +36,12 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Plus, TriangleAlert, X } from "lucide-react";
-import { DialogRahmen } from "@/components/unterlagen/dialog-rahmen";
+import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, Pflicht } from "@/components/ui/dialog";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { cn } from "@/lib/utils";
 import {
   AUSGABE_GRENZEN,
   KENNUNG_LABEL_STANDARD,
@@ -352,36 +356,19 @@ interface DialogBasis {
 // Bausteine
 // =============================================
 
-const EINGABE =
-  "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-60";
-const DATUM =
-  "rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-60";
-const LABEL = "mb-1 block text-sm font-medium text-foreground";
-const HILFE = "mt-1 text-xs text-muted-foreground";
-const KNOPF_LEISE =
-  "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-primary hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
-
-function Pflicht() {
-  return (
-    <span className="text-credo-rot" aria-hidden="true">
-      {" "}
-      *
-    </span>
-  );
-}
+const EINGABE = FELD_KLASSE;
+const DATUM = cn(EINGABE, "w-auto");
+const LABEL = "mb-1 block text-sm font-medium text-ink";
+const HILFE = "mt-1 text-xs text-ink-2";
 
 /** Der Hinweis zur Gebaeudewirtschaft — in einem stets vorhandenen `aria-live`-Bereich, damit er angesagt wird. */
 function GebaeudewirtschaftHinweis({ zeigen }: { zeigen: boolean }) {
   return (
     <div aria-live="polite">
       {zeigen && (
-        <p
-          className="flex items-start gap-2 rounded-lg border border-credo-gelb/50 bg-credo-gelb/10 px-3 py-2 text-sm text-foreground"
-          data-hinweis="gebaeudewirtschaft"
-        >
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{MELDUNGEN_AUSGABEN.GEBAEUDEWIRTSCHAFT_INFORMIEREN}</span>
-        </p>
+        <ZeilenHinweis ton="wait" data-hinweis="gebaeudewirtschaft">
+          {MELDUNGEN_AUSGABEN.GEBAEUDEWIRTSCHAFT_INFORMIEREN}
+        </ZeilenHinweis>
       )}
     </div>
   );
@@ -419,7 +406,7 @@ function StueckFelder({
       <div className="min-w-0 flex-1 basis-48">
         <label htmlFor={kennungId} className={LABEL}>
           {`${kennungLabel}${zusatz} `}
-          <span className="font-normal text-muted-foreground">{AUSGABEN_DIALOG_TEXTE.OPTIONAL}</span>
+          <span className="font-normal text-ink-2">{AUSGABEN_DIALOG_TEXTE.OPTIONAL}</span>
         </label>
         <input
           id={kennungId}
@@ -483,7 +470,7 @@ function WahlFeld<T extends string>({
       </legend>
       <div className="space-y-1.5">
         {werte.map((w) => (
-          <label key={w} className="flex items-center gap-2 text-sm text-foreground">
+          <label key={w} className="flex items-center gap-2 text-sm text-ink">
             <input
               type="radio"
               name={name}
@@ -541,22 +528,22 @@ function VermerkenDialog({
   const mehrere = zeilen.length > 1;
 
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={texte.vermerken}
-      untertitel={untertitel(anfrage.bezug, anfrage.stelleName)}
+      beschreibung={untertitel(anfrage.bezug, anfrage.stelleName)}
       name="ausgabe-vermerken"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       bestaetigen={{
         text: texte.speichern,
-        grund,
-        farbe: "gruen",
+        sperrGrund: grund,
         onClick: () => onSenden(vermerkenBody(anfrage.aufgabe.checklistItemId, zeilen)),
       }}
     >
-      <p className="text-muted-foreground">{AUSGABEN_DIALOG_TEXTE.VERMERK_ERKLAERUNG}</p>
+      <p className="text-ink-2">{AUSGABEN_DIALOG_TEXTE.VERMERK_ERKLAERUNG}</p>
       {zeilen.map((z, i) => (
         <div key={z.nr} className="flex items-start gap-2" data-vermerk-zeile={i}>
           <div className="min-w-0 flex-1">
@@ -573,27 +560,28 @@ function VermerkenDialog({
             />
           </div>
           {mehrere && (
-            <button
-              type="button"
-              disabled={sendet}
+            <Button
+              variante="ghost"
+              groesse="sm"
+              aria-disabled={sendet || undefined}
               aria-label={AUSGABEN_DIALOG_TEXTE.STUECK_WEGLASSEN(i + 1)}
               onClick={() => {
                 setZeilen((prev) => prev.filter((alt) => alt.nr !== z.nr));
                 setFokusAufWeiter(true);
               }}
-              className="mt-7 shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+              className="mt-6 shrink-0"
             >
               <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       ))}
       {zeilen.length < max && (
-        <button
+        <Button
           ref={weiterRef}
-          type="button"
-          disabled={sendet}
-          className={KNOPF_LEISE}
+          variante="ghost"
+          groesse="sm"
+          aria-disabled={sendet || undefined}
           onClick={() => {
             const nr = naechsteNr.current++;
             setZeilen((prev) => [...prev, { kennung: "", datum: heute, nr }]);
@@ -601,9 +589,9 @@ function VermerkenDialog({
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {AUSGABEN_DIALOG_TEXTE.WEITERES_STUECK}
-        </button>
+        </Button>
       )}
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -621,25 +609,26 @@ function KorrigierenDialog({
   const [form, setForm] = useState<StueckFormular>(() => korrigierenStart(anfrage.stueck));
   const grund = korrigierenGrund(anfrage.stueck, form, heute);
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={texte.korrigieren}
-      untertitel={untertitel(anfrage.bezug, anfrage.stueck.text)}
+      beschreibung={untertitel(anfrage.bezug, anfrage.stueck.text)}
       name="ausgabe-korrigieren"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       mitPflichtfeldern
       bestaetigen={{
         text: AUSGABEN_DIALOG_TEXTE.KORRIGIEREN,
-        grund,
+        sperrGrund: grund,
         onClick: () => {
           const body = korrigierenBody(anfrage.stueck, form);
           if (body) onSenden(body);
         },
       }}
     >
-      <p className="text-muted-foreground">{AUSGABEN_DIALOG_TEXTE.KORREKTUR_ERKLAERUNG}</p>
+      <p className="text-ink-2">{AUSGABEN_DIALOG_TEXTE.KORREKTUR_ERKLAERUNG}</p>
       <StueckFelder
         idBasis={basis}
         kennungLabel={anfrage.stueck.kennungLabel}
@@ -650,7 +639,7 @@ function KorrigierenDialog({
         datumPflicht
         onAendern={(teil) => setForm((f) => ({ ...f, ...teil }))}
       />
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -671,18 +660,19 @@ function TauschenDialog({
     TAUSCH_GRUENDE.map((g) => [g, `${TAUSCH_WAHL[g].label} – ${TAUSCH_WAHL[g].folge}`]),
   ) as Record<TauschGrund, string>;
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel="Stück tauschen"
-      untertitel={untertitel(anfrage.bezug, anfrage.stueck.text)}
+      beschreibung={untertitel(anfrage.bezug, anfrage.stueck.text)}
       name="ausgabe-tauschen"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       mitPflichtfeldern
       bestaetigen={{
         text: AUSGABEN_DIALOG_TEXTE.TAUSCHEN,
-        grund,
+        sperrGrund: grund,
         onClick: () => {
           const body = tauschenBody(anfrage.stueck, form);
           if (body) onSenden(body);
@@ -702,7 +692,7 @@ function TauschenDialog({
         zeigen={gebaeudewirtschaftNoetig({ schluessel: anfrage.aufgabe.schluessel, tauschGrund: form.grund })}
       />
       <div className="space-y-2">
-        <p className="text-sm font-semibold text-foreground">{AUSGABEN_DIALOG_TEXTE.TAUSCH_NEU}</p>
+        <p className="text-sm font-semibold text-ink">{AUSGABEN_DIALOG_TEXTE.TAUSCH_NEU}</p>
         <StueckFelder
           idBasis={basis}
           kennungLabel={anfrage.stueck.kennungLabel}
@@ -714,7 +704,7 @@ function TauschenDialog({
         />
         <p className={HILFE}>{AUSGABEN_DIALOG_TEXTE.TAUSCH_ERKLAERUNG}</p>
       </div>
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -732,26 +722,27 @@ function ZuruecknehmenDialog({
   // Ein Zugang kommt nur als „gesperrt“ zurueck (ZURUECK); ein Gegenstand braucht eine Wahl.
   const [zustand, setZustand] = useState<RueckgabeZustandStelle | "">(zugang ? "ZURUECK" : "");
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={texte.zuruecknehmenTitel}
-      untertitel={untertitel(anfrage.bezug, anfrage.stueck.text)}
+      beschreibung={untertitel(anfrage.bezug, anfrage.stueck.text)}
       name="ausgabe-zurueckgenommen"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       mitPflichtfeldern={!zugang}
       bestaetigen={{
         text: texte.zuruecknehmenTitel,
-        grund: zustand ? null : AUSGABEN_DIALOG_TEXTE.ZUSTAND_FEHLT,
+        sperrGrund: zustand ? null : AUSGABEN_DIALOG_TEXTE.ZUSTAND_FEHLT,
         onClick: () => {
           if (zustand) onSenden(zuruecknehmenBody(anfrage.stueck, zustand));
         },
       }}
     >
-      <p className="text-muted-foreground">{AUSGABEN_DIALOG_TEXTE.RUECKNAHME_ERKLAERUNG}</p>
+      <p className="text-ink-2">{AUSGABEN_DIALOG_TEXTE.RUECKNAHME_ERKLAERUNG}</p>
       {zugang ? (
-        <p className="text-foreground">{AUSGABEN_DIALOG_TEXTE.SPERRUNG_SATZ}</p>
+        <p className="text-ink">{AUSGABEN_DIALOG_TEXTE.SPERRUNG_SATZ}</p>
       ) : (
         <>
           <WahlFeld
@@ -766,7 +757,7 @@ function ZuruecknehmenDialog({
           <GebaeudewirtschaftHinweis zeigen={gebaeudewirtschaftNoetig({ schluessel: anfrage.aufgabe.schluessel, zustand })} />
         </>
       )}
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -780,19 +771,20 @@ function EntfernenDialog({
 }: { anfrage: Extract<AusgabenDialogAnfrage, { art: "entfernen" }> } & DialogBasis) {
   const texte = artTexte(anfrage.aufgabe.ausgabeArt);
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={texte.entfernen}
-      untertitel={untertitel(anfrage.bezug, anfrage.stelleName)}
+      beschreibung={untertitel(anfrage.bezug, anfrage.stelleName)}
       name="ausgabe-entfernen"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
-      bestaetigen={{ text: AUSGABEN_DIALOG_TEXTE.ENTFERNEN, farbe: "rot", onClick: () => onSenden(entfernenBody(anfrage.stueck)) }}
+      onSchliessen={onAbbrechen}
+      bestaetigen={{ text: AUSGABEN_DIALOG_TEXTE.ENTFERNEN, variante: "critical", onClick: () => onSenden(entfernenBody(anfrage.stueck)) }}
     >
-      <p className="text-foreground">{AUSGABEN_DIALOG_TEXTE.ENTFERNEN_SATZ(anfrage.stueck.text)}</p>
-      <p className="text-muted-foreground">{AUSGABEN_DIALOG_TEXTE.ENTFERNEN_ERKLAERUNG(anfrage.aufgabe.ausgabeArt)}</p>
-    </DialogRahmen>
+      <p className="text-ink">{AUSGABEN_DIALOG_TEXTE.ENTFERNEN_SATZ(anfrage.stueck.text)}</p>
+      <p className="text-ink-2">{AUSGABEN_DIALOG_TEXTE.ENTFERNEN_ERKLAERUNG(anfrage.aufgabe.ausgabeArt)}</p>
+    </Dialog>
   );
 }
 

@@ -32,12 +32,13 @@
  * src/__tests__/lib/ausstattung.test.ts. Umgebung wie in den übrigen
  * Komponententests: jsdom im Docblock, ohne @testing-library/jest-dom.
  */
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   AUSSTATTUNG_KARTE_TEXTE,
   AUSSTATTUNG_KARTE_TITEL_ID,
   AusstattungKarte,
   ausstattungAktionSenden,
+  ausstattungMeldungMelden,
   type AusstattungAktionsAusgang,
 } from "@/components/ausstattung/ausstattung-karte";
 import {
@@ -79,6 +80,8 @@ import {
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+import { toast } from "@/components/ui/toast";
 
 jest.mock("next/link", () => ({
   __esModule: true,
@@ -356,9 +359,35 @@ const hinweisEl = (key: string) => document.querySelector(`[data-hinweis="${key}
 const dialog = () => screen.getByRole("dialog");
 const knopf = (wo: HTMLElement, name: RegExp | string) => within(wo).getByRole("button", { name });
 
+// Ergebnisse meldet die Karte seit dem UX-Umbau (Tag 8) als Toast.
+let toastOk: jest.SpyInstance;
+let toastFehler: jest.SpyInstance;
+beforeEach(() => {
+  toastOk = jest.spyOn(toast, "ok").mockImplementation(() => null);
+  toastFehler = jest.spyOn(toast, "fehler").mockImplementation(() => null);
+});
+afterEach(() => {
+  toastOk.mockRestore();
+  toastFehler.mockRestore();
+});
+/** Gesperrt heisst seit den Bausteinen `aria-disabled` (fokussierbar), nicht `disabled`. */
+const istGesperrt = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
+
 async function klick(el: HTMLElement) {
   await act(async () => {
     fireEvent.click(el);
+  });
+}
+
+/** „Hinweis an eine Stelle…“ steht seit dem UX-Umbau (Tag 8) im „…“-Menue neben „Position hinzufügen…“. */
+async function hinweisNeuWaehlen() {
+  const ausloeser = knopf(kartenEl()!, AUSSTATTUNG_KARTE_TEXTE.weitere);
+  ausloeser.focus();
+  fireEvent.keyDown(ausloeser, { key: "Enter" });
+  const eintrag = await screen.findByRole("menuitem", { name: AUSSTATTUNG_KARTE_TEXTE.hinweisNeu });
+  await act(async () => {
+    fireEvent.click(eintrag);
+    await new Promise((fertig) => setTimeout(fertig, 0));
   });
 }
 
@@ -369,6 +398,24 @@ function bodies(onAktion: jest.Mock): AusstattungAktionBody[] {
 // =============================================
 // 1. Zustände (Feinplan 1.6)
 // =============================================
+
+describe("Meldungen als Toast", () => {
+  it("es gilt nur das letzte Ergebnis: der nächste Aufruf schließt einen stehenden Fehler-Toast", () => {
+    toastFehler.mockImplementation(() => 7);
+    const schliessen = jest.spyOn(toast, "schliessen").mockImplementation(() => undefined);
+    try {
+      ausstattungMeldungMelden("fehler", "Erster Fehler.");
+      expect(schliessen).not.toHaveBeenCalled();
+      ausstattungMeldungMelden("ok", "Gespeichert.");
+      expect(schliessen).toHaveBeenCalledWith(7);
+      expect(toastOk).toHaveBeenCalledWith("Gespeichert.");
+      ausstattungMeldungMelden("ok", "Noch einmal.");
+      expect(schliessen).toHaveBeenCalledTimes(1);
+    } finally {
+      schliessen.mockRestore();
+    }
+  });
+});
 
 describe("Zustände", () => {
   it("ohne Übersicht (keine HR-Rolle) keine Karte", () => {
@@ -416,7 +463,7 @@ describe("Zustände", () => {
     karte(u);
     expect(kartenEl()?.dataset.zustand).toBe("BEARBEITBAR");
     expect(knopf(kartenEl()!, AUSSTATTUNG_KARTE_TEXTE.hinzufuegen)).toBeTruthy();
-    expect(knopf(kartenEl()!, AUSSTATTUNG_KARTE_TEXTE.hinweisNeu)).toBeTruthy();
+    expect(knopf(kartenEl()!, AUSSTATTUNG_KARTE_TEXTE.weitere)).toBeTruthy();
     expect(kartenEl()?.textContent).toContain(MELDUNGEN.UEBERSICHT_LEER);
   });
 });
@@ -489,13 +536,13 @@ describe("Inhalt nach Mockup 6.3", () => {
     karte();
     const tel = zeileEl("z-tel");
     const bearbeiten = knopf(tel, /^Bearbeiten…/) as HTMLButtonElement;
-    expect(bearbeiten.disabled).toBe(true);
+    expect(istGesperrt(bearbeiten)).toBe(true);
     expect(tel.querySelector("[data-sperrgrund]")?.textContent).toBe(MELDUNGEN.AUFGABE_ERLEDIGT);
     expect(bearbeiten.getAttribute("aria-describedby")).toBe(tel.querySelector("[data-sperrgrund]")?.id);
     // Auswahl mit erledigter Option: ergänzen geht, streichen nicht.
     const zug = zeileEl("z-zug");
-    expect((knopf(zug, /^Bearbeiten…/) as HTMLButtonElement).disabled).toBe(false);
-    expect((knopf(zug, /^Streichen…/) as HTMLButtonElement).disabled).toBe(true);
+    expect(istGesperrt(knopf(zug, /^Bearbeiten…/))).toBe(false);
+    expect(istGesperrt(knopf(zug, /^Streichen…/))).toBe(true);
   });
 });
 
@@ -564,7 +611,7 @@ describe("Bearbeiten", () => {
     ]);
     // Erfolg: Dialog zu, Meldung des Servers in der Karte.
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(kartenEl()?.querySelector('[data-meldung="ok"]')?.textContent).toContain("Änderung gespeichert.");
+    expect(toastOk).toHaveBeenCalledWith(expect.stringContaining("Änderung gespeichert."));
   });
 
   it("der Fehlertext des Servers bleibt im offenen Dialog", async () => {
@@ -573,7 +620,8 @@ describe("Bearbeiten", () => {
     fireEvent.change(within(dialog()).getByLabelText(/^Bemerkung/), { target: { value: "Ohne Hülle" } });
     await klick(within(dialog()).getByRole("button", { name: "Speichern" }));
     expect(within(dialog()).getByRole("alert").textContent).toBe(MELDUNGEN.AUFGABE_ERLEDIGT);
-    expect(kartenEl()?.querySelector("[data-meldung]")).toBeNull();
+    expect(toastOk).not.toHaveBeenCalled();
+    expect(toastFehler).not.toHaveBeenCalled();
   });
 
   it("Stellenwechsel und Fälligkeit entfernen", async () => {
@@ -800,7 +848,7 @@ describe("Hinweise an Stellen (E-A14, F20)", () => {
     const { onAktion } = karte(uebersicht(), { ausgang: { ok: false, status: 409, meldung: MELDUNGEN.KARTE_VERSAND_LAEUFT } });
     await klick(knopf(hinweisEl("IT"), /^Zur Kenntnis genommen/));
     expect(bodies(onAktion)).toEqual([{ aktion: "hinweis-gesehen", departmentKey: "IT" }]);
-    expect(kartenEl()?.querySelector('[data-meldung="fehler"]')?.textContent).toContain(MELDUNGEN.KARTE_VERSAND_LAEUFT);
+    expect(toastFehler).toHaveBeenCalledWith(MELDUNGEN.KARTE_VERSAND_LAEUFT);
   });
 
   it("„Zur Kenntnis genommen“: danach liegt der Fokus auf dem Kartentitel, nicht auf `body`", async () => {
@@ -823,15 +871,17 @@ describe("Hinweise an Stellen (E-A14, F20)", () => {
 
     expect(within(hinweisEl("IT")).queryByRole("button", { name: /^Zur Kenntnis genommen/ })).toBeNull();
     expect(document.activeElement?.id).toBe(AUSSTATTUNG_KARTE_TITEL_ID);
-    expect(kartenEl()?.querySelector('[data-meldung="ok"]')?.textContent).toContain(OK.meldung);
+    expect(toastOk).toHaveBeenCalledWith(OK.meldung);
   });
 
-  it("„Zur Kenntnis genommen“ abgelehnt: Fokus ebenfalls auf dem Kartentitel, die Meldung darunter", async () => {
+  it("„Zur Kenntnis genommen“ abgelehnt: der Knopf bleibt und behält den Fokus, der Fehler als Toast", async () => {
     karte(uebersicht(), { ausgang: { ok: false, status: 409, meldung: MELDUNGEN.KARTE_VERSAND_LAEUFT } });
     const ausloeser = knopf(hinweisEl("IT"), /^Zur Kenntnis genommen/);
     ausloeser.focus();
     await klick(ausloeser);
-    expect(document.activeElement?.id).toBe(AUSSTATTUNG_KARTE_TITEL_ID);
+    await waitFor(() => expect(toastFehler).toHaveBeenCalledWith(MELDUNGEN.KARTE_VERSAND_LAEUFT));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.activeElement).toBe(ausloeser);
   });
 
   it("erledigte Hinweis-Aufgabe: „Bearbeiten…“ gesperrt mit Grund", () => {
@@ -849,13 +899,19 @@ describe("Hinweise an Stellen (E-A14, F20)", () => {
       jetzt: JETZT,
     });
     karte(u);
-    expect((knopf(hinweisEl("IT"), /^Bearbeiten…/) as HTMLButtonElement).disabled).toBe(true);
+    expect(istGesperrt(knopf(hinweisEl("IT"), /^Bearbeiten…/))).toBe(true);
     expect(hinweisEl("IT").querySelector("[data-sperrgrund]")?.textContent).toBe(MELDUNGEN.AUFGABE_ERLEDIGT);
+  });
+
+  it("ohne Stelle ohne Hinweis gibt es kein „…“-Menü, „Position hinzufügen…“ bleibt", () => {
+    karte({ ...uebersicht(), stellen: [] });
+    expect(within(kartenEl()!).queryByRole("button", { name: AUSSTATTUNG_KARTE_TEXTE.weitere })).toBeNull();
+    expect(knopf(kartenEl()!, AUSSTATTUNG_KARTE_TEXTE.hinzufuegen)).toBeTruthy();
   });
 
   it("„Hinweis an eine Stelle…“: nur Stellen ohne Hinweis, Text Pflicht", async () => {
     const { onAktion } = karte();
-    await klick(knopf(kartenEl()!, AUSSTATTUNG_KARTE_TEXTE.hinweisNeu));
+    await hinweisNeuWaehlen();
     const d = dialog();
     const stellen = [...(within(d).getByLabelText(/^Stelle/) as HTMLSelectElement).options].map((o) => o.value);
     expect(stellen).not.toContain("IT");
@@ -1122,9 +1178,7 @@ describe("Detailseite: Reiter Checkliste", () => {
     expect(neu[0][0]).toBe(`/api/onboarding/${VORGANG}/ausstattung`);
     expect(JSON.parse(String((neu[0][1] as RequestInit).body))).toEqual({ aktion: "hinweis-gesehen", departmentKey: "IT" });
     expect(neu[1][0]).toBe(`/api/onboarding/${VORGANG}`);
-    expect(kartenEl()?.querySelector('[data-meldung="ok"]')?.textContent).toContain(
-      "Hinweis als zur Kenntnis genommen markiert.",
-    );
+    expect(toastOk).toHaveBeenCalledWith(expect.stringContaining("Hinweis als zur Kenntnis genommen markiert."));
   });
 });
 
@@ -1180,6 +1234,6 @@ describe("Reiter Checkliste ohne Vorlage: die erste Aufgabe entsteht aus einer A
     expect(document.querySelector('[data-leer="checkliste"]')).toBeNull();
     expect(document.querySelector('[data-fortschritt="checkliste"]')).not.toBeNull();
     expect(kartenEl()).toBe(vorher);
-    expect(kartenEl()?.querySelector('[data-meldung="ok"]')?.textContent).toContain("Änderung gespeichert.");
+    expect(toastOk).toHaveBeenCalledWith(expect.stringContaining("Änderung gespeichert."));
   });
 });

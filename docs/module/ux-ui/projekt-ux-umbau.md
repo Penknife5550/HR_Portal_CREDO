@@ -2352,6 +2352,50 @@ Offboarding-Abnahme in drei Breiten.
   mit `ZEILEN_HINWEIS_TOENE` (Kontrast- und Markup-Test, Musterseite bei den Hinweisen).
 - `npm run pruefen`: grün (8955 Tests).
 
+### 08.12.2026 – Onboarding, Tag 8 (Karte „Ausstattung & Zugänge“ samt Ausgaben)
+
+Auf `ux-onboarding-ausstattung` (Tag 7 mit PR #28 in `main`, `cf1b114`).
+- **Karte** `ausstattung-karte.tsx` neu gezeichnet: `Gruppe` (Kartentitel als Fokusziel) mit einer `Zeile`
+  je Stelle (`h4`), Stand der Aufgabe als `Statuspille` über `AUSSTATTUNG_STAND_TON` (offen `wait`,
+  erledigt `ok`, entfällt `neutral`; „Eilt“ als Pille `critical`), Vorlauf-Warnung, Adresslücke und
+  Zustandssatz als `ZeilenHinweis`, leer als `Leerzustand`. Im Kopf „Position hinzufügen…“, „Hinweis an
+  eine Stelle…“ im „…“-`Menue` daneben (zwei Knöpfe drückten den Titel bei 390 px zusammen); der
+  Einleitungssatz steht in der ersten Zeile statt im Kopf. Knöpfe als `Button`, gesperrt `aria-disabled`;
+  die Textspalte einer Zeile hat `basis-64`, damit Pille und Knöpfe auf dem Handy darunter rutschen.
+- **Meldungen:** die eigene Leiste der Karte entfällt — Ergebnis als Toast (`ausstattungMeldungMelden`:
+  nur das letzte Ergebnis, ein Fehler-Toast bleibt, bis das nächste ihn schließt), ein Fehler zu einem
+  offenen Dialog im Dialog. Verschwindet ein Auslöser mit dem neuen Stand, bekommt der Kartentitel im
+  nächsten Takt den Fokus; bleibt er (abgelehntes „Zur Kenntnis genommen“), behält er ihn.
+- **Dialoge:** die fünf der Karte (`ausstattung-dialoge.tsx`) und die fünf der Ausgaben
+  (`ausgaben-dialoge.tsx`) von `DialogRahmen` auf den Baustein `Dialog`; Felder in `TEXTFELD_FARBEN`,
+  „Weiteres Stück“, „Stück weglassen“, „Hinweis entfernen…“ als `Button`, der Hinweis zur
+  Gebäudewirtschaft als `ZeilenHinweis`. **`Dialog`** bekommt `mitPflichtfeldern` (Zeile „* Pflichtfeld“
+  im Fuß) und exportiert `Pflicht` (Sternchen, nur Zierde); Test und Musterseite dazu.
+- **Ausgaben-Zeilen** (`ausgaben-zeile.tsx`): Stücke auf `surface`, Knöpfe als `Button`, „Übergabe nicht
+  vermerkt“ als `ZeilenHinweis`. `ProtokollZeile` zeichnet mit Tokens und nimmt `className` (Vorgabe
+  `mt-3`) — sie steht auch im Reiter „Rückgaben“ des Offboardings und in der Upload-Karte, die damit
+  dieselbe Optik bekommen (Feinplan, Punkt 8: beide Module).
+- Sperrklinke: unverändert (die Dateien standen schon auf 0).
+- Tests: Karte und Ausgaben auf Toast-Spione und `aria-disabled` umgestellt, Menü per Tastatur; neu: nur
+  das letzte Ergebnis als Toast, kein Menü ohne Stelle ohne Hinweis, Pflichtfeld-Zeile des Dialogs.
+- **Bilder** (drei Breiten): auf dem fiktiven Dev-Vorgang (laufend) über die Karte drei Katalogpositionen,
+  eine freie Position mit „Zurückgeben“ und ein Hinweis angelegt (keine Mail); Karte, „Position
+  hinzufügen“, „Bearbeiten“, „Streichen“ und „Übergabe vermerken“ ohne Befund nach den zwei Korrekturen
+  für 390 px; abgesagter Vorgang „nur noch lesbar“ mit Leerzustand. Offboarding-Bilder an Tag 9.
+- **Durchsicht** (Workflow, vier Blickwinkel, jeder Befund gegengeprüft, 10 Agenten): kein Befund
+  bestätigt, sechs verworfen (Gebäudewirtschaft-Satz nur noch 5 s als Toast — steht vorher im Dialog;
+  Optik von `ProtokollZeile` im Offboarding — beauftragt; getrennte Fehler-Merker je Karte — gewollt;
+  drei Testlücken, zwei davon trotzdem ergänzt).
+- **Code-Review** (`/code-review`): keine Fehler, sechs Kleinigkeiten. Behoben: Nach einer
+  Dialog-Aktion sprang der Fokus erst auf den Kartentitel, dann zurück auf den Auslöser (der Ersatzsprung
+  läuft jetzt nur nach Direktaktionen); der Klassenstring der Felder stand doppelt in beiden
+  Dialog-Dateien (jetzt `FELD_KLASSE` aus `textfeld.tsx`); der Sperrgrund eines gebundenen Stücks hing an
+  keinem Knopf (`aria-describedby`, Altbestand). Bewusst gelassen: „Streichen…“/„Entfernen…“ ohne Rot
+  (`Button` kennt nur das gefüllte `critical`, das in jeder Zeile zu laut wäre; die Rückfrage ist rot),
+  `ProtokollZeile` im Offboarding (beauftragt, s. o.), ein Fehler-Merker je Karte (ein Fehler der einen
+  Karte wird durch den Erfolg der anderen nicht überholt).
+- `npm run pruefen`: grün (8959 Tests).
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |
