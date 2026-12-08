@@ -37,6 +37,9 @@
  *     ist ihr Kontrast schon gerechnet (ui-kontrast.test.ts).
  *   - Der Rand haelt den Dialog im Windows-Kontrastmodus sichtbar (dort
  *     entfallen Flaechen und Schatten).
+ *   - Formulare: Pflichtfelder tragen `Pflicht` (rotes Sternchen, nur Zierde —
+ *     das Feld selbst `required`/`aria-required`), `mitPflichtfeldern` setzt
+ *     dazu die Zeile „* Pflichtfeld“ in den Fuss.
  *
  * Die Ueberlagerung (`fixed inset-0`) gibt es NUR hier; `src/components/ui/`
  * ist bei diesem Muster von der Sperrklinke ausgenommen.
@@ -88,7 +91,19 @@ export interface DialogProps {
   rolle?: "dialog" | "alertdialog";
   /** `data-dialog` fuer Selektoren und Tests. */
   name?: string;
+  /** Zeile „* Pflichtfeld“ im Fuss — fuer Formulare, deren Pflichtfelder ein Sternchen tragen (`Pflicht`). */
+  mitPflichtfeldern?: boolean;
   children?: ReactNode;
+}
+
+/** Das Sternchen hinter der Beschriftung eines Pflichtfelds (fuer Screenreader zaehlt `aria-required`). */
+export function Pflicht() {
+  return (
+    <span className="text-critical" aria-hidden="true">
+      {" "}
+      *
+    </span>
+  );
 }
 
 function nichtSchliessen(e: Event) {
@@ -108,6 +123,7 @@ export function Dialog({
   abbrechenText,
   rolle = "dialog",
   name,
+  mitPflichtfeldern = false,
   children,
 }: DialogProps) {
   const grundId = useId();
@@ -223,6 +239,11 @@ export function Dialog({
               {grundSichtbar && (
                 <p id={grundId} data-zeile="grund" className="text-xs text-ink-2">
                   {sperrGrund}
+                </p>
+              )}
+              {mitPflichtfeldern && (
+                <p className="text-2xs text-ink-2" data-zeile="pflichtfelder">
+                  * Pflichtfeld
                 </p>
               )}
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

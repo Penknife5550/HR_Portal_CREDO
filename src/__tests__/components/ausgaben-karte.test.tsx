@@ -89,6 +89,8 @@ import { heuteInBerlin, tageSpaeter } from "@/lib/kalendertag";
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+import { toast } from "@/components/ui/toast";
+
 jest.mock("next/link", () => ({
   __esModule: true,
   default: ({ href, children, className }: { href: string; children?: React.ReactNode; className?: string }) => (
@@ -308,6 +310,20 @@ const ausgabenEl = (aufgabeId: string) => document.querySelector(`[data-ausgaben
 const stueckEl = (id: string) => document.querySelector(`[data-ausgabe="${id}"]`) as HTMLElement;
 const dialog = () => screen.getByRole("dialog");
 const knopf = (wo: HTMLElement, name: RegExp | string) => within(wo).getByRole("button", { name });
+
+// Ergebnisse meldet die Karte seit dem UX-Umbau (Tag 8) als Toast.
+let toastOk: jest.SpyInstance;
+let toastFehler: jest.SpyInstance;
+beforeEach(() => {
+  toastOk = jest.spyOn(toast, "ok").mockImplementation(() => null);
+  toastFehler = jest.spyOn(toast, "fehler").mockImplementation(() => null);
+});
+afterEach(() => {
+  toastOk.mockRestore();
+  toastFehler.mockRestore();
+});
+/** Gesperrt heisst seit den Bausteinen `aria-disabled` (fokussierbar), nicht `disabled`. */
+const istGesperrt = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
 const knopfNamen = (wo: HTMLElement | null) =>
   wo ? within(wo).queryAllByRole("button").map((b) => b.textContent ?? "") : [];
 
@@ -348,7 +364,7 @@ describe("Anzeige je Aufgabe", () => {
     expect(stueckEl("a-ipad").textContent).toContain("übergeben 28.01.2026 · FES-IPAD-0412 · über den Link");
     expect(stueckEl("a-ipad-alt").textContent).toContain("übergeben 20.01.2026 · FES-IPAD-0100 · von HR vermerkt · ersetzt");
     expect(stueckEl("a-ipad-alt").dataset.ausgabeZustand).toBe("ERSETZT");
-    expect(stueckEl("a-ipad-alt").querySelector(".text-muted-foreground")?.textContent).toContain("ersetzt");
+    expect(stueckEl("a-ipad-alt").querySelector(".text-ink-2")?.textContent).toContain("ersetzt");
     expect(stueckEl("a-haupt").textContent).toContain("übergeben 29.01.2026 · von HR vermerkt");
     expect(stueckEl("a-mail").textContent).toContain("eingerichtet 20.01.2026 · über den Link");
     // Die Ausgaben stehen unter der Option, nicht an der Zeile.
@@ -562,7 +578,7 @@ describe("Dialoge", () => {
       },
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(kartenEl().querySelector('[data-meldung="ok"]')?.textContent).toContain("Übergabe vermerkt.");
+    expect(toastOk).toHaveBeenCalledWith(expect.stringContaining("Übergabe vermerkt."));
   });
 
   it("Vermerken: ein Stück weglassen, ein Datum in der Zukunft sperrt mit Grund", async () => {
@@ -574,7 +590,7 @@ describe("Dialoge", () => {
     expect(document.activeElement?.textContent).toBe(AUSGABEN_DIALOG_TEXTE.WEITERES_STUECK);
     eingeben(within(dialog()).getByLabelText("Übergeben am"), tageSpaeter(HEUTE, 1));
     const speichern = knopf(dialog(), "Übergabe speichern") as HTMLButtonElement;
-    expect(speichern.disabled).toBe(true);
+    expect(istGesperrt(speichern)).toBe(true);
     expect(dialog().querySelector('[data-zeile="grund"]')?.textContent).toBe(MELDUNGEN_AUSGABEN.DATUM_IN_ZUKUNFT);
     expect(onAusgabenAktion).not.toHaveBeenCalled();
   });
@@ -595,7 +611,7 @@ describe("Dialoge", () => {
     const { onAusgabenAktion } = karte();
     await klick(knopf(stueckEl("a-haupt"), /^Tauschen…/));
     const tauschen = knopf(dialog(), AUSGABEN_DIALOG_TEXTE.TAUSCHEN) as HTMLButtonElement;
-    expect(tauschen.disabled).toBe(true);
+    expect(istGesperrt(tauschen)).toBe(true);
     expect(dialog().querySelector('[data-zeile="grund"]')?.textContent).toBe(MELDUNGEN_AUSGABEN.TAUSCH_GRUND_FEHLT);
     expect(within(dialog()).getByLabelText(/^Schlüsselnummer/)).not.toBeNull();
 
@@ -623,7 +639,7 @@ describe("Dialoge", () => {
     const { onAusgabenAktion } = karte();
     await klick(knopf(stueckEl("a-haupt"), /^Zurückgenommen…/));
     expect(dialog().textContent).toContain(AUSGABE_ART_TEXTE.RUECKGABE.zuruecknehmenTitel);
-    expect((knopf(dialog(), AUSGABE_ART_TEXTE.RUECKGABE.zuruecknehmenTitel) as HTMLButtonElement).disabled).toBe(true);
+    expect(istGesperrt(knopf(dialog(), AUSGABE_ART_TEXTE.RUECKGABE.zuruecknehmenTitel))).toBe(true);
     expect(dialog().querySelector('[data-zeile="grund"]')?.textContent).toBe(AUSGABEN_DIALOG_TEXTE.ZUSTAND_FEHLT);
     await klick(within(dialog()).getByRole("radio", { name: RUECKNAHME_WAHL.BESCHAEDIGT }));
     expect(document.querySelector('[data-hinweis="gebaeudewirtschaft"]')).toBeNull();
@@ -648,7 +664,7 @@ describe("Dialoge", () => {
     const kennung = within(dialog()).getByLabelText(/^Inventarnummer/) as HTMLInputElement;
     expect(kennung.value).toBe("FES-IPAD-0412");
     expect((within(dialog()).getByLabelText(/^Übergeben am/) as HTMLInputElement).value).toBe("2026-01-28");
-    expect((knopf(dialog(), AUSGABEN_DIALOG_TEXTE.KORRIGIEREN) as HTMLButtonElement).disabled).toBe(true);
+    expect(istGesperrt(knopf(dialog(), AUSGABEN_DIALOG_TEXTE.KORRIGIEREN))).toBe(true);
     expect(dialog().querySelector('[data-zeile="grund"]')?.textContent).toBe(AUSGABEN_DIALOG_TEXTE.KEINE_AENDERUNG);
     eingeben(kennung, "FES-IPAD-0413");
     await klick(knopf(dialog(), AUSGABEN_DIALOG_TEXTE.KORRIGIEREN));
@@ -937,7 +953,7 @@ describe("Detailseite: abgeschlossener Vorgang, Übergabe nachtragen", () => {
     });
     expect(neu[1][0]).toBe(`/api/onboarding/${VORGANG}`);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(kartenEl().querySelector('[data-meldung="ok"]')?.textContent).toContain("Übergabe vermerkt.");
+    expect(toastOk).toHaveBeenCalledWith(expect.stringContaining("Übergabe vermerkt."));
 
     // Danach tauschen — dieselbe Route, wieder neu geladen.
     const vorTausch = f.mock.calls.length;

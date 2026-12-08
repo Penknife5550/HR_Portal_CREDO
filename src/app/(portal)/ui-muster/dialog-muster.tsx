@@ -13,7 +13,7 @@ import { vorgangslistePfad } from "@/lib/adressen";
 import { useRef, useState } from "react";
 import { Download, History, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BestaetigungsDialog, Dialog } from "@/components/ui/dialog";
+import { BestaetigungsDialog, Dialog, Pflicht } from "@/components/ui/dialog";
 import { Gruppe, Zeile } from "@/components/ui/gruppe";
 import { Menue } from "@/components/ui/menue";
 import { Segment } from "@/components/ui/segment";
@@ -98,6 +98,7 @@ export function DialogMuster() {
         beschreibung="Meldebescheinigung"
         gesperrt={laeuft}
         fehler={fehler}
+        mitPflichtfeldern
         bestaetigen={{
           text: "Zurückweisen",
           laeuftText: "Wird gesendet …",
@@ -106,9 +107,14 @@ export function DialogMuster() {
         }}
       >
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-ink-2">Begründung</span>
+          <span className="mb-1.5 block text-xs font-semibold text-ink-2">
+            Begründung
+            <Pflicht />
+          </span>
           <textarea
             data-autofokus
+            required
+            aria-required="true"
             rows={3}
             value={grund}
             onChange={(e) => setGrund(e.target.value)}

@@ -16,7 +16,7 @@
  */
 import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { BestaetigungsDialog, Dialog, type DialogProps } from "@/components/ui/dialog";
+import { BestaetigungsDialog, Dialog, Pflicht, type DialogProps } from "@/components/ui/dialog";
 import { STATUS_TOENE } from "@/components/ui/statuspille";
 import { axeVerstoesse } from "../hilfen/axe";
 
@@ -306,6 +306,30 @@ describe("Dialog: Fehler und Sperrgrund", () => {
       />,
     );
     expect(screen.queryByText("Bitte eine Begründung eintragen.")).toBeNull();
+  });
+});
+
+describe("Dialog: Pflichtfelder", () => {
+  it("mitPflichtfeldern setzt „* Pflichtfeld“ in den Fuss; ohne steht dort nichts", () => {
+    const { rerender } = render(<Dialog offen onSchliessen={() => {}} titel="Titel" mitPflichtfeldern />);
+    expect(document.querySelector('[data-zeile="pflichtfelder"]')?.textContent).toBe("* Pflichtfeld");
+    rerender(<Dialog offen onSchliessen={() => {}} titel="Titel" />);
+    expect(document.querySelector('[data-zeile="pflichtfelder"]')).toBeNull();
+  });
+
+  it("das Sternchen ist Zierde: fuer Screenreader zaehlt aria-required am Feld", async () => {
+    render(
+      <Dialog offen onSchliessen={() => {}} titel="Titel" mitPflichtfeldern>
+        <label htmlFor="feld">
+          Begründung
+          <Pflicht />
+        </label>
+        <input id="feld" required aria-required="true" />
+      </Dialog>,
+    );
+    expect(screen.getByRole("textbox", { name: "Begründung" })).not.toBeNull();
+    expect(document.querySelector('[aria-hidden="true"].text-critical')?.textContent?.trim()).toBe("*");
+    expect(await axeVerstoesse(document.body)).toEqual([]);
   });
 });
 

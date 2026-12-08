@@ -48,6 +48,17 @@ export const TEXTFELD_FARBEN = {
   fehler: "text-critical",
 } as const;
 
+/**
+ * Klassen eines Formularfelds, das (noch) kein Baustein ist — Auswahl,
+ * Datum, mehrzeiliger Text in Dialogen: dieselben Farben und derselbe
+ * Fokusring wie `Textfeld`, damit keine Seite den String kopiert.
+ */
+export const FELD_KLASSE = cn(
+  "w-full rounded-lg border px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action disabled:cursor-not-allowed",
+  TEXTFELD_FARBEN.feld,
+  TEXTFELD_FARBEN.gesperrt,
+);
+
 export type TextfeldTyp = "text" | "email" | "tel" | "url" | "number";
 
 export interface TextfeldProps extends Omit<ComponentProps<"input">, "type" | "children"> {

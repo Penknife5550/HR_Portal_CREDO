@@ -2,8 +2,8 @@
 
 /**
  * Die Dialoge der Karte „Ausstattung & Zugänge“ im Reiter Checkliste
- * (Feinplan S16, Mockup 6.3) — alle ueber `DialogRahmen`
- * (src/components/unterlagen/dialog-rahmen.tsx):
+ * (Feinplan S16, Mockup 6.3) — seit dem UX-Umbau (Feinplan Onboarding,
+ * Tag 8) alle ueber den Baustein `Dialog` (src/components/ui/dialog.tsx):
  *
  *   HinzufuegenDialog       „Position hinzufügen…“: aus dem Katalog dieses
  *                           Vorgangs (`hinzufuegbar`) oder frei (Ja/Nein,
@@ -28,13 +28,15 @@
  * gesperrten Knopf. Was nur der Server weiss (Katalog inzwischen geaendert,
  * gleichzeitige Aenderung), meldet er selbst.
  *
- * Portal: Texte ohne Anrede. Nur Farb-Tokens (neue Datei, Stand 0 in der
- * Sperrklinke). Unter jedem Bemerkungs- und Hinweisfeld steht
+ * Portal: Texte ohne Anrede. Nur Farb-Tokens des UX-Umbaus (Felder wie
+ * `Textfeld`: `TEXTFELD_FARBEN`; Stand 0 in der Sperrklinke). Unter jedem Bemerkungs- und Hinweisfeld steht
  * `BEMERKUNG_HINWEIS` (Plan, Abschnitt 10).
  */
 
 import { useId, useState, type ReactNode } from "react";
-import { DialogRahmen } from "@/components/unterlagen/dialog-rahmen";
+import { Button } from "@/components/ui/button";
+import { Dialog, Pflicht } from "@/components/ui/dialog";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
 import { ganzzahlAusText } from "@/components/ausstattung/position-dialog";
 import { ablaufKalendertag, istKalendertag } from "@/lib/kalendertag";
 import {
@@ -134,28 +136,16 @@ export function datumFeldWert(iso: string | null | undefined): string {
   return ablaufKalendertag(iso) ?? "";
 }
 
-const EINGABE =
-  "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-60";
-const LABEL = "mb-1 block text-sm font-medium text-foreground";
-const HILFE = "mt-1 text-xs text-muted-foreground";
-const KNOPF_KRITISCH =
-  "rounded-md border border-credo-rot/40 px-2.5 py-1 text-xs text-credo-rot hover:bg-credo-rot/10 disabled:opacity-50";
-
-function Pflicht() {
-  return (
-    <span className="text-credo-rot" aria-hidden="true">
-      {" "}
-      *
-    </span>
-  );
-}
+const EINGABE = FELD_KLASSE;
+const LABEL = "mb-1 block text-sm font-medium text-ink";
+const HILFE = "mt-1 text-xs text-ink-2";
 
 /** Kasten mit Text, der nur gelesen wird (Hinweis der Fuehrungskraft beim Uebernehmen). */
 function LeseKasten({ titel, children }: { titel: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-border bg-muted px-3 py-2">
-      <p className="text-xs font-medium text-muted-foreground">{titel}</p>
-      <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-foreground">{children}</p>
+    <div className="rounded-lg border border-hairline bg-surface px-3 py-2">
+      <p className="text-xs font-medium text-ink-2">{titel}</p>
+      <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink">{children}</p>
     </div>
   );
 }
@@ -230,7 +220,7 @@ function OptionenFeld({
           const an = gewaehlt.includes(option);
           const fest = gesperrt[option];
           return (
-            <label key={option} className="flex items-start gap-2 text-sm text-foreground">
+            <label key={option} className="flex items-start gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 className="mt-0.5 h-4 w-4 shrink-0"
@@ -242,7 +232,7 @@ function OptionenFeld({
               />
               <span>
                 {option}
-                {an && fest && <span className="block text-xs text-muted-foreground">{fest}</span>}
+                {an && fest && <span className="block text-xs text-ink-2">{fest}</span>}
               </span>
             </label>
           );
@@ -466,24 +456,24 @@ export function HinzufuegenDialog({
   }));
 
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={hinweis ? "Hinweis als Position übernehmen" : "Position hinzufügen"}
-      untertitel={
+      beschreibung={
         hinweis
           ? `${hinweis.stelleName} · der Hinweis bleibt bestehen und steht weiter auf der Aufgabenseite der Stelle.`
           : `Die Position wird eine Aufgabe in „${AUSSTATTUNG_KATEGORIE}“, bei einer Auswahl je Option eine.`
       }
       name="ausstattung-hinzufuegen"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       mitPflichtfeldern
       bestaetigen={{
         text: hinweis ? "Übernehmen" : "Hinzufügen",
         onClick: () => onSenden(hinzufuegenBody(f, hinzufuegbar, hinweis?.departmentKey)),
-        grund,
-        farbe: "blau",
+        sperrGrund: grund,
       }}
     >
       {hinweis && <LeseKasten titel={hinweis.quelleLabel}>{hinweis.text}</LeseKasten>}
@@ -491,7 +481,7 @@ export function HinzufuegenDialog({
       {hinzufuegbar.length > 0 && (
         <fieldset>
           <legend className={LABEL}>Woher</legend>
-          <div className="flex flex-wrap gap-4 text-sm text-foreground">
+          <div className="flex flex-wrap gap-4 text-sm text-ink">
             <label className="flex items-center gap-2">
               <input
                 type="radio"
@@ -691,7 +681,7 @@ export function HinzufuegenDialog({
           onAendern={(bemerkung) => setze({ bemerkung })}
         />
       )}
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -852,16 +842,17 @@ export function BearbeitenDialog({
   const art = istAusstattungsArt(zeile.art) ? ART_NAMEN[zeile.art] : zeile.art;
 
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={`„${zeile.angabe?.label ?? zeile.bezeichnung}“ bearbeiten`}
-      untertitel={`${stelleName} · ${art}`}
+      beschreibung={`${stelleName} · ${art}`}
       name="ausstattung-bearbeiten"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       mitPflichtfeldern
-      bestaetigen={{ text: "Speichern", onClick: () => onSenden(bearbeitenAenderung(zeile, departmentKey, f).body), grund, farbe: "blau" }}
+      bestaetigen={{ text: "Speichern", onClick: () => onSenden(bearbeitenAenderung(zeile, departmentKey, f).body), sperrGrund: grund }}
     >
       {zeile.art === "AUSWAHL" && (
         <OptionenFeld
@@ -921,7 +912,7 @@ export function BearbeitenDialog({
               const feld = `${id}-faellig-${zeile.aufgaben.indexOf(a)}`;
               return (
                 <div key={a.option || "ganz"} className="grid grid-cols-1 items-center gap-1 sm:grid-cols-2 sm:gap-3">
-                  <label htmlFor={feld} className="text-sm text-foreground">
+                  <label htmlFor={feld} className="text-sm text-ink">
                     {/* Eindeutiger Name: Die Option heisst oben schon das Kaestchen der Auswahl. */}
                     <span className="sr-only">Fälligkeit </span>
                     {a.option || a.titel}
@@ -944,7 +935,7 @@ export function BearbeitenDialog({
           </p>
         </fieldset>
       )}
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -974,22 +965,23 @@ export function StreichenDialog({
   onSenden: (body: AusstattungAktionBody) => void;
 }) {
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={`„${zeile.angabe?.label ?? zeile.bezeichnung}“ streichen?`}
-      untertitel={stelleName}
+      beschreibung={stelleName}
       name="ausstattung-streichen"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
-      bestaetigen={{ text: "Streichen", onClick: () => onSenden(streichenBody(zeile)), farbe: "rot" }}
+      onSchliessen={onAbbrechen}
+      bestaetigen={{ text: "Streichen", onClick: () => onSenden(streichenBody(zeile)), variante: "critical" }}
     >
-      <p className="text-foreground">{`Die Position entfällt für die Stelle ${stelleName}.`}</p>
-      <p className="text-muted-foreground">
+      <p className="text-ink">{`Die Position entfällt für die Stelle ${stelleName}.`}</p>
+      <p className="text-ink-2">
         Hat die Stelle sie noch nicht per E-Mail erhalten, verschwindet sie ganz. Sonst bleibt sie auf ihrer
         Aufgabenseite mit „entfällt“ stehen; davon erfährt sie mit „Nachtrag senden“.
       </p>
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -1079,20 +1071,21 @@ export function HinweisDialog({
   const body = hinweisBody(hinweis, f);
 
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={bestand ? `Hinweis an ${bestand.stelleName} bearbeiten` : "Hinweis an eine Stelle"}
-      untertitel={
+      beschreibung={
         bestand
           ? hinweis?.quelleLabel
           : "Die Stelle bekommt dazu die Aufgabe „Hinweis der Führungskraft beachten“ und liest den Hinweis auf ihrer Aufgabenseite."
       }
       name="ausstattung-hinweis"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
+      onSchliessen={onAbbrechen}
       mitPflichtfeldern
-      bestaetigen={{ text: "Speichern", onClick: () => body && onSenden(body), grund, farbe: "blau" }}
+      bestaetigen={{ text: "Speichern", onClick: () => body && onSenden(body), sperrGrund: grund }}
     >
       {!bestand && (
         <StellenFeld
@@ -1134,12 +1127,12 @@ export function HinweisDialog({
       )}
       {bestand && onEntfernen && (
         <div>
-          <button type="button" className={KNOPF_KRITISCH} disabled={sendet} onClick={onEntfernen}>
+          <Button variante="secondary" groesse="sm" aria-disabled={sendet || undefined} onClick={onEntfernen}>
             Hinweis entfernen…
-          </button>
+          </Button>
         </div>
       )}
-    </DialogRahmen>
+    </Dialog>
   );
 }
 
@@ -1165,19 +1158,20 @@ export function HinweisEntfernenDialog({
   onSenden: (body: AusstattungAktionBody) => void;
 }) {
   return (
-    <DialogRahmen
+    <Dialog
+      offen
       titel={`Hinweis an ${stelleName} entfernen?`}
       name="ausstattung-hinweis-entfernen"
-      sendet={sendet}
+      gesperrt={sendet}
       fehler={fehler}
       fokusZiel={fokusZiel}
-      onAbbrechen={onAbbrechen}
-      bestaetigen={{ text: "Entfernen", onClick: () => onSenden(hinweisEntfernenBody(departmentKey)), farbe: "rot" }}
+      onSchliessen={onAbbrechen}
+      bestaetigen={{ text: "Entfernen", onClick: () => onSenden(hinweisEntfernenBody(departmentKey)), variante: "critical" }}
     >
-      <p className="text-foreground">
+      <p className="text-ink">
         Hat die Stelle den Hinweis schon per E-Mail erhalten, entfällt für sie die Aufgabe „Hinweis der
         Führungskraft beachten“; davon erfährt sie mit „Nachtrag senden“. Sonst verschwindet die Aufgabe ganz.
       </p>
-    </DialogRahmen>
+    </Dialog>
   );
 }

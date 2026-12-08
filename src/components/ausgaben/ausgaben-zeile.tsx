@@ -28,12 +28,18 @@
  * Anzeige bleibt ohne Recht. Ein Klick oeffnet einen Dialog der Karte
  * (ausgaben-dialoge.tsx).
  *
- * Optik der Karte, nur Farb-Tokens und lucide-react (neue Datei, Stand 0 in
- * der Sperrklinke).
+ * Zeichnung (UX-Umbau, Feinplan Onboarding Tag 8): Knoepfe als `Button`
+ * (waehrend einer Aktion `aria-disabled`, fokussierbar), Hinweise als
+ * `ZeilenHinweis`, nur Farb-Tokens und lucide-react (Stand 0 in der
+ * Sperrklinke). `ProtokollZeile` steht auch im Reiter „Rückgaben“ des
+ * Offboardings und in der Karte des Uebergabeprotokolls.
  */
 
 import { useId } from "react";
-import { FileCheck, FileWarning, TriangleAlert } from "lucide-react";
+import { FileCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { cn } from "@/lib/utils";
 import { artTexte, type AusgabenDialogAnfrage, type StueckDialogArt } from "@/components/ausgaben/ausgaben-dialoge";
 import type { AusgabeStand, ProtokollAnzeige } from "@/lib/ausgaben";
 import type { AusstattungsAufgabeStand, AusstattungsUebersicht } from "@/lib/ausstattung";
@@ -46,13 +52,6 @@ export const AUSGABEN_ZEILE_TEXTE = {
   /** Unter dem Satz „… nur noch lesbar“: Die Ausgaben bleiben bearbeitbar (G7). */
   nachAbschluss: "Übergaben lassen sich weiterhin vermerken, korrigieren und tauschen.",
 } as const;
-
-const KNOPF =
-  "rounded-md border border-border bg-card px-2 py-0.5 text-xs text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50";
-const KNOPF_KRITISCH =
-  "rounded-md border border-credo-rot/40 bg-card px-2 py-0.5 text-xs text-credo-rot hover:bg-credo-rot/10 disabled:cursor-not-allowed disabled:opacity-50";
-const KNOPF_VERMERKEN =
-  "rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Sichtbarer Text eines Knopfs, dahinter der Bezug nur fuer Screenreader („Tauschen… Dienst-iPad FES-0412“). */
 function MitBezug({ text, bezug }: { text: string; bezug: string }) {
@@ -101,30 +100,31 @@ function Stueck({ stueck, aufgabe, bezug, stelleName, bearbeitbar, sendet, onDia
 
   return (
     <li
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md bg-muted px-2.5 py-1.5"
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-surface px-3 py-1.5"
       data-ausgabe={stueck.id}
       data-ausgabe-zustand={stueck.zustand}
     >
-      <span className={`min-w-0 break-words text-xs ${stueck.aktiv ? "text-foreground" : "text-muted-foreground"}`}>
+      <span className={cn("min-w-0 text-xs wrap-break-word", stueck.aktiv ? "text-ink" : "text-ink-2")}>
         {stueck.text}
       </span>
       {knoepfe.length > 0 && (
         <span className="flex flex-wrap gap-1.5">
           {knoepfe.map((k) => (
-            <button
+            <Button
               key={k.art}
-              type="button"
-              className={k.kritisch ? KNOPF_KRITISCH : KNOPF}
-              disabled={sendet}
+              variante={k.kritisch ? "ghost" : "secondary"}
+              groesse="sm"
+              aria-disabled={sendet || undefined}
+              aria-describedby={sperrGrund ? sperrId : undefined}
               onClick={() => oeffnen(k.art)}
             >
               <MitBezug text={k.text} bezug={bezugStueck} />
-            </button>
+            </Button>
           ))}
         </span>
       )}
       {sperrGrund && (
-        <span id={sperrId} className="w-full text-xs text-muted-foreground" data-ausgabe-sperrgrund>
+        <span id={sperrId} className="w-full text-xs text-ink-2" data-ausgabe-sperrgrund>
           {sperrGrund}
         </span>
       )}
@@ -175,27 +175,23 @@ export function AusgabenZeile({ aufgabe, bezug, stelleName, bearbeitbar, sendet,
         <div className="flex flex-wrap items-center gap-2">
           {hinweis &&
             (hinweis.ton === "gelb" ? (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-md border border-credo-gelb/50 bg-credo-gelb/10 px-2 py-0.5 text-xs font-medium text-foreground"
-                data-ausgaben-hinweis="gelb"
-              >
-                <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <ZeilenHinweis ton="wait" className="min-w-0 flex-1" data-ausgaben-hinweis="gelb">
                 {hinweis.text}
-              </span>
+              </ZeilenHinweis>
             ) : (
-              <span className="text-xs text-muted-foreground" data-ausgaben-hinweis="grau">
+              <span className="text-xs text-ink-2" data-ausgaben-hinweis="grau">
                 {hinweis.text}
               </span>
             ))}
           {vermerken && (
-            <button
-              type="button"
-              className={KNOPF_VERMERKEN}
-              disabled={sendet}
+            <Button
+              variante="secondary"
+              groesse="sm"
+              aria-disabled={sendet || undefined}
               onClick={() => onDialog({ art: "vermerken", aufgabe, bezug, stelleName })}
             >
               <MitBezug text={`${texte.vermerken}…`} bezug={bezug} />
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -203,23 +199,30 @@ export function AusgabenZeile({ aufgabe, bezug, stelleName, bearbeitbar, sendet,
   );
 }
 
-/** „Unterschriebenes Übergabeprotokoll: fehlt / hochgeladen am …“ — nur mit Text (G19). */
-export function ProtokollZeile({ protokoll }: { protokoll: ProtokollAnzeige | null | undefined }) {
+/**
+ * „Unterschriebenes Übergabeprotokoll: fehlt / hochgeladen am …“ — nur mit
+ * Text (G19). `className` setzt den Abstand (Vorgabe `mt-3` fuer die Karten
+ * des Offboardings und des Uploads; in einer `Zeile` leer).
+ */
+export function ProtokollZeile({
+  protokoll,
+  className = "mt-3",
+}: {
+  protokoll: ProtokollAnzeige | null | undefined;
+  className?: string;
+}) {
   if (!protokoll?.text) return null;
-  const fehlt = !protokoll.hochgeladenAm;
+  if (!protokoll.hochgeladenAm) {
+    return (
+      <ZeilenHinweis ton="wait" className={className} data-protokoll="fehlt">
+        {protokoll.text}
+      </ZeilenHinweis>
+    );
+  }
   return (
-    <p
-      className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs text-foreground ${
-        fehlt ? "border-credo-gelb/50 bg-credo-gelb/10" : "border-border bg-muted"
-      }`}
-      data-protokoll={fehlt ? "fehlt" : "hochgeladen"}
-    >
-      {fehlt ? (
-        <FileWarning className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      ) : (
-        <FileCheck className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      )}
-      <span>{protokoll.text}</span>
+    <p className={cn("flex items-start gap-2 text-xs text-ink", className)} data-protokoll="hochgeladen">
+      <FileCheck className="mt-px h-3.5 w-3.5 shrink-0 text-ok" aria-hidden="true" />
+      <span className="min-w-0 wrap-break-word">{protokoll.text}</span>
     </p>
   );
 }
