@@ -3,7 +3,8 @@
 > **Stand:** 02.12.2026 · Pull Request [#8](https://github.com/Penknife5550/HR_Portal_CREDO/pull/8)
 > gemergt (`94aef59`) · Code-Stand `7d595e5` · **deployt am 02.12.2026** (Protokoll im Kopf von
 > [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · 6.1 und Wartung am 04.12.2026 ohne Befund · **U5a, U5b, Vertragsende nur neu deployt am
-> 04.12.2026** (Code-Stand `3742dca`, [`deploy-ux-u5-2026-12.md`](deploy-ux-u5-2026-12.md))
+> 04.12.2026** (Code-Stand `3742dca`, [`deploy-ux-u5-2026-12.md`](deploy-ux-u5-2026-12.md)) · **Onboarding neu
+> deployt am 08.12.2026** (Code-Stand `254ab22`, [`deploy-ux-onboarding-2026-12.md`](deploy-ux-onboarding-2026-12.md))
 > **Arbeitsblock:** 19./20.10.2026 auf dem Windows-Rechner (Klon unter
 > `C:\Users\driesen.FES\Projekte\HR_Portal_CREDO`, außerhalb von OneDrive)
 > **Zweck:** In einer neuen Sitzung — auf diesem oder einem anderen Rechner — ohne Vorwissen
@@ -36,8 +37,13 @@
    Abschnitt 7, 8.1 und 8.4 auf den neuen Stand bringen (Rückfall stufenweise, Code-Stand `7d595e5`,
    Image `ab4327…`), dann Etappe 2 von S0 nach den Freigaben F1–F11, nicht am selben Tag wie ein
    anderer Deploy.
-5. ~~Entscheidung Pilot~~ **erledigt 03.12.2026** (neue Vertragsende-Ansicht ist die einzige). Als
-   Nächstes: Onboarding-Ansicht (Feinplan), U5c, U5d.
+5. ~~Entscheidung Pilot~~ **erledigt 03.12.2026** (neue Vertragsende-Ansicht ist die einzige).
+   ~~Onboarding-Ansicht (Feinplan)~~ **deployt am 08.12.2026** (Feinplan Tage 0–10, PRs #20–#31,
+   Handbuch `docs/handbuch/onboarding-neu.html`; Ablaufplan `deploy-ux-onboarding-2026-12.md`, Rückfall
+   auf `hr-portal-app:3742dca`). Beobachten: erster neuer Fragebogen-Link, erste Prüfung und Abschluss
+   durch die Leitung, erste Absage (Plan 6.1). Als Nächstes: U5c, U5d, U4 (übrige Module), Etappe 2
+   von S0 (eigener Tag). Offen aus Tag 9: `POST /api/offboarding/[id]/department-links` liest einen
+   leeren Body als „informieren“ (eigener Auftrag).
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

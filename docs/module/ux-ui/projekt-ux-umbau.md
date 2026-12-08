@@ -2488,7 +2488,10 @@ Wächter), Fokus beim Aushängen der ganzen Leiste (die Seite hängt sie nie aus
   …?“ alt → neu, neu, gleich), Bild der neuen Ansicht aus der Abnahme (T03, erfundene Daten), eingetragen in
   `docs/README.md`.
 - Probe durch den Auftraggeber (F1): freigegeben am 08.12.2026. `npm run pruefen`: grün (8970 Tests),
-  `npm run build`: grün. Damit ist das Paket deploybar; der Ablaufplan nach Feinplan Abschnitt 8 steht noch aus.
+  `npm run build`: grün. Ablaufplan `docs/historie/deploy-ux-onboarding-2026-12.md` (gegengeprüft,
+  ein Befund: F2 ändert für HR nichts, die alte Oberfläche zeigte die Knöpfe schon nur der Leitung).
+- **Deployt am 08.12.2026** (Code-Stand `254ab22`, Repo `33c26df`, Image `3ca2a7245940…`, ohne
+  Schemaänderung, Vorlage `onboarding-created` zurückgesetzt; Protokoll im Kopf des Ablaufplans).
 
 ## 8. Branches und Commits
 
