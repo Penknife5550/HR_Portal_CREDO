@@ -4,7 +4,8 @@
 > gemergt (`94aef59`) · Code-Stand `7d595e5` · **deployt am 02.12.2026** (Protokoll im Kopf von
 > [`deploy-ux-umbau-2026-10.md`](deploy-ux-umbau-2026-10.md)) · 6.1 und Wartung am 04.12.2026 ohne Befund · **U5a, U5b, Vertragsende nur neu deployt am
 > 04.12.2026** (Code-Stand `3742dca`, [`deploy-ux-u5-2026-12.md`](deploy-ux-u5-2026-12.md)) · **Onboarding neu
-> deployt am 08.12.2026** (Code-Stand `254ab22`, [`deploy-ux-onboarding-2026-12.md`](deploy-ux-onboarding-2026-12.md))
+> deployt am 08.12.2026** (Code-Stand `254ab22`, [`deploy-ux-onboarding-2026-12.md`](deploy-ux-onboarding-2026-12.md)) · **Kacheln der
+> Vorgangslisten und Kleinigkeiten deployt am 10.12.2026** (Code-Stand `034dcc2`, [`deploy-listen-kacheln-2026-12.md`](deploy-listen-kacheln-2026-12.md))
 > **Arbeitsblock:** 19./20.10.2026 auf dem Windows-Rechner (Klon unter
 > `C:\Users\driesen.FES\Projekte\HR_Portal_CREDO`, außerhalb von OneDrive)
 > **Zweck:** In einer neuen Sitzung — auf diesem oder einem anderen Rechner — ohne Vorwissen
@@ -20,8 +21,10 @@
   ohne STOPP, Browserprobe ohne Befund (Einzelpunkte nicht gemeldet). Kurzmail an das Personalbüro
   statt der Ankündigung aus `pilot-ankuendigung.md`; Rückmeldung zum Pilot bis **16.12.2026**.
   Protokoll, Sicherungen und Ausgangsstand im Kopf des Ablaufplans.
-- **Rückfall:** nur nach UX-Plan 7.3 auf `hr-portal-app:0e1d8de` (verwirft `email_log_texte`), erst
-  danach S0 — CLAUDE.md, „Feste Anker für Deploy und Rückfall“ (neu gefasst).
+- **Rückfall (Stand 10.12.2026):** vom laufenden Code-Stand `034dcc2` nur auf `hr-portal-app:254ab22`
+  (Ablaufplan Listen-Kacheln 7.3), erst von dort Stufe für Stufe weiter (`3742dca`, `7d595e5`, `0e1d8de`,
+  dann S0) — CLAUDE.md, „Feste Anker für Deploy und Rückfall“. Die frühere Zeile „nur auf
+  `hr-portal-app:0e1d8de`“ galt nur am 02.12.2026.
 
 **Nächste Schritte, in dieser Reihenfolge:**
 
@@ -30,8 +33,9 @@
 2. ~~6.1~~ **erledigt 04.12.2026 ohne Befund** (Protokoll im Ablaufplan). ~~Deploy U5a, U5b und
    Vertragsende nur neu~~ **erledigt 04.12.2026** (`deploy-ux-u5-2026-12.md`, Rückfall auf
    `hr-portal-app:7d595e5`). Beobachten: erste Abgaben von Fragebogen und Modalitäten (Plan 6.1).
-3. Offen nach dem Deploy (Plan 10): drei Mailvorlagen mit festem `/dashboard`-Link (Punkt 10),
-   308 ohne Sicherheitsköpfe (Punkt 3).
+3. Offen nach dem Deploy (Plan 10): drei Mailvorlagen mit festem `/dashboard`-Link (Punkt 10).
+   ~~308 ohne Sicherheitsköpfe (Punkt 3)~~ **deployt am 10.12.2026** (5.3 des Ablaufplans
+   Listen-Kacheln: die Weiterleitung trägt jetzt auch `strict-transport-security`).
 4. ~~S0-Plan 10, Punkte 11 und 13~~ **erledigt 02.12.2026** (n8n-Exporte aus Git, Testskripte gelöscht,
    eigener Testschlüssel). Den S0-Plan
    Abschnitt 7, 8.1 und 8.4 auf den neuen Stand bringen (Rückfall stufenweise, Code-Stand `7d595e5`,
@@ -44,8 +48,19 @@
    durch die Leitung, erste Absage (Plan 6.1). Als Nächstes: U5c, U5d, U4 (übrige Module), Etappe 2
    von S0 (eigener Tag). ~~Offen aus Tag 9: leerer Body an `department-links` = „informieren“~~ —
    behoben samt zwei Punkten aus UX-Plan 10 (3: Sicherheitsköpfe an der 308-Antwort, 6: n8n-Generatoren)
-   im Zweig `fix/kleinigkeiten-nach-onboarding` (Logbuch, 08.12.2026); wirksam mit dem nächsten Deploy.
+   im Zweig `fix/kleinigkeiten-nach-onboarding` (Logbuch, 08.12.2026), **deployt am 10.12.2026**
+   zusammen mit den Kacheln der Vorgangslisten (Rückmeldung des Personalbüros, PR #34; Ablaufplan
+   `deploy-listen-kacheln-2026-12.md`, Code-Stand `034dcc2`, Rückfall auf `hr-portal-app:254ab22`).
    Offen bleibt UX-Plan 10, Punkt 10 (drei Mailvorlagen, Handgriff in der Vorlagenverwaltung).
+6. **Nächster kleiner Fix** (aus den Reviews vom 10.12.2026, alles älter als dieser Stand):
+   `?organizationId=` überschreibt in den fünf Listenrouten den Mandantenfilter (heute nicht ausnutzbar,
+   vor jeder Freigabe dieser Routen für mandantenbeschränkte Rollen beheben); Datumsfilter „bis“ in UTC
+   und ungültiges Datum = 500 (Offboarding, Vertragsende, Verbeamtung, Export); Mutterschutz und
+   Elternzeit ignorieren `from`/`to`; CSV-Knopf der Verbeamtung ohne Route (404); an den
+   Abteilungsrouten gilt ein Objekt ohne `aktion` weiter als „informieren“ (nur `{}` sollte es sein);
+   eine späte Antwort der Liste überschreibt eine neuere; „Archiv anzeigen“ wirkt bei gewählter Kachel
+   nicht (Darstellung). Danach U5c, U5d, U4 (darin: Archiv serverseitig filtern, tote
+   `offboarding-dashboard-content.tsx`), Etappe 2 von S0.
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 
