@@ -2547,6 +2547,30 @@ die Testdatei mit falscher Endung. `npm run pruefen`: grün (8987 Tests).
   bzw. kleine Punkte stehen als nächster kleiner Fix in der Übergabe (Abschnitt „Stand … — hier
   weitermachen“, Punkt 6).
 
+### 10.12.2026 – Kleiner Fix nach dem Deploy: Filter der Vorgangslisten
+
+Auf `fix/listen-filter` (von `main` `737ff9e`). Die Punkte aus den Reviews vom 10.12.2026 (Übergabe
+UX-Umbau, Punkt 6), je mit Test:
+1. **Einrichtung nur innerhalb der erlaubten.** `?organizationId=` überschrieb in allen fünf Listen den
+   Mandantenfilter (`where.organizationId = …` nach `orgFilter`). Jetzt `mandantBedingung` (neu
+   `src/lib/listen-filter.ts`): eine fremde Einrichtung ergibt eine leere Liste. Auch im
+   Offboarding-Export (der hatte gar keinen Mandantenfilter; heute nur globale Rollen).
+2. **Zeitraum in Berliner Kalendertagen** (`zeitraumBedingung`): `gte` Beginn des Tages „von“, `lt` Beginn
+   des Tages nach „bis“ — vorher `setHours(23, 59, 59, 999)` in UTC. Unlesbar = 400 statt 500. Mutterschutz
+   und Elternzeit lesen `from`/`to` jetzt überhaupt (Anlage, `createdAt`); bisher wirkte der Zeitraum dort nicht.
+3. **CSV der Verbeamtung:** neue Route `GET /api/civil-service/export` (`HR_EDIT_ROLES`, Filter wie die
+   Liste, `select` ohne Token, Antragsdaten, Voraussetzungen, Besoldung).
+4. **Abteilungsrouten:** nur ein ganz leeres `{}` heißt „informieren“; ein Objekt ohne `aktion` mit anderen
+   Feldern (`{ departmentKey }`) ist „Unbekannte Aktion.“ (400).
+5. **Liste:** eine späte Antwort auf eine ältere Abfrage wird verworfen (`anfrageNr`); „Archiv anzeigen“
+   ist bei gewählter Kachel gesperrt, mit Grund im Titel.
+6. **Aus der Durchsicht:** `GET /api/offboarding/analytics` rechnet den Zeitraum ebenso (sonst zählte die
+   Statistik über der Liste eine andere Menge; unlesbar = 400). Einen Mandantenfilter bekommt sie bewusst
+   nicht (lässt den n8n-Schlüssel zu, mandantenbeschränkte Rollen sperrt die Middleware). Die Verbeamtung
+   nennt keinen `analyticsEndpoint` mehr — `/api/civil-service/analytics` gab es nie, der Knopf „Analytics
+   anzeigen“ zeigte nur einen Fehler. Ein Test verlangt für jede Route einer Listen-Konfiguration eine `route.ts`.
+Offen bleibt für U4: Archiv serverseitig filtern, tote `offboarding-dashboard-content.tsx`.
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

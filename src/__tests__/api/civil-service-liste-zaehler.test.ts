@@ -65,7 +65,8 @@ it("die Zaehler behalten Mandant, Einrichtung, Zeitraum und Suche", async () => 
   await liste("?organizationId=org-1&from=2026-01-01&to=2026-12-31&search=Lehr");
   const zaehlerWhere = mockPrisma.civilServiceProcess.groupBy.mock.calls[0][0].where;
   expect(zaehlerWhere).toMatchObject({ organizationId: "org-1" });
-  expect(zaehlerWhere.createdAt).toEqual({ gte: expect.any(Date), lte: expect.any(Date) });
+  // Zeitraum in Berliner Kalendertagen: ab Beginn des 01.01., bis VOR Beginn des 01.01. danach.
+  expect(zaehlerWhere.createdAt).toEqual({ gte: new Date("2025-12-31T23:00:00.000Z"), lt: new Date("2026-12-31T23:00:00.000Z") });
   expect(zaehlerWhere.OR).toHaveLength(4);
 });
 

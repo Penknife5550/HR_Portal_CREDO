@@ -12,7 +12,9 @@ import { CIVIL_SERVICE_STATUS_LABELS, CIVIL_SERVICE_STEP_LABELS } from "@/lib/co
 export const civilServiceDashboardConfig: ProcessDashboardConfig = {
   apiEndpoint: "/api/civil-service",
   exportEndpoint: "/api/civil-service/export",
-  analyticsEndpoint: "/api/civil-service/analytics",
+  // Kein `analyticsEndpoint`: `/api/civil-service/analytics` gibt es nicht —
+  // der Knopf „Analytics anzeigen“ führte auf einen Fehler (12/2026 entfernt;
+  // Test process-dashboard-kacheln.test.tsx prüft, dass jede genannte Route existiert).
   detailPfad: (id) => vorgangPfad("verbeamtung", id),
   title: "Verbeamtung",
   createButtonLabel: "Neue Verbeamtung",

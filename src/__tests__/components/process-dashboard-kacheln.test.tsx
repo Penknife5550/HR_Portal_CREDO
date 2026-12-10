@@ -64,6 +64,19 @@ describe("Kacheln je Modul", () => {
   });
 });
 
+describe("Routen hinter den Knöpfen", () => {
+  // CSV und Statistik der Verbeamtung führten auf 404 (12/2026): Jede in einer
+  // Konfiguration genannte Schnittstelle muss es als Route geben.
+  const routeVorhanden = (pfad: string) =>
+    require("fs").existsSync(require("path").join(process.cwd(), "src/app", pfad, "route.ts"));
+
+  it.each(MODULE)("%s", (_m, config) => {
+    for (const pfad of [config.apiEndpoint, config.exportEndpoint, config.analyticsEndpoint]) {
+      if (pfad) expect({ pfad, vorhanden: routeVorhanden(pfad) }).toEqual({ pfad, vorhanden: true });
+    }
+  });
+});
+
 describe("statusFilterLesen / statusBedingung", () => {
   const ERLAUBT = ["A", "B", "C"] as const;
 
@@ -157,5 +170,47 @@ describe("Liste im Browser", () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it("eine späte Antwort auf eine ältere Abfrage überschreibt die neuere Liste nicht (12/2026)", async () => {
+    const abgeschlossen = { ...abgebrochen, id: "off-2", displayId: "OFF-2026-T-002", status: "COMPLETED" };
+    let ersteAntwort: (v: Response) => void = () => {};
+    global.fetch = jest.fn((url: RequestInfo | URL) => {
+      const adresse = String(url);
+      aufrufe.push(adresse);
+      if (adresse.startsWith("/api/organizations")) return Promise.resolve(antwort({ data: [] }));
+      const status = new URL(adresse, "http://x").searchParams.get("status");
+      const zaehler = { CANCELLED: 1, COMPLETED: 1 };
+      // „Abgebrochen“ antwortet erst, nachdem „Abgeschlossen“ schon da ist.
+      if (status === "CANCELLED") return new Promise<Response>((r) => { ersteAntwort = r; });
+      if (status === "COMPLETED") return Promise.resolve(antwort({ data: [abgeschlossen], total: 1, statusCounts: zaehler }));
+      return Promise.resolve(antwort({ data: [], total: 0, statusCounts: zaehler }));
+    }) as typeof fetch;
+
+    render(<ProcessDashboard config={offboardingDashboardConfig} />);
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /Abgebrochen/ }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Abgeschlossen/ }));
+    });
+    expect(await screen.findByText("OFF-2026-T-002")).toBeInTheDocument();
+
+    await act(async () => {
+      ersteAntwort(antwort({ data: [abgebrochen], total: 1, statusCounts: { CANCELLED: 1, COMPLETED: 1 } }));
+    });
+    expect(screen.getByText("OFF-2026-T-002")).toBeInTheDocument();
+    expect(screen.queryByText("OFF-2026-T-001")).not.toBeInTheDocument();
+  });
+
+  it("„Archiv anzeigen“ ist bei gewählter Kachel gesperrt — sie zeigt ohnehin alle ihre Vorgänge", async () => {
+    render(<ProcessDashboard config={offboardingDashboardConfig} />);
+    const archiv = await screen.findByRole("button", { name: "Archiv anzeigen" });
+    expect(archiv).toBeEnabled();
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /Abgebrochen/ }));
+    });
+    expect(archiv).toBeDisabled();
+    expect(archiv).toHaveAttribute("title", "Eine gewählte Kachel zeigt immer alle ihre Vorgänge.");
   });
 });

@@ -9,6 +9,7 @@
 
 import { MutterschutzStatus } from "@prisma/client";
 import { statusBedingung } from "@/lib/status-filter";
+import { mandantBedingung, zeitraumBedingung } from "@/lib/listen-filter";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -51,10 +52,17 @@ export async function GET(request: NextRequest) {
 
     // Basis-Where ohne Status — wird für KPI-Counts verwendet,
     // damit die Kacheln nicht vom aktuell aktiven Status-Filter abhaengen.
+    // Gewählte Einrichtung nur innerhalb der erlaubten; Zeitraum (Anlage) in
+    // Berliner Kalendertagen — bis 12/2026 las die Route `from`/`to` gar nicht,
+    // obwohl die Liste beide schickt (src/lib/listen-filter.ts).
+    const zeitraum = zeitraumBedingung(searchParams.get("from"), searchParams.get("to"));
+    if (!zeitraum.ok) {
+      return NextResponse.json({ error: zeitraum.fehler }, { status: 400 });
+    }
     const baseWhere: Record<string, unknown> = {
-      ...(await orgFilter(session)),
+      ...mandantBedingung(await orgFilter(session), organizationId),
     };
-    if (organizationId) baseWhere.organizationId = organizationId;
+    if (zeitraum.bedingung) baseWhere.createdAt = zeitraum.bedingung;
     if (search) {
       baseWhere.OR = [
         { displayId: { contains: search, mode: "insensitive" } },

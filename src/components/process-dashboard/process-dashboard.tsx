@@ -88,6 +88,10 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
   const [showAnalytics, setShowAnalytics] = useState(false);
   const router = useRouter();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Nummer der jüngsten Abfrage: Eine spätere Antwort auf eine ältere Abfrage
+  // (erst „Antrag läuft“, schnell danach „Genehmigt“) überschreibt sonst die
+  // neuere Liste.
+  const anfrageNr = useRef(0);
   const gewaehlteKachel = statusTiles.find((t) => t.key === statusFilter) ?? null;
 
   // Einrichtungen laden
@@ -113,6 +117,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
   }, [searchInput]);
 
   const loadData = useCallback(async () => {
+    const nr = ++anfrageNr.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -128,6 +133,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
 
       const res = await fetch(`${apiEndpoint}?${params.toString()}`);
       const result = await res.json();
+      if (nr !== anfrageNr.current) return;
       setData(sichtbareZeilen(result.data || [], showArchived, gewaehlteKachel !== null));
 
       // `total` kommt vom Server und beschreibt die ganze Ergebnismenge.
@@ -150,7 +156,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
     } catch (error) {
       console.error("Fehler beim Laden:", error);
     } finally {
-      setLoading(false);
+      if (nr === anfrageNr.current) setLoading(false);
     }
   }, [apiEndpoint, gewaehlteKachel, organizationFilter, searchQuery, dateFrom, dateTo, sortBy, sortOrder, page, pageSize, showArchived]);
 
@@ -424,10 +430,15 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
               </button>
             )}
 
-            {/* Erstellen-Button */}
+            {/* Archiv: Eine gewählte Kachel zeigt immer alle ihre Vorgänge
+                (`sichtbareZeilen`), der Schalter wirkt dann nicht — gesperrt
+                mit Grund statt scheinbar bedienbar. */}
             <button
+              type="button"
               onClick={() => setShowArchived(!showArchived)}
-              className={`min-h-[44px] rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+              disabled={gewaehlteKachel !== null}
+              title={gewaehlteKachel !== null ? "Eine gewählte Kachel zeigt immer alle ihre Vorgänge." : undefined}
+              className={`min-h-[44px] rounded-lg border px-3 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
                 showArchived ? "border-credo-blau bg-credo-blau/10 text-credo-blau" : "border-border text-muted-foreground hover:bg-accent"
               }`}
             >

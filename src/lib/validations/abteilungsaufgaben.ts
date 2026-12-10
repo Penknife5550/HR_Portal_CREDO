@@ -103,6 +103,11 @@ const linkSchluesselFeld = schluesselFeld.refine(
  * Route (Feinplan Onboarding, Tag 9) —, loeste ein „Erinnern“ sonst den Versand
  * an alle Abteilungen aus. Die Oberflaeche schickt fuer "informieren" immer `{}`
  * (`abteilungsAktionSenden`).
+ *
+ * Ebenso heisst seit 12/2026 NUR ein ganz leeres Objekt "informieren". Ein
+ * Objekt ohne `aktion`, aber mit anderen Feldern (etwa `{ departmentKey }`
+ * aus einem „Erinnern“, dessen `aktion` verloren ging) ist eine unbekannte
+ * Aktion (400) — vorher informierte es alle Abteilungen.
  */
 function aktionVorverarbeiten(roh: unknown): unknown {
   if (typeof roh !== "object" || roh === null || Array.isArray(roh)) return roh;
@@ -110,8 +115,8 @@ function aktionVorverarbeiten(roh: unknown): unknown {
   if (r.aktion === undefined && r.action === "remind") {
     return { aktion: "erinnern", departmentKey: r.departmentKey };
   }
-  if (r.aktion === undefined && r.action === undefined) {
-    return { ...r, aktion: "informieren" };
+  if (Object.keys(r).length === 0) {
+    return { aktion: "informieren" };
   }
   return r;
 }
