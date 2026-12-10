@@ -26,11 +26,15 @@ export const mutterschutzDashboardConfig: ProcessDashboardConfig = {
   createButtonLabel: "Neuer Mutterschutz",
   searchPlaceholder: "Name, E-Mail oder Vorgangs-ID...",
 
+  // Jede Kachel zaehlt und filtert ALLE ihre Status (`statuses`); zusammen
+  // decken die Kacheln jeden Status genau einmal ab (Test
+  // process-dashboard-kacheln.test.tsx) — sonst fehlt ein Vorgang in allen
+  // Kacheln und verschwindet bei jedem Klick.
   statusTiles: [
-    { key: "GEMELDET", label: "Gemeldet", color: "bg-blue-50" },
-    { key: "BAD_BEAUFTRAGT", label: "BAD", color: "bg-yellow-50" },
-    { key: "AKTIV", label: "Aktiv", color: "bg-green-50" },
-    { key: "BEENDET", label: "Beendet", color: "bg-gray-50" },
+    { key: "GEMELDET", label: "Gemeldet", color: "bg-blue-50", statuses: ["GEMELDET"] },
+    { key: "BAD", label: "BAD", color: "bg-yellow-50", statuses: ["BAD_BEAUFTRAGT", "BAD_ABGESCHLOSSEN"] },
+    { key: "AKTIV", label: "Aktiv", color: "bg-green-50", statuses: ["AKTIV"] },
+    { key: "BEENDET", label: "Beendet", color: "bg-gray-50", statuses: ["BEENDET"] },
   ],
 
   statusLabels: MUTTERSCHUTZ_STATUS_LABELS,

@@ -9,7 +9,7 @@
 
 import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { ProcessDashboardConfig, ProcessRow } from "./types";
+import type { ProcessDashboardConfig, ProcessRow, StatusTile } from "./types";
 import { AnalyticsDashboard } from "@/components/analytics-dashboard";
 
 interface Organization {
@@ -28,6 +28,24 @@ export interface ProcessDashboardProps {
     onClose: () => void;
     onCreated: () => void;
   }) => ReactNode;
+}
+
+/** Die Status einer Kachel: `statuses`, sonst nur ihr Schluessel. */
+export function kachelStatus(tile: StatusTile): readonly string[] {
+  return tile.statuses ?? [tile.key];
+}
+
+/**
+ * Was „Archiv“ ist, blendet die Liste ohne „Archiv anzeigen“ aus — aber NUR,
+ * solange keine Kachel gewaehlt ist. Wer eine Kachel anklickt, will genau
+ * diese Vorgaenge sehen; bis 12/2026 blieb „Abgebrochen“ (Offboarding) bzw.
+ * „Abgeschlossen“ (Verbeamtung) dabei leer, obwohl die Kachel 3 bzw. 1 zaehlte.
+ */
+export const ARCHIV_STATUS: readonly string[] = ["COMPLETED", "CANCELLED", "REJECTED"];
+
+export function sichtbareZeilen(zeilen: ProcessRow[], archivAnzeigen: boolean, kachelGewaehlt: boolean): ProcessRow[] {
+  if (archivAnzeigen || kachelGewaehlt) return zeilen;
+  return zeilen.filter((o) => !ARCHIV_STATUS.includes(String(o.status)));
 }
 
 export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboardProps) {
@@ -70,6 +88,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
   const [showAnalytics, setShowAnalytics] = useState(false);
   const router = useRouter();
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gewaehlteKachel = statusTiles.find((t) => t.key === statusFilter) ?? null;
 
   // Einrichtungen laden
   useEffect(() => {
@@ -97,7 +116,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
     setLoading(true);
     try {
       const params = new URLSearchParams();
-      if (statusFilter) params.set("status", statusFilter);
+      if (gewaehlteKachel) params.set("status", kachelStatus(gewaehlteKachel).join(","));
       if (organizationFilter) params.set("organizationId", organizationFilter);
       if (searchQuery) params.set("search", searchQuery);
       if (dateFrom) params.set("from", dateFrom);
@@ -109,12 +128,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
 
       const res = await fetch(`${apiEndpoint}?${params.toString()}`);
       const result = await res.json();
-      const allItems = result.data || [];
-      const ARCHIVED_STATUSES = ["COMPLETED", "CANCELLED", "REJECTED"];
-      const filtered = showArchived
-        ? allItems
-        : allItems.filter((o: ProcessRow) => !ARCHIVED_STATUSES.includes(String(o.status)));
-      setData(filtered);
+      setData(sichtbareZeilen(result.data || [], showArchived, gewaehlteKachel !== null));
 
       // `total` kommt vom Server und beschreibt die ganze Ergebnismenge.
       //
@@ -138,7 +152,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
     } finally {
       setLoading(false);
     }
-  }, [apiEndpoint, statusFilter, organizationFilter, searchQuery, dateFrom, dateTo, sortBy, sortOrder, page, pageSize, showArchived]);
+  }, [apiEndpoint, gewaehlteKachel, organizationFilter, searchQuery, dateFrom, dateTo, sortBy, sortOrder, page, pageSize, showArchived]);
 
   useEffect(() => {
     loadData();
@@ -210,11 +224,13 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
         {/* Status-Kacheln */}
         <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {statusTiles.map((tile) => {
-            const statusInfo = statusLabels[tile.key];
-            const count = statusCounts[tile.key] || 0;
+            const statusInfo = tile.statuses ? undefined : statusLabels[tile.key];
+            const count = kachelStatus(tile).reduce((summe, s) => summe + (statusCounts[s] || 0), 0);
             return (
               <button
                 key={tile.key}
+                type="button"
+                aria-pressed={statusFilter === tile.key}
                 onClick={() => handleStatusFilter(tile.key)}
                 className={`min-h-[44px] rounded-lg ${tile.color} border p-4 text-left transition-shadow hover:shadow-md ${
                   statusFilter === tile.key ? "ring-2 ring-primary" : ""
@@ -380,7 +396,7 @@ export function ProcessDashboard({ config, renderCreateModal }: ProcessDashboard
               <button
                 onClick={() => {
                   const params = new URLSearchParams();
-                  if (statusFilter) params.set("status", statusFilter);
+                  if (gewaehlteKachel) params.set("status", kachelStatus(gewaehlteKachel).join(","));
                   if (organizationFilter) params.set("organizationId", organizationFilter);
                   if (searchQuery) params.set("search", searchQuery);
                   if (dateFrom) params.set("from", dateFrom);

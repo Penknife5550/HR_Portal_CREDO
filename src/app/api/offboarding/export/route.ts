@@ -5,6 +5,8 @@
  * Berechtigt: SUPER_ADMIN, HR_LEITUNG, HR_SACHBEARBEITER
  */
 
+import { OffboardingStatus } from "@prisma/client";
+import { statusBedingung } from "@/lib/status-filter";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { csvZelle } from "@/lib/csv";
@@ -72,7 +74,8 @@ export async function GET(request: NextRequest) {
 
     // Filter zusammenbauen (gleiche Logik wie GET /api/offboarding)
     const where: Record<string, unknown> = {};
-    if (status) where.status = status;
+    // Dieselbe Statusliste wie die Kachel der Liste (`?status=A,B`).
+    Object.assign(where, statusBedingung(status, Object.values(OffboardingStatus)));
     if (organizationId) where.organizationId = organizationId;
     if (search) {
       where.OR = [

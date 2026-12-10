@@ -8,6 +8,8 @@
  * (Phase 2) und nutzt denselben Service createContractEndProcess().
  */
 
+import { ContractEndStatus } from "@prisma/client";
+import { statusBedingung } from "@/lib/status-filter";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -60,7 +62,6 @@ export async function GET(request: NextRequest) {
     const to = searchParams.get("to");
 
     const where: Record<string, unknown> = { ...(await orgFilter(session)) };
-    if (status) where.status = status;
     if (organizationId) where.organizationId = organizationId;
     if (from) {
       where.contractEndDate = { ...((where.contractEndDate as object) || {}), gte: new Date(from) };
@@ -79,6 +80,14 @@ export async function GET(request: NextRequest) {
       ];
     }
 
+    // Kacheln: dieselben Filter wie die Liste (Mandant, Einrichtung, Suche,
+    // Datum), aber OHNE den Status — die Kacheln SIND der Statusfilter. Bis
+    // 12/2026 zaehlten sie hier ueber alle Vorgaenge ohne jeden Filter (die
+    // Verbeamtung zaehlt schon seit 10/2026 so). Eine Kachel kann mehrere
+    // Status tragen (`?status=A,B`, src/lib/status-filter.ts).
+    const zaehlWhere = { ...where };
+    Object.assign(where, statusBedingung(status, Object.values(ContractEndStatus)));
+
     const [items, total, statusCounts] = await Promise.all([
       prisma.contractEndProcess.findMany({
         where,
@@ -94,6 +103,7 @@ export async function GET(request: NextRequest) {
       prisma.contractEndProcess.count({ where }),
       prisma.contractEndProcess.groupBy({
         by: ["status"],
+        where: zaehlWhere,
         _count: { status: true },
       }),
     ]);

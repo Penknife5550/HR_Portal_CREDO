@@ -5,6 +5,8 @@
  * POST – Neuen Verbeamtungsvorgang anlegen
  */
 
+import { CivilServiceStatus } from "@prisma/client";
+import { statusBedingung } from "@/lib/status-filter";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -106,7 +108,8 @@ export async function GET(request: NextRequest) {
     }
 
     const where: Record<string, unknown> = { ...baseWhere };
-    if (status) where.status = status;
+    // Eine Kachel kann mehrere Status tragen (`?status=A,B`, src/lib/status-filter.ts).
+    Object.assign(where, statusBedingung(status, Object.values(CivilServiceStatus)));
 
     const [processes, total, statusCounts] = await Promise.all([
       prisma.civilServiceProcess.findMany({
