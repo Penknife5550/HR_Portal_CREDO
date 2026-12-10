@@ -1,6 +1,7 @@
 # Server-Update 12/2026 (3) — Kacheln der Vorgangslisten und Kleinigkeiten (Ablaufplan)
 
-> **Stand:** Plan vom 10.12.2026, **noch nicht ausgeführt**.
+> **Stand:** **ausgeführt am 10.12.2026, erfolgreich** (Protokoll direkt unter diesem Kopf). Plan vom
+> selben Tag.
 > **Server:** `fes-vm-ubuntudocker`, `/vol/container/HR_Portal_CREDO`, `https://hr.fes-credo.de`
 > **Ausgangsstand (nach dem Deploy vom 08.12.2026, `deploy-ux-onboarding-2026-12.md`):**
 > - Repo `main` `33c26df` mit Code-Stand `254ab22`.
@@ -35,7 +36,36 @@
 
 ## Protokoll
 
-*(nach dem Deploy hier eintragen)*
+**Ausgeführt am 10.12.2026** (Nachmittag, etwa 15:30 deutscher Zeit), **erfolgreich.** Ausgeführt vom
+Projektverantwortlichen, Schritt für Schritt im Chat begleitet von Claude. Uhrzeiten in UTC (deutsche
+Zeit − 1 h).
+
+| Schritt | Ergebnis | Abweichung |
+|---|---|---|
+| 0.3 | PR #33 und #34 in `main` (`2811073`, „Create a merge commit“); `/code-review` über `254ab22..2811073` ohne neuen Befund (fünf ältere Punkte, Logbuch) | Deploy außerhalb des Fensters 10–12 Uhr (kein Lauf betroffen); Ankündigung an HR nicht gemeldet |
+| 1.1 | `33c26df`; `254ab22` enthalten; Code-Stand `254ab22`; `status` nur `?? backups/…`, `?? temp/`, `?? vorlagen-update.sql`; kein Override | — |
+| 1.2 | drei Container `Up`, app und db `(healthy)`; Container `2026-12-08T13:45:28.191763302Z`, Image `sha256:3ca2a7245940…`; `laufend` = `latest` | — |
+| 1.3 | Drift `0` | — |
+| 1.4 | `775 1001 n8n backups`; Schreibtest `OK` | — |
+| 1.5 | Docker 46 GB frei, Projektordner 359 GB; Images wie erwartet (dazu ältere Etiketten `6124936`, `ae490ba`, `b6e1c8a`) | — |
+| 1.6 | `0 / 28 / 101 / 28 / 13`; Läufe: fünf um 07:00 und `wartung` (03:30) an, alle `tagErledigt` 2026-12-10 | — |
+| 1.7 | `HTTP/2 308`, `location` relativ; `referrer-policy`, `x-content-type-options`, `x-frame-options` schon da (vom Reverse Proxy), `strict-transport-security` fehlt | Erwartung „fehlen vermutlich“ traf nur für HSTS zu |
+| 2.1 | Etikett `hr-portal-app:254ab22` = `sha256:3ca2a72459405a8286aff805fe81446065ca32326cdc7f304147ac932fa87d9f`; `3742dca` = `sha256:5650fab6544a…`; `laufend` = `254ab22` | — |
+| 3.1 | `Updating 33c26df..2811073`, Fast-forward, 44 Dateien | — |
+| 3.2 | oben `2811073` (Merge PR #33); sechs Anker enthalten; nach `034dcc2` nur Doku; Betriebsdateien genau `37 28 src/middleware.ts`; `status` wie 1.1 | — |
+| 3.3 | `grep -c ERROR` = `0`, `Image hr_portal_credo-app Built`; neues Image `sha256:0c4f2c9a866e77f7b6108f5586a738c55337226e08e01f6d3276ed81d963c4fe`, erstellt `2026-12-10T14:30:15Z` | — |
+| 3.4 | Vorschau `0` | — |
+| 4.1 | angehalten; `vor-deploy-listen-kacheln-manuell.sql` 2.919.262 Bytes, `dump complete` 1 | — |
+| 4.2/4.3 | gestartet; Log: „bereits deckungsgleich“, dreimal System-Vorlage „ist aktuell“, „bereits geseeded (7 User …)“, `[Zeitplaner] Uhr gestartet`, `✓ Ready in 179ms`; keine Entrypoint-Sicherung (wie erwartet) | `up -d` meldete `Started` statt `Recreated`; 5.1 belegt das neue Image |
+| 5.1 | Container `2026-12-10T14:35:55.39718957Z`, Image `sha256:0c4f2c9a866e…`, `(healthy)`; Health intern und extern `ok`, `uhrAktiv` true | — |
+| 5.2 | Drift `0`; `0 / 28 / 101 / 28 / 13` | — |
+| 5.3 | `200`; `308` → `/vorgaenge/onboarding/0000…`; zweimal `307` → `/login`; an der Weiterleitung jetzt zusätzlich `strict-transport-security: max-age=31536000; includeSubDomains` | — |
+| 5.4 | vom Projektverantwortlichen nicht einzeln gemeldet, danach „weiter im Plan“ | Einzelpunkte nicht übermittelt |
+| 5.5 | Mail an das Personalbüro (Du-Form) von Claude entworfen: Änderungen, „Jetzt dran“ ohne Knopf, CSV der Verbeamtung offen | Versand durch den Projektverantwortlichen, nicht gemeldet |
+
+**Danach:** Ab jetzt läuft Code-Stand `034dcc2` (Repo `2811073`). Rückfall nur auf `hr-portal-app:254ab22`
+(Abschnitt 7.3, ohne Datenverlust; danach offene Tabs neu laden); die Sicherung
+`vor-deploy-listen-kacheln-manuell.sql` bleibt im Ordner `backups/`.
 
 ---
 

@@ -2540,6 +2540,13 @@ Durchsicht per Workflow (drei Blickwinkel, Gegenprüfung, 9 Agenten): 3 bestäti
 der Handbuchsatz galt nur für den Fragebogen (jetzt mit dem Weg für die Führungskraft), Kommentare nannten
 die Testdatei mit falscher Endung. `npm run pruefen`: grün (8987 Tests).
 
+- **Deployt am 10.12.2026** zusammen mit den Kleinigkeiten vom 08.12. (PRs #33, #34; Code-Stand `034dcc2`,
+  Repo `2811073`, Image `0c4f2c9a866e…`, ohne Schemaänderung; Ablaufplan mit Protokoll
+  `docs/historie/deploy-listen-kacheln-2026-12.md`, gegengeprüft — ein Befund: nach einem Rückfall offene
+  Tabs neu laden). `/code-review` über `254ab22..2811073` vor dem Deploy: kein neuer Fehler; fünf ältere
+  bzw. kleine Punkte stehen als nächster kleiner Fix in der Übergabe (Abschnitt „Stand … — hier
+  weitermachen“, Punkt 6).
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |
