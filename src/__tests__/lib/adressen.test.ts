@@ -214,6 +214,34 @@ describe("Middleware", () => {
     expect(jwtVerify).not.toHaveBeenCalled();
   });
 
+  it("die Weiterleitung traegt dieselben Sicherheitskoepfe wie jede andere Antwort (UX-Plan 10, Punkt 3)", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const alt = { NODE_ENV: env.NODE_ENV, APP_URL: env.APP_URL };
+    env.NODE_ENV = "production";
+    env.APP_URL = "https://portal.beispiel.invalid";
+    try {
+      const weiter = await aufruf(`/dashboard/${ID}`);
+      const durch = await aufruf("/login");
+      expect(weiter.status).toBe(308);
+      for (const kopf of [
+        "Content-Security-Policy",
+        "Strict-Transport-Security",
+        "X-Content-Type-Options",
+        "X-Frame-Options",
+        "Referrer-Policy",
+        "Permissions-Policy",
+      ]) {
+        expect({ kopf, wert: weiter.headers.get(kopf) }).toEqual({ kopf, wert: durch.headers.get(kopf) });
+        expect({ kopf, gesetzt: weiter.headers.get(kopf) !== null }).toEqual({ kopf, gesetzt: true });
+      }
+    } finally {
+      for (const [k, v] of Object.entries(alt)) {
+        if (v === undefined) delete env[k];
+        else env[k] = v;
+      }
+    }
+  });
+
   it("auch mit Sitzung wird zuerst umgeleitet", async () => {
     const antwort = await aufruf(`/dashboard/offboarding/${ID}`, "HR_LEITUNG");
     expect(antwort.status).toBe(308);
@@ -279,10 +307,10 @@ describe("Waechter", () => {
     // Erlaubt bleiben: die Schnittstelle `/api/dashboard/…` und der ORDNER
     // `(portal)/dashboard/`, in dem die Dateien der Module bis U4 liegen.
     const treffer: string[] = [];
-    // Auch die Skripte (Screenshots, n8n-Bausteine): Sie liefen sonst nur noch
-    // ueber die Weiterleitung.
+    // Auch die Skripte samt Unterordnern (Screenshots, n8n-Generatoren unter
+    // scripts/n8n/): Sie liefen sonst nur noch ueber die Weiterleitung.
     const skripte = fs
-      .readdirSync(path.join(SRC, "..", "scripts"))
+      .readdirSync(path.join(SRC, "..", "scripts"), { recursive: true, encoding: "utf8" })
       .filter((n) => /\.(js|ts|py)$/.test(n))
       .map((n) => path.join(SRC, "..", "scripts", n));
     for (const d of [...dateien(SRC), ...skripte]) {

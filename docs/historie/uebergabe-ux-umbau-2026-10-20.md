@@ -42,8 +42,10 @@
    Handbuch `docs/handbuch/onboarding-neu.html`; Ablaufplan `deploy-ux-onboarding-2026-12.md`, Rückfall
    auf `hr-portal-app:3742dca`). Beobachten: erster neuer Fragebogen-Link, erste Prüfung und Abschluss
    durch die Leitung, erste Absage (Plan 6.1). Als Nächstes: U5c, U5d, U4 (übrige Module), Etappe 2
-   von S0 (eigener Tag). Offen aus Tag 9: `POST /api/offboarding/[id]/department-links` liest einen
-   leeren Body als „informieren“ (eigener Auftrag).
+   von S0 (eigener Tag). ~~Offen aus Tag 9: leerer Body an `department-links` = „informieren“~~ —
+   behoben samt zwei Punkten aus UX-Plan 10 (3: Sicherheitsköpfe an der 308-Antwort, 6: n8n-Generatoren)
+   im Zweig `fix/kleinigkeiten-nach-onboarding` (Logbuch, 08.12.2026); wirksam mit dem nächsten Deploy.
+   Offen bleibt UX-Plan 10, Punkt 10 (drei Mailvorlagen, Handgriff in der Vorlagenverwaltung).
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

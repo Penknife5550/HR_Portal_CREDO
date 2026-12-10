@@ -363,7 +363,7 @@ describe("POST /api/onboarding/[id]/abteilungen", () => {
     expect(mockAktion).not.toHaveBeenCalled();
   });
 
-  it("leerer Body → Dienst mit rohBody undefined (= informieren)", async () => {
+  it("leerer Body → Dienst mit rohBody undefined (das Schema dort antwortet 400, nicht „informieren“)", async () => {
     mockAktion.mockResolvedValue({ status: 201, body: { data: {}, meldung: "ok", hinweis: null } });
     await post();
     expect(mockAktion).toHaveBeenCalledWith({ onboardingId: "onb-1", rohBody: undefined, session: HR });
@@ -421,7 +421,7 @@ describe("POST /api/onboarding/[id]/abteilungen", () => {
     });
 
     it("informiert die Abteilung und antwortet 201", async () => {
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(201);
       const body = await res.json();
       expect(body.data.versendet).toEqual([
@@ -435,7 +435,7 @@ describe("POST /api/onboarding/[id]/abteilungen", () => {
       db.onboardingVorgaenge = [
         vorgang({ status: "IN_PROGRESS", supervisorSubmittedAt: null, supervisorData: { isComplete: false } }),
       ];
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(409);
       expect(await res.json()).toMatchObject({ grund: "MODALITAETEN_FEHLEN" });
       expect(mockTrigger).not.toHaveBeenCalled();
@@ -443,14 +443,14 @@ describe("POST /api/onboarding/[id]/abteilungen", () => {
     });
 
     it("404 mit demselben Text bei unbekanntem und bei fremdem Mandanten", async () => {
-      const unbekannt = await abteilungenRoute.POST(anfrage(url, "POST"), idParams("gibt-es-nicht"));
+      const unbekannt = await abteilungenRoute.POST(anfrage(url, "POST", { body: {} }), idParams("gibt-es-nicht"));
       expect(unbekannt.status).toBe(404);
       expect(await unbekannt.json()).toEqual({ error: MELDUNGEN.ONBOARDING_VORGANG_NICHT_GEFUNDEN });
 
       // Heute sind alle HR_EDIT_ROLES global; die Mandantenpruefung haelt,
       // falls sich das aendert — deshalb hier ueber canAccessProcess.
       mockZugriff.mockResolvedValue(false);
-      const fremd = await post();
+      const fremd = await post({ body: {} });
       expect(fremd.status).toBe(404);
       expect(await fremd.json()).toEqual({ error: MELDUNGEN.ONBOARDING_VORGANG_NICHT_GEFUNDEN });
       expect(db.links).toHaveLength(0);
@@ -458,7 +458,7 @@ describe("POST /api/onboarding/[id]/abteilungen", () => {
 
     it("403 fuer eine Rolle ohne HR-Bearbeitung", async () => {
       mockGetSession.mockResolvedValue(VORGESETZTE);
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: "Keine Berechtigung" });
     });
@@ -482,7 +482,7 @@ describe("POST /api/onboarding/[id]/abteilungen", () => {
       ];
 
       const vorher = new Date();
-      const res = await post();
+      const res = await post({ body: {} });
 
       expect(res.status).toBe(201);
       const neu = db.onboardingAufgaben.filter((a) => a.herkunft === "AUSSTATTUNG");

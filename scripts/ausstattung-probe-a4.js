@@ -551,7 +551,7 @@ async function ablauf(prisma, { start, heute, stempel, gym }) {
   // ------------------------------------------------------------------
   schritt("3 Abteilungen informieren (ohne Mailserver)");
   // ------------------------------------------------------------------
-  const informieren = await api("POST", `/api/onboarding/${onbId}/abteilungen`);
+  const informieren = await api("POST", `/api/onboarding/${onbId}/abteilungen`, { body: {} });
   pruefe(
     `POST /api/onboarding/[id]/abteilungen → 502 (kein Mailserver, alle Versuche scheitern)`,
     informieren.status === 502,

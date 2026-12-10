@@ -424,7 +424,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   });
 
   it("Erstmail: genau der Beispiel-Payload aus dem Katalog; Liste, Hinweis, Gültigkeit und Link stimmen", async () => {
-    const r = await aktion(undefined, T_INFORMIERT);
+    const r = await aktion({}, T_INFORMIERT);
     expect(r.status).toBe(201);
 
     const payload = payloadVon("onboarding-department-assigned");
@@ -535,7 +535,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
       }),
     );
 
-    const r = await aktion(undefined, T_INFORMIERT);
+    const r = await aktion({}, T_INFORMIERT);
     expect(r.status).toBe(201);
 
     const payload = payloadVon("onboarding-department-assigned");
@@ -589,7 +589,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
       neuerStellenHinweis({ onboardingId: VORGANG_ID, departmentKey: "FACILITY", text: "Spind im Keller", quelle: "FUEHRUNGSKRAFT" }),
     );
 
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const an = (key: string) => payloadsVon("onboarding-department-assigned").find((p) => p.departmentKey === key)!;
 
     expect(an("IT").angaben).toBe("Gewünschte Durchwahl: 214\nUnterrichtsfächer: Chemie & Sport");
@@ -609,7 +609,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   it("Arbeitsort (F15): weicht er ab, nennen ihn Satz und Infokasten", async () => {
     db.onboardingVorgaenge = [vorgang({ arbeitsortId: "org-gs", arbeitsort: { name: "Grundschule Minden" } })];
 
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const payload = payloadVon("onboarding-department-assigned");
     expect(payload).toMatchObject({ einrichtung: "FES Minden", arbeitsort: "Grundschule Minden" });
 
@@ -621,7 +621,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   });
 
   it("Infobox: IT sieht Stellenbezeichnung, Betriebsstätte und Ansprechpartner", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const mail = pruefeVollstaendig(
       "onboarding-department-assigned",
       payloadVon("onboarding-department-assigned"),
@@ -642,7 +642,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
       aufgabe({ title: "Bezüge anlegen", assignee: "BUCHHALTUNG", dueDate: new Date("2026-09-25T00:00:00.000Z") }),
     );
 
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const buha = payloadsVon("onboarding-department-assigned").find((p) => p.departmentKey === "BUCHHALTUNG")!;
     // Nicht erlaubte Felder fehlen GANZ (auch nicht als "").
     expect(buha).not.toHaveProperty("stellenbezeichnung");
@@ -668,7 +668,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
       }),
     );
 
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const alle = payloadsVon("onboarding-department-assigned");
     const fk = alle.find((p) => p.departmentKey === "VORGESETZTER")!;
     expect(fk).toMatchObject({
@@ -701,7 +701,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   });
 
   it("Erneut senden: Satz „erneut gesendet, Link unverändert“ — bei der Erstmail fehlt er", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const r = await aktion(
       { aktion: "erneut-senden", departmentKey: "IT" },
       new Date(T_INFORMIERT.getTime() + 11 * MINUTE),
@@ -719,7 +719,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   });
 
   it("Link erneuern: neuer Link und der Hinweis, dass der alte nicht mehr gilt", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const r = await aktion({ aktion: "link-erneuern", departmentKey: "IT" }, new Date(T_INFORMIERT.getTime() + MINUTE));
     expect(r.status).toBe(201);
 
@@ -736,7 +736,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   it("ohne bekannten Namen steht die neutrale Bezeichnung — nie die private Adresse", async () => {
     db.onboardingVorgaenge = [vorgang({ firstName: null, lastName: null, personalData: null })];
 
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const payload = payloadVon("onboarding-department-assigned");
     expect(payload).toMatchObject({
       mitarbeiter_name: "die neue Mitarbeiterin / den neuen Mitarbeiter",
@@ -769,7 +769,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
       }),
     ];
 
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const mail = pruefeVollstaendig(
       "onboarding-department-assigned",
       payloadVon("onboarding-department-assigned"),
@@ -789,7 +789,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   }
 
   it("Erstmail: kein Nachtrags-Kasten, die Aufgabenliste steht im Block {{#hat_offene_aufgaben}}", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const payload = payloadVon("onboarding-department-assigned");
     expect(payload).toMatchObject({ nachtrag: "", nachtrag_liste: "", nachtrag_liste_html: "", hat_offene_aufgaben: "ja" });
     const mail = pruefeVollstaendig("onboarding-department-assigned", payload);
@@ -800,7 +800,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   });
 
   it("Nachtrag senden: echter Render — Kasten mit „Neu“ und „Entfällt“, maskiert, gleicher Link, ohne verwaiste Marker", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const erstLink = String(payloadVon("onboarding-department-assigned").link);
     const spaeter = new Date(T_INFORMIERT.getTime() + 2 * 86_400_000);
     db.ausstattungAenderungen = [
@@ -837,7 +837,7 @@ describe("onboarding-department-assigned (onboardingAbteilungsAktionAusfuehren)"
   });
 
   it("Nachtrag mit nur „Entfällt“ und ohne offene Aufgabe: kein „Folgende Aufgaben …“, keine leere Liste", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     for (const a of db.onboardingAufgaben) if (a.assignee === "IT") Object.assign(a, { isCompleted: true, completedAt: T_ERLEDIGT });
     Object.assign(linkVon("IT"), { allTasksComplete: true, completedAt: T_ERLEDIGT });
     db.ausstattungAenderungen = [aenderung("ENTFAELLT", "Spind bereitstellen", new Date(T_ERLEDIGT.getTime() + MINUTE))];

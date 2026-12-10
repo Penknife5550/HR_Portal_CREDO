@@ -32,7 +32,7 @@ const html = renderCredoMail({
     { label: 'Voraussichtl. Geburt', value: formatDate(data.voraussGeburt) },
     { label: 'Mutterschutz-Beginn', value: formatDate(data.mutterschutzBeginn) },
   ],
-  cta: { text: 'Vorgang im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.primary },
+  cta: { text: 'Vorgang im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.primary },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -53,7 +53,7 @@ const html = renderCredoMail({
     { label: 'Vorgangs-ID', value: data.displayId },
     { label: 'Status', value: data.status },
   ],
-  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.gelb },
+  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.gelb },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -74,7 +74,7 @@ const html = renderCredoMail({
     { label: 'Vorgangs-ID', value: data.displayId },
     { label: 'Status', value: data.status },
   ],
-  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.blau },
+  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.blau },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -95,7 +95,7 @@ const html = renderCredoMail({
     { label: 'Vorgangs-ID', value: data.displayId },
     { label: 'Status', value: data.status },
   ],
-  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.gruen },
+  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.gruen },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -116,7 +116,7 @@ const html = renderCredoMail({
     { label: 'Vorgangs-ID', value: data.displayId },
     { label: 'Status', value: data.status },
   ],
-  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.primary },
+  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/mutterschutz/\${data.mutterschutzId || ''}\`, color: COLORS.primary },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,

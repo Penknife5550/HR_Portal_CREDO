@@ -571,7 +571,7 @@ describe("POST /einstellung – zuordnen", () => {
     mockPrisma.departmentConfig.findMany.mockImplementationOnce(
       () => new Promise<never[]>((r) => (weiter = () => r([]))),
     );
-    const informieren = abteilungsAktionAusfuehren({ offboardingId: A_ID, rohBody: undefined, session: HR });
+    const informieren = abteilungsAktionAusfuehren({ offboardingId: A_ID, rohBody: {}, session: HR });
     while (mockPrisma.departmentConfig.findMany.mock.calls.length === 0) {
       await new Promise((r) => setImmediate(r));
     }

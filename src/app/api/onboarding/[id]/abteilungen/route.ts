@@ -14,7 +14,10 @@
  * zweites Mal geprueft oder protokolliert.
  *
  * Request (POST):
- *   leer oder {}                                   → informieren
+ *   {}                                             → informieren
+ *   leer oder null                                 → 400 „Ungültige Eingabe“ (seit 12/2026;
+ *                                                    ein verlorener Body loeste sonst den
+ *                                                    Versand an alle Abteilungen aus)
  *   { aktion: "erneut-senden" | "erinnern" | "link-erneuern", departmentKey }
  *   { aktion: "nachtrag", departmentKey }          → Nachtrag senden (Ausstattung &
  *                                                    Zugaenge, Regel 10; nur Onboarding)
@@ -67,10 +70,11 @@ export async function POST(
 
     const { id } = await params;
 
-    // Body selbst lesen statt request.json().catch(): Ein LEERER Body heisst
-    // "informieren", ein KAPUTTER darf das aber nicht heissen — sonst loeste
-    // ein abgeschnittener Aufruf { "aktion": "link-erneu… den Versand an alle
-    // Abteilungen aus.
+    // Body selbst lesen statt request.json().catch(): Ein KAPUTTER Body ist
+    // 400 — sonst loeste ein abgeschnittener Aufruf { "aktion": "link-erneu…
+    // den Versand an alle Abteilungen aus. Ein LEERER geht als `undefined` an
+    // den Dienst; das Schema weist ihn dort nach der Rollenpruefung mit 400 ab
+    // (nur `{}` heisst "informieren").
     const text = await request.text();
     let rohBody: unknown = undefined;
     if (text.trim() !== "") {
