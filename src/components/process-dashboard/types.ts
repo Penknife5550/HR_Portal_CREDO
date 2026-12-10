@@ -22,8 +22,19 @@ export interface ProcessColumn {
 
 /** Status-Kachel oberhalb der Tabelle */
 export interface StatusTile {
-  /** Status-Schlüssel (muss mit API-Werten uebereinstimmen) */
+  /**
+   * Schluessel der Kachel. Ohne `statuses` zugleich der EINE Status, den sie
+   * zaehlt und filtert (muss mit den API-Werten uebereinstimmen).
+   */
   key: string;
+  /**
+   * Alle Status, die diese Kachel zaehlt und filtert (seit 12/2026). Mit
+   * `statuses` zeigt die Kachel immer `label`. Zusammen muessen die Kacheln
+   * eines Moduls JEDEN Status genau einmal abdecken — sonst fehlt ein Vorgang
+   * in allen Kacheln und verschwindet bei jedem Klick (Test
+   * `process-dashboard-kacheln.test.tsx`).
+   */
+  statuses?: readonly string[];
   /** Angezeigter Label-Text */
   label: string;
   /** Tailwind-Hintergrundklasse, z.B. "bg-blue-50" */

@@ -2512,6 +2512,34 @@ Durchsicht per Workflow (drei Blickwinkel, jeder Befund gegengeprüft, 6 Agenten
 zwei Mail-Testdateien riefen „informieren“ noch mit leerem Body auf, `README.md` und ein Kommentar in
 `validations/unterlagen.ts` nannten den alten Vertrag. `npm run pruefen`: grün (8973 Tests).
 
+### 10.12.2026 – Rückmeldung des Personalbüros: Kacheln der Vorgangslisten
+
+Auf `fix/listen-kacheln` (von `main` `0c000c3`). Vier Punkte aus einer Mail des Personalbüros nach den Updates:
+1. **Offboarding „Abgebrochen“ (3) und Verbeamtung „Abgeschlossen“ (1): Liste nach dem Klick leer.** Die
+   gemeinsame Liste (`process-dashboard.tsx`) blendete `COMPLETED`/`CANCELLED`/`REJECTED` im Browser als
+   „Archiv“ aus — auch wenn genau diese Kachel gewählt war. Jetzt nur noch ohne gewählte Kachel
+   (`sichtbareZeilen`).
+2. **Elternzeit: alle Kacheln 0, der Vorgang verschwand beim Klick.** Jede Kachel zählte genau EINEN Status;
+   „Antrag versandt“ hatte keine. Dasselbe bei Vertragsende (Anfrage, Rückmeldungen, Vertrag unterschrieben),
+   Mutterschutz („BAD abgeschlossen“) und Verbeamtung (Phase I außer „Entwurf“, Abgelehnt, Abgebrochen).
+   Kacheln tragen jetzt `statuses` (Summe als Zahl, Filter `?status=A,B`); die Routen lesen die Liste über
+   `statusBedingung` (`src/lib/status-filter.ts`, Unbekanntes fällt weg statt 500). Test
+   `process-dashboard-kacheln.test.tsx`: Die Kacheln jedes Moduls decken jeden Wert des Prisma-Enums genau
+   einmal ab. Die Kachel „Frist!“ der Verbeamtung (`OVERDUE`, kein Status — zählte immer 0) ist durch
+   „Abgelehnt oder abgebrochen“ ersetzt. Offboarding und Vertragsende zählten über ALLE Vorgänge ohne Filter
+   (Mandant, Einrichtung, Suche); jetzt wie Verbeamtung und Elternzeit mit den Filtern der Liste, ohne Status.
+3. **Elternzeit: Vorgang erst nach Verlassen des Moduls wieder da** — Folge von 2.; die Kachel lässt sich
+   erneut anklicken (jetzt mit `aria-pressed`) oder über „Filter zurücksetzen“ lösen.
+4. **„Jetzt dran“ ohne Knopf** (Rolle Administration): kein Fehler — der Vorgang wartete auf Person und
+   Führungskraft; der Handbuchauszug „Erinnerung senden“ stammt aus dem Vertragsende-Handbuch.
+   `onboarding-neu.html` sagt jetzt ausdrücklich, dass es dann keinen Knopf gibt.
+Nebenbefund, nicht behoben: Die Verbeamtung zeigt „CSV“ mit `exportEndpoint: "/api/civil-service/export"`,
+die Route gibt es nicht (404).
+Durchsicht per Workflow (drei Blickwinkel, Gegenprüfung, 9 Agenten): 3 bestätigt und behoben — der Test
+`civil-service-liste-zaehler.test.ts` erwartete noch einen einzelnen Status (mit einem Wert, den es nicht gibt),
+der Handbuchsatz galt nur für den Fragebogen (jetzt mit dem Weg für die Führungskraft), Kommentare nannten
+die Testdatei mit falscher Endung. `npm run pruefen`: grün (8987 Tests).
+
 ## 8. Branches und Commits
 
 | Branch | Commit | Inhalt |

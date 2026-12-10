@@ -58,12 +58,24 @@ export const elternzeitDashboardConfig: ProcessDashboardConfig = {
   createButtonLabel: "Neue Elternzeit",
   searchPlaceholder: "Name, E-Mail oder Vorgangs-ID...",
 
+  // Jede Kachel zaehlt und filtert ALLE ihre Status (`statuses`); zusammen
+  // decken die Kacheln jeden Status genau einmal ab (Test
+  // process-dashboard-kacheln.test.tsx) — sonst fehlt ein Vorgang in allen
+  // Kacheln und verschwindet bei jedem Klick.
+  // Bis 12/2026 zaehlte jede Kachel nur einen von 13 Status — ein Vorgang mit
+  // „Antrag versandt“ stand in keiner Kachel.
   statusTiles: [
-    { key: "ANGELEGT", label: "Angelegt", color: "bg-gray-50" },
-    { key: "ANTRAG_VORL_EINGEREICHT", label: "Eingereicht", color: "bg-yellow-50" },
-    { key: "VORLAEUFIG_GENEHMIGT", label: "Vorl. genehmigt", color: "bg-purple-50" },
-    { key: "AKTIV", label: "Aktiv", color: "bg-green-50" },
-    { key: "BEENDET", label: "Beendet", color: "bg-gray-50" },
+    { key: "ANGELEGT", label: "Angelegt", color: "bg-gray-50", statuses: ["ANGELEGT"] },
+    {
+      key: "ANTRAG",
+      label: "Antrag läuft",
+      color: "bg-yellow-50",
+      statuses: ["ANTRAG_VORL_VERSANDT", "ANTRAG_VORL_EINGEREICHT", "ANTRAG_ENDG_VERSANDT", "ANTRAG_ENDG_EINGEREICHT"],
+    },
+    { key: "GENEHMIGT", label: "Genehmigt", color: "bg-purple-50", statuses: ["VORLAEUFIG_GENEHMIGT", "GENEHMIGT"] },
+    { key: "AKTIV", label: "Aktiv", color: "bg-green-50", statuses: ["AKTIV", "UNTERBROCHEN", "RUECKKEHR_GEPLANT"] },
+    { key: "BEENDET", label: "Beendet", color: "bg-gray-50", statuses: ["BEENDET"] },
+    { key: "ABGELEHNT", label: "Abgelehnt", color: "bg-card", statuses: ["VORLAEUFIG_ABGELEHNT", "ABGELEHNT"] },
   ],
 
   statusLabels: ELTERNZEIT_STATUS_LABELS,
