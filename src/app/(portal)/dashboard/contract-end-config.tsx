@@ -16,13 +16,30 @@ export const contractEndDashboardConfig: ProcessDashboardConfig = {
   createButtonLabel: "Neuer Vorgang",
   searchPlaceholder: "Name, E-Mail oder Vorgangs-ID...",
 
+  // Jede Kachel zaehlt und filtert ALLE ihre Status (`statuses`); zusammen
+  // decken die Kacheln jeden Status genau einmal ab (Test
+  // process-dashboard-kacheln.test.tsx) — sonst fehlt ein Vorgang in allen
+  // Kacheln und verschwindet bei jedem Klick.
+  // Bis 12/2026 fehlten „Anfrage beim Vorgesetzten“, beide Rueckmeldungen und
+  // „Vertrag unterschrieben“ in jeder Kachel. `ENTSCHEIDUNG_*` traegt nur noch
+  // Bestandsdaten.
   statusTiles: [
-    { key: "ANGELEGT", label: "Angelegt", color: "bg-blue-50" },
-    { key: "ENTSCHEIDUNG_UEBERNAHME", label: "Übernahme", color: "bg-yellow-50" },
-    { key: "VERTRAG_ERSTELLT", label: "Vertrag erstellt", color: "bg-green-50" },
-    { key: "ENTSCHEIDUNG_KEINE_UEBERNAHME", label: "Keine Übernahme", color: "bg-red-50" },
-    { key: "ABGESCHLOSSEN", label: "Abgeschlossen", color: "bg-purple-50" },
-    { key: "STORNIERT", label: "Storniert", color: "bg-gray-50" },
+    { key: "ANGELEGT", label: "Angelegt", color: "bg-blue-50", statuses: ["ANGELEGT"] },
+    { key: "ANFRAGE", label: "Anfrage läuft", color: "bg-yellow-50", statuses: ["ANFRAGE_VORGESETZTER"] },
+    {
+      key: "UEBERNAHME",
+      label: "Übernahme",
+      color: "bg-green-50",
+      statuses: ["RUECKMELDUNG_UEBERNAHME", "ENTSCHEIDUNG_UEBERNAHME", "VERTRAG_ERSTELLT", "VERTRAG_UNTERSCHRIEBEN"],
+    },
+    {
+      key: "KEINE_UEBERNAHME",
+      label: "Keine Übernahme",
+      color: "bg-red-50",
+      statuses: ["RUECKMELDUNG_KEINE_UEBERNAHME", "ENTSCHEIDUNG_KEINE_UEBERNAHME"],
+    },
+    { key: "ABGESCHLOSSEN", label: "Abgeschlossen", color: "bg-purple-50", statuses: ["ABGESCHLOSSEN"] },
+    { key: "STORNIERT", label: "Storniert", color: "bg-gray-50", statuses: ["STORNIERT"] },
   ],
 
   statusLabels: CONTRACT_END_STATUS_LABELS,

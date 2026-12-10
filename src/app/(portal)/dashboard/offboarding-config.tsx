@@ -32,6 +32,8 @@ export const offboardingDashboardConfig: ProcessDashboardConfig = {
   searchPlaceholder: "Name, E-Mail oder Vorgangs-ID...",
 
   statusTiles: [
+    // Jede Kachel genau ein Status; zusammen decken sie alle ab (Test
+    // process-dashboard-kacheln.test.tsx).
     { key: "INITIATED", label: "Erfasst", color: "bg-blue-50" },
     { key: "NOTICE_PERIOD", label: "Kündigungsfrist", color: "bg-yellow-50" },
     { key: "HANDOVER_PHASE", label: "Übergabe", color: "bg-orange-50" },

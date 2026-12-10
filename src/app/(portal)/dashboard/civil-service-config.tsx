@@ -18,13 +18,24 @@ export const civilServiceDashboardConfig: ProcessDashboardConfig = {
   createButtonLabel: "Neue Verbeamtung",
   searchPlaceholder: "Name, E-Mail oder Vorgangs-ID...",
 
+  // Jede Kachel zaehlt und filtert ALLE ihre Status (`statuses`); zusammen
+  // decken die Kacheln jeden Status genau einmal ab (Test
+  // process-dashboard-kacheln.test.tsx) — sonst fehlt ein Vorgang in allen
+  // Kacheln und verschwindet bei jedem Klick.
+  // Die fruehere Kachel „Frist!“ (`OVERDUE`) gab es als Status nie: Sie
+  // zaehlte immer 0, ihr Filter endete in einem Fehler.
   statusTiles: [
-    { key: "DRAFT", label: "Antrag", color: "bg-blue-50" },
-    { key: "ADMINISTRATION", label: "Verwaltung", color: "bg-purple-50" },
-    { key: "PROBATION", label: "Probezeit", color: "bg-yellow-50" },
-    { key: "LIFETIME_PENDING", label: "Uebernahme", color: "bg-orange-50" },
-    { key: "COMPLETED", label: "Abgeschlossen", color: "bg-green-50" },
-    { key: "OVERDUE", label: "Frist!", color: "bg-red-50" },
+    {
+      key: "ANTRAG",
+      label: "Antrag",
+      color: "bg-blue-50",
+      statuses: ["DRAFT", "PREREQUISITES_CHECK", "ASSESSMENT_PENDING", "REFERENCE_PENDING", "BOARD_PENDING", "BOARD_POSTPONED"],
+    },
+    { key: "ADMINISTRATION", label: "Verwaltung", color: "bg-purple-50", statuses: ["ADMINISTRATION"] },
+    { key: "PROBATION", label: "Probezeit", color: "bg-yellow-50", statuses: ["PROBATION"] },
+    { key: "LIFETIME_PENDING", label: "Übernahme Lebenszeit", color: "bg-orange-50", statuses: ["LIFETIME_PENDING"] },
+    { key: "COMPLETED", label: "Abgeschlossen", color: "bg-green-50", statuses: ["COMPLETED"] },
+    { key: "BEENDET_OHNE", label: "Abgelehnt oder abgebrochen", color: "bg-red-50", statuses: ["REJECTED", "CANCELLED"] },
   ],
 
   statusLabels: CIVIL_SERVICE_STATUS_LABELS,

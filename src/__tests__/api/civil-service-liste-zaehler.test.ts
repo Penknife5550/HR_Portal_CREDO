@@ -45,11 +45,12 @@ beforeEach(() => {
 });
 
 it("mit gewaehltem Status: die Liste filtert danach, die Zaehler nicht", async () => {
-  const { status, body } = await liste("?status=IN_PROGRESS&search=Lehr");
+  const { status, body } = await liste("?status=DRAFT,PREREQUISITES_CHECK,UNBEKANNT&search=Lehr");
   expect(status).toBe(200);
 
   const listenWhere = mockPrisma.civilServiceProcess.findMany.mock.calls[0][0].where;
-  expect(listenWhere).toMatchObject({ ...ORG_FILTER, status: "IN_PROGRESS" });
+  // Eine Kachel traegt mehrere Status (12/2026); Unbekanntes faellt weg.
+  expect(listenWhere).toMatchObject({ ...ORG_FILTER, status: { in: ["DRAFT", "PREREQUISITES_CHECK"] } });
   expect(mockPrisma.civilServiceProcess.count.mock.calls[0][0].where).toEqual(listenWhere);
 
   const zaehlerWhere = mockPrisma.civilServiceProcess.groupBy.mock.calls[0][0].where;
