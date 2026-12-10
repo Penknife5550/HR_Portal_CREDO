@@ -169,7 +169,7 @@ describe("informieren", () => {
   });
 
   it("schreibt IT und Facility, meldet die fehlende Führungskraft und protokolliert", async () => {
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(r.body.meldung).toBe("2 Abteilungen informiert: IT-Abteilung, Facility Management.");
     expect(r.body.hinweis).toBe(
@@ -234,9 +234,9 @@ describe("informieren", () => {
   });
 
   it("ein Klick ohne jeden Versandversuch schreibt kein 'Abteilungen informiert' ins Protokoll", async () => {
-    await aktion(undefined);
+    await aktion({});
     const vorher = db.audits.length;
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(409);
     expect(r.body.error).toBe(
       "Es wurde niemand informiert. Führungskraft: keine Führungskraft hinterlegt – bitte im Tab Übersicht eintragen.",
@@ -246,7 +246,7 @@ describe("informieren", () => {
 
   it("ist nichts versendbar, kommt 409 mit den Namen der Abteilungen", async () => {
     db.konfigs = [];
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(409);
     expect(r.body.error).toBe(
       "Es wurde niemand informiert. IT-Abteilung: keine aktive Adresse hinterlegt (Einstellungen → Abteilungen). Facility Management: keine aktive Adresse hinterlegt (Einstellungen → Abteilungen). Führungskraft: keine Führungskraft hinterlegt – bitte im Tab Übersicht eintragen.",
@@ -258,13 +258,13 @@ describe("informieren", () => {
   it("SMTP-Fehler: sentAt bleibt null, FAILED am Link, 502 — und der naechste Klick versucht es erneut", async () => {
     db.aufgaben = db.aufgaben.filter((a) => a.assigneeDepartment === "IT");
     mailErgebnis = () => ({ status: "FAILED", detail: "SMTP-Server nicht erreichbar" });
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(502);
     expect(linkVon("IT")).toMatchObject({ sentAt: null, lastSendStatus: "FAILED", lastSendDetail: "SMTP-Server nicht erreichbar" });
     const tokenVorher = linkVon("IT").token;
 
     mailErgebnis = (_e, p) => ({ status: "SENT", recipient: String(p.email) });
-    const r2 = await aktion(undefined);
+    const r2 = await aktion({});
     expect(r2.status).toBe(201);
     expect(linkVon("IT")).toMatchObject({ lastSendStatus: "SENT", lastSendDetail: null, token: tokenVorher });
     expect(linkVon("IT").sentAt).toEqual(JETZT);
@@ -274,14 +274,14 @@ describe("informieren", () => {
     db.aufgaben = db.aufgaben.filter((a) => a.assigneeDepartment === "IT");
     db.webhooks = [{ event: "offboarding-department-assigned", isActive: true }];
     mailErgebnis = () => ({ status: "SKIPPED", detail: VORLAGE_DEAKTIVIERT_DETAIL });
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(linkVon("IT")).toMatchObject({ lastSendStatus: "WEBHOOK", zugestelltAn: null });
     expect(linkVon("IT").sentAt).toEqual(JETZT);
     expect(r.body.hinweis).toContain("Webhook");
 
     mockTrigger.mockClear();
-    const r2 = await aktion(undefined);
+    const r2 = await aktion({});
     expect(r2.status).toBe(409);
     expect(mockTrigger).not.toHaveBeenCalled();
   });
@@ -289,7 +289,7 @@ describe("informieren", () => {
   it("deaktivierte Vorlage ohne Webhook: sichtbar nicht versendet (409)", async () => {
     db.aufgaben = db.aufgaben.filter((a) => a.assigneeDepartment === "IT");
     mailErgebnis = () => ({ status: "SKIPPED", detail: VORLAGE_DEAKTIVIERT_DETAIL });
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(409);
     expect(linkVon("IT")).toMatchObject({ sentAt: null, lastSendStatus: "SKIPPED" });
   });
@@ -298,7 +298,7 @@ describe("informieren", () => {
     db.aufgaben = db.aufgaben.filter((a) => a.assigneeDepartment === "VORGESETZTER");
     db.konfigs.push(konfig({ departmentKey: "VORGESETZTER", email: "alle@example.org" }));
     db.vorgaenge = [vorgang({ zeugnisBewertung: { supervisorEmail: "zeugnis@example.org", supervisorName: "Z" } })];
-    await aktion(undefined);
+    await aktion({});
     expect(mails("offboarding-department-assigned")[0]).toMatchObject({
       email: "zeugnis@example.org",
       abteilung: "Führungskraft",
@@ -308,7 +308,7 @@ describe("informieren", () => {
     db.links = [];
     mockTrigger.mockClear();
     db.vorgaenge = [vorgang({ supervisorEmail: "leitung@example.org", zeugnisBewertung: { supervisorEmail: "zeugnis@example.org", supervisorName: null } })];
-    await aktion(undefined);
+    await aktion({});
     expect(mails("offboarding-department-assigned")[0].email).toBe("leitung@example.org");
   });
 });
@@ -323,8 +323,16 @@ describe("Rechte, Vorgangsstatus und Sperre", () => {
   });
 
   it("Rolle ausserhalb von HR_EDIT_ROLES: 403", async () => {
-    const r = await aktion(undefined, { ...HR, role: "VORGESETZTER" });
+    const r = await aktion({}, { ...HR, role: "VORGESETZTER" });
     expect(r).toEqual({ status: 403, body: { error: "Keine Berechtigung" } });
+  });
+
+  it("leerer Body (undefined): 400 „Ungültige Eingabe“ ohne Versand — nur {} heisst informieren; die Rolle geht vor", async () => {
+    // Ein unterwegs verlorener Body loeste sonst den Versand an alle Abteilungen aus (Feinplan Onboarding, Tag 9).
+    expect(await aktion(undefined)).toEqual({ status: 400, body: { error: MELDUNGEN.UNGUELTIGE_EINGABE } });
+    expect(await aktion(null)).toEqual({ status: 400, body: { error: MELDUNGEN.UNGUELTIGE_EINGABE } });
+    expect(mockTrigger).not.toHaveBeenCalled();
+    expect((await aktion(undefined, { ...HR, role: "VORGESETZTER" })).status).toBe(403);
   });
 
   it("unbekannter Vorgang: 404 'Offboarding-Vorgang nicht gefunden'", async () => {
@@ -332,22 +340,22 @@ describe("Rechte, Vorgangsstatus und Sperre", () => {
     // Netz fuer spaeter (derselbe Text wie unbekannt). Den Mandanten-404 mit
     // einer beschraenkten Rolle prueft der Portal-Test unten (CHECKLIST_ROLES).
     db.vorgaenge = [];
-    expect(await aktion(undefined)).toEqual({ status: 404, body: { error: MELDUNGEN.VORGANG_NICHT_GEFUNDEN } });
+    expect(await aktion({})).toEqual({ status: 404, body: { error: MELDUNGEN.VORGANG_NICHT_GEFUNDEN } });
   });
 
   it("EINRICHTUNGSLEITUNG darf nicht versenden (nicht in HR_EDIT_ROLES): 403", async () => {
     db.zuweisungen = [{ userId: "u-hr", organizationId: "org-1" }];
-    expect((await aktion(undefined, { ...HR, role: "EINRICHTUNGSLEITUNG" })).status).toBe(403);
+    expect((await aktion({}, { ...HR, role: "EINRICHTUNGSLEITUNG" })).status).toBe(403);
   });
 
   it("COMPLETED und CANCELLED: 409, kein Versand", async () => {
     db.vorgaenge = [vorgang({ status: "COMPLETED" })];
-    expect(await aktion(undefined)).toEqual({
+    expect(await aktion({})).toEqual({
       status: 409,
       body: { error: MELDUNGEN.HR_VORGANG_ABGESCHLOSSEN, grund: "VORGANG_ABGESCHLOSSEN" },
     });
     db.vorgaenge = [vorgang({ status: "CANCELLED" })];
-    expect((await aktion(undefined)).body.error).toBe(MELDUNGEN.HR_VORGANG_ABGEBROCHEN);
+    expect((await aktion({})).body.error).toBe(MELDUNGEN.HR_VORGANG_ABGEBROCHEN);
     expect(mockTrigger).not.toHaveBeenCalled();
   });
 
@@ -362,14 +370,14 @@ describe("Rechte, Vorgangsstatus und Sperre", () => {
       await warten;
       return { status: "SENT", recipient: String(p.email) };
     });
-    const erster = aktion(undefined);
+    const erster = aktion({});
     await new Promise((r) => setTimeout(r, 10));
-    const zweiter = await aktion(undefined);
+    const zweiter = await aktion({});
     freigeben();
     expect(zweiter).toEqual({ status: 409, body: { error: MELDUNGEN.VERSAND_LAEUFT } });
     expect((await erster).status).toBe(201);
     // Danach ist die Sperre wieder frei.
-    expect((await aktion(undefined)).status).toBe(409); // nichts mehr offen zu informieren
+    expect((await aktion({})).status).toBe(409); // nichts mehr offen zu informieren
   });
 
   it("eine Ausnahme mitten im Versand gibt die Sperre trotzdem frei", async () => {
@@ -377,9 +385,9 @@ describe("Rechte, Vorgangsstatus und Sperre", () => {
     upsert.mockImplementationOnce(async () => {
       throw new Error("Verbindung zur Datenbank verloren");
     });
-    await expect(aktion(undefined)).rejects.toThrow("Verbindung zur Datenbank verloren");
+    await expect(aktion({})).rejects.toThrow("Verbindung zur Datenbank verloren");
     // Ohne finally stuende hier "Der Versand läuft bereits." — fuer immer.
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
   });
 });
@@ -579,7 +587,7 @@ describe("link-erneuern", () => {
 
     mockTrigger.mockClear();
     mailErgebnis = (_e, p) => ({ status: "SENT", recipient: String(p.email) });
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(mails("offboarding-department-assigned")[0]).toMatchObject({ neuer_link: "ja", token: neuerToken });
     // Die Meldung an HR spricht nicht von einer "neuen Adresse".
@@ -634,7 +642,7 @@ describe("Datenbankfehler nach erfolgreichem Versand", () => {
   it("informieren: 201 statt 500, lauter Hinweis 'nicht erneut senden', Protokoll trotzdem", async () => {
     // Ohne Link: upsert legt an, das erste update ist das Ergebnis nach dem Versand.
     ergebnisUpdateScheitert();
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(r.body.meldung).toBe("1 Abteilung informiert: IT-Abteilung.");
     expect(r.body.hinweis).toBe(
@@ -659,7 +667,7 @@ describe("Datenbankfehler nach erfolgreichem Versand", () => {
   it("scheitert die Mail UND das Speichern, bleibt es beim Fehler (nichts wurde versendet)", async () => {
     mailErgebnis = () => ({ status: "FAILED", detail: "SMTP" });
     ergebnisUpdateScheitert();
-    await expect(aktion(undefined)).rejects.toThrow("Verbindung zur Datenbank verloren");
+    await expect(aktion({})).rejects.toThrow("Verbindung zur Datenbank verloren");
   });
 });
 
@@ -1242,7 +1250,7 @@ describe("Empfänger am Arbeitsort des Austritts (A4, G12)", () => {
 
   it("informieren: mit arbeitsortId an die Stelle am Arbeitsort, das Mailfeld `einrichtung` bleibt die Einrichtung", async () => {
     db.vorgaenge = [vorgang({ arbeitsortId: "org-gs" })];
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(linkVon("FACILITY")).toMatchObject({ email: "fm-gs@example.org", departmentName: "Hausmeister Grundschule" });
     // zentrale Stelle ohne Eintrag am Arbeitsort: weiter der zentrale
@@ -1252,7 +1260,7 @@ describe("Empfänger am Arbeitsort des Austritts (A4, G12)", () => {
   });
 
   it("ohne arbeitsortId unveraendert die Stelle der Einrichtung", async () => {
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(linkVon("FACILITY")).toMatchObject({ email: "fm-fv@example.org", departmentName: "Hausmeister Förderverein" });
   });
@@ -1454,7 +1462,7 @@ describe("WEBHOOK-Regel nur im Offboarding (E-A16)", () => {
 
     const r = await onboardingAbteilungsAktionAusfuehren({
       onboardingId: "onb-1",
-      rohBody: undefined,
+      rohBody: {},
       session: HR,
       jetzt: JETZT,
     });
@@ -1473,7 +1481,7 @@ describe("WEBHOOK-Regel nur im Offboarding (E-A16)", () => {
     mailErgebnis = (_e, p) => ({ status: "SENT", recipient: String(p.email) });
     const r2 = await onboardingAbteilungsAktionAusfuehren({
       onboardingId: "onb-1",
-      rohBody: undefined,
+      rohBody: {},
       session: HR,
       jetzt: JETZT,
     });

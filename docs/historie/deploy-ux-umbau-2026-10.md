@@ -1871,7 +1871,8 @@ Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. 6.1 a
 10. **Drei Mailvorlagen mit fest eingetipptem `/dashboard`-Link** (1.7): `offboarding-task-completed`,
     `offboarding-created`, `offboarding-completed` (in der Datenbank gespeichert, aktiv). Sie gehen über
     die Weiterleitung und funktionieren; bei Gelegenheit in der Vorlagenverwaltung auf `{{portalLink}}`
-    bzw. die neue Adresse umstellen (HR oder Administration, kein Code).
+    bzw. die neue Adresse umstellen (HR oder Administration, kein Code). **Stand 08.12.2026:** weiter
+    offen, Handgriff für den Auftraggeber (kein Code-Stand nötig).
 
 1. **Zwei Wochen Rückmeldung** des Personalbüros zum Pilot, dann die Entscheidung „neue Ansicht wird
    Vorgabe, Onboarding folgt“ (Feinplan Pilot, Abschnitt 8). Mit der Vorgabe entfallen Schalter, Cookie
@@ -1880,7 +1881,10 @@ Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. 6.1 a
    02.12.2026: das Maß „Klicks je Top-Aufgabe“ fällt weg).
 3. **Dauerhafte Weiterleitung** (0, Punkt 3, entschieden: hinnehmen): wenn später doch gewünscht, `Cache-Control` an der Weiterleitung als
    eigener kleiner Auftrag; die 308-Antwort trägt außerdem keine Sicherheitsköpfe (CSP, HSTS) — prüfen,
-   ob Caddy sie ergänzt (das `Caddyfile.hr-portal` im Repo belegt den Serverstand nicht).
+   ob Caddy sie ergänzt (das `Caddyfile.hr-portal` im Repo belegt den Serverstand nicht). **Sicherheitsköpfe
+   behoben** im Zweig `fix/kleinigkeiten-nach-onboarding`: Die Middleware setzt sie über
+   `sicherheitskoepfeSetzen` auch an der 308-Antwort (Test in `adressen.test.ts`); wirksam mit dem nächsten
+   Deploy. `Cache-Control` bleibt wie entschieden.
 4. **Sicherungen und Mailtexte:** Ab der ersten Sicherung nach diesem Deploy enthalten die
    `pg_dump`-Dateien auch die Mailtexte, und die 90-Tage-Frist gilt für sie nicht. Das betrifft die
    manuelle Sicherung in 4.1 und die Kopie aus 4.5 jedes künftigen Deploys (beide nie rotiert), die
@@ -1907,7 +1911,9 @@ Punkt 8 ist jetzt möglich (je ein Pull Request auf `main`); neu Punkt 10. 6.1 a
    Vertragsende-Ansicht warten auf die Entscheidung zum Pilot.
 6. **n8n-Generatoren** `scripts/n8n/generate-elternzeit-flow.js` und `generate-mutterschutz-flow.js`
    bauen weiter `/dashboard`-Links (gehen über die Weiterleitung); der Wächter `adressen.test.ts` prüft
-   `scripts/n8n/` nicht — eigener kleiner Fix.
+   `scripts/n8n/` nicht — eigener kleiner Fix. **Behoben** im Zweig `fix/kleinigkeiten-nach-onboarding`
+   (`/vorgaenge/<modul>/<id>`, der Wächter liest `scripts/` jetzt mit Unterordnern). Ein schon in n8n
+   eingespielter Ablauf ändert sich dadurch nicht — nur ein neu erzeugter.
 7. **E14** („Nur anzeigen“ statt „Probelauf“) mit U6; dann `automatischer-lauf-bericht` zurücksetzen.
 8. Aus dem S0-Plan weitergetragen: Punkte 11 (n8n-Exporte aus Git) und 13 (Altlasten in Testskripten)
    — beide liegen außerhalb der Doku und brauchen einen neuen Code-Stand.

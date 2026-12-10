@@ -1420,7 +1420,8 @@ export async function aktionMitKontextAusfuehren(
 /**
  * POST /api/offboarding/[id]/department-links.
  *
- * `rohBody`: das geparste JSON oder `undefined` bei leerem Body (= informieren).
+ * `rohBody`: das geparste JSON oder `undefined` bei leerem Body (→ 400; nur `{}`
+ * heisst informieren, abteilungsAktionSchema).
  * Kaputtes JSON faengt die Route vorher ab (400 "Ungültige Eingabe").
  *
  * Antworten:

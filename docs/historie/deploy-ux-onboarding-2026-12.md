@@ -135,8 +135,8 @@ speichern Sie kurz vor 10 Uhr, was Sie gerade bearbeiten.“
 - Etappe 2 von S0 (eigener Tag, nach den Freigaben F1–F11).
 - U5c, U5d und die übrigen Module (U4).
 - Ein Löschweg für hochgeladene Dokumente im Offboarding (offen, eigener Fix).
-- `POST /api/offboarding/[id]/department-links` liest einen leeren Body als „informieren“ (offen aus
-  Tag 9, eigener Auftrag).
+- ~~`POST /api/offboarding/[id]/department-links` liest einen leeren Body als „informieren“~~ — behoben
+  im Zweig `fix/kleinigkeiten-nach-onboarding` (leerer Body = 400, in beiden Abteilungsrouten).
 
 ### 0.5 Dauer
 

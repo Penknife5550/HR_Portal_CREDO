@@ -13,31 +13,20 @@ import { apiZugriffVerweigern } from "@/lib/mandanten-gate";
 import { portalCsp, routeSetztEigeneCsp } from "@/lib/content-security-policy";
 import { alteAdresse, bemPfad, istBemPortalPfad, istVorgaengePfad, vorgangslistePfad } from "@/lib/adressen";
 
-export async function middleware(request: NextRequest) {
-  // =============================================
-  // Alte Adressen leiten dauerhaft auf die neuen (U1, E4).
-  //
-  // VOR allem anderen und ohne Sitzung: Die Uebersetzung braucht weder
-  // Datenbank noch Anmeldung, und das Ziel prueft die Sitzung selbst. 308 statt
-  // 301: dauerhaft, und die Methode der Anfrage bleibt erhalten. Die Regeln
-  // stehen in src/lib/adressen.ts.
-  // =============================================
-  const neueAdresse = alteAdresse(request.nextUrl.pathname, request.nextUrl.search);
-  if (neueAdresse !== null) {
-    return NextResponse.redirect(new URL(neueAdresse, request.url), 308);
-  }
-
-  const response = NextResponse.next();
+/**
+ * Sicherheitskoepfe jeder Antwort der Middleware — der durchgereichten UND der
+ * Weiterleitung alter Adressen (308). Frueher trug die 308-Antwort gar keine
+ * (gemessen am 02.12.2026, auch nicht von Caddy; Ablaufplan UX, Abschnitt 10,
+ * Punkt 3).
+ */
+function sicherheitskoepfeSetzen(headers: Headers, pathname: string): void {
   const isDev = process.env.NODE_ENV !== "production";
 
-  // =============================================
-  // Security Headers
-  // =============================================
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("X-XSS-Protection", "1; mode=block");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set(
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("X-XSS-Protection", "1; mode=block");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), payment=()"
   );
@@ -45,13 +34,11 @@ export async function middleware(request: NextRequest) {
   // In Dev (oder wenn APP_URL nicht gesetzt) NIEMALS senden, sonst pinnt
   // der Browser localhost auf HTTPS und die Login-Seite ist nicht erreichbar.
   if (!isDev && process.env.APP_URL?.startsWith("https://")) {
-    response.headers.set(
+    headers.set(
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains"
     );
   }
-
-  const { pathname } = request.nextUrl;
 
   // Die Upload-Seite der Nachforderung (Paket 4, 5.3) traegt den Token im Pfad.
   // Mit „strict-origin-when-cross-origin" ginge er zwar nicht nach aussen, aber
@@ -60,7 +47,7 @@ export async function middleware(request: NextRequest) {
   // `no-referrer` gibt ihn gar nicht weiter. Das Meta-Tag der Seite sagt
   // dasselbe; der Kopf gilt aber schon, bevor es geparst ist.
   if (pathname === "/unterlagen" || pathname.startsWith("/unterlagen/")) {
-    response.headers.set("Referrer-Policy", "no-referrer");
+    headers.set("Referrer-Policy", "no-referrer");
   }
 
   // CSP (Aufbau in src/lib/content-security-policy.ts): In Dev-Modus
@@ -69,8 +56,30 @@ export async function middleware(request: NextRequest) {
   // einen Kopf der Route nur an, wenn die Middleware ihn nicht schon gesetzt
   // hat. Alle uebrigen Kopfzeilen oben gelten dort weiter.
   if (!routeSetztEigeneCsp(pathname)) {
-    response.headers.set("Content-Security-Policy", portalCsp());
+    headers.set("Content-Security-Policy", portalCsp());
   }
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // =============================================
+  // Alte Adressen leiten dauerhaft auf die neuen (U1, E4).
+  //
+  // VOR allem anderen und ohne Sitzung: Die Uebersetzung braucht weder
+  // Datenbank noch Anmeldung, und das Ziel prueft die Sitzung selbst. 308 statt
+  // 301: dauerhaft, und die Methode der Anfrage bleibt erhalten. Die Regeln
+  // stehen in src/lib/adressen.ts. Die Sicherheitskoepfe gelten auch hier.
+  // =============================================
+  const neueAdresse = alteAdresse(pathname, request.nextUrl.search);
+  if (neueAdresse !== null) {
+    const weiterleitung = NextResponse.redirect(new URL(neueAdresse, request.url), 308);
+    sicherheitskoepfeSetzen(weiterleitung.headers, pathname);
+    return weiterleitung;
+  }
+
+  const response = NextResponse.next();
+  sicherheitskoepfeSetzen(response.headers, pathname);
 
   // =============================================
   // API-Isolation fuer Rollen mit eingeschraenktem Blick

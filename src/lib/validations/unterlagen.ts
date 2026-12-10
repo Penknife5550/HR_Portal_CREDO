@@ -13,9 +13,9 @@
  *   - jsonKoerperPruefen       liest den Body-Text und prueft ihn gegen eines der Schemas
  *
  * **Kaputtes JSON, ein leerer Body oder eine fehlende Aktion ergeben 400 —
- * nie eine Standardaktion.** Anders als bei den Abteilungsaufgaben (leerer Body
- * = „informieren") gibt es hier keine Aktion, die man versehentlich ausloesen
- * duerfte: Jede verschickt eine Mail an eine Privatadresse oder entscheidet
+ * nie eine Standardaktion.** Anders als bei den Abteilungsaufgaben (dort heisst
+ * `{}` „informieren"; ein leerer Body ist seit 12/2026 auch dort 400) gibt es
+ * hier keine Aktion, die man versehentlich ausloesen duerfte: Jede verschickt eine Mail an eine Privatadresse oder entscheidet
  * ueber einen Nachweis. Ein abgeschnittener Aufruf `{"aktion":"zurueckzie…`
  * darf deshalb nichts tun.
  *

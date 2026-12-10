@@ -10,6 +10,7 @@ import {
   abteilungConfigUpdateSchema,
   abteilungsAktionSchema,
   aufgabeLinkPatchSchema,
+  onboardingAbteilungsAktionSchema,
   fuehrungskraftAenderungFelder,
   fuehrungskraftAnlageFelder,
   meldungReservierterSchluessel,
@@ -23,10 +24,15 @@ function fehler(ergebnis: { success: boolean; error?: { errors: { message: strin
 }
 
 describe("abteilungsAktionSchema", () => {
-  it("leerer Body und {} heissen informieren", () => {
-    expect(abteilungsAktionSchema.parse(undefined)).toEqual({ aktion: "informieren" });
-    expect(abteilungsAktionSchema.parse(null)).toEqual({ aktion: "informieren" });
+  it("nur {} heisst informieren — ein leerer Body (undefined) oder null ist 400 „Ungültige Eingabe“", () => {
     expect(abteilungsAktionSchema.parse({})).toEqual({ aktion: "informieren" });
+    // Ein unterwegs verlorener Body loeste sonst den Versand an alle Abteilungen aus (Tag 9).
+    for (const schema of [abteilungsAktionSchema, onboardingAbteilungsAktionSchema]) {
+      for (const roh of [undefined, null, [], "erinnern", 1]) {
+        expect({ roh, meldung: fehler(schema.safeParse(roh)) }).toEqual({ roh, meldung: "Ungültige Eingabe" });
+      }
+    }
+    expect(onboardingAbteilungsAktionSchema.parse({})).toEqual({ aktion: "informieren" });
   });
 
   it("der alte Aufruf { action: 'remind' } heisst erinnern", () => {

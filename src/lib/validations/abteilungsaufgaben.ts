@@ -93,13 +93,19 @@ const linkSchluesselFeld = schluesselFeld.refine(
 );
 
 /**
- * Vorverarbeitung beider Aktions-Schemata: Leerer Body (oder `{}`) heisst
- * "informieren". Der alte Aufruf `{ action: "remind", departmentKey }` bleibt
- * gueltig und heisst "erinnern". Daraus wird die Form `{ aktion, departmentKey }`.
+ * Vorverarbeitung beider Aktions-Schemata: `{}` heisst "informieren". Der alte
+ * Aufruf `{ action: "remind", departmentKey }` bleibt gueltig und heisst
+ * "erinnern". Daraus wird die Form `{ aktion, departmentKey }`.
+ *
+ * Ein LEERER Body (bei der Route `undefined`) oder `null` heisst seit 12/2026
+ * NICHT mehr "informieren", sondern 400 „Ungültige Eingabe“: Ging der Body
+ * unterwegs verloren — beobachtet im ersten Aufruf einer frisch uebersetzten
+ * Route (Feinplan Onboarding, Tag 9) —, loeste ein „Erinnern“ sonst den Versand
+ * an alle Abteilungen aus. Die Oberflaeche schickt fuer "informieren" immer `{}`
+ * (`abteilungsAktionSenden`).
  */
 function aktionVorverarbeiten(roh: unknown): unknown {
-  if (roh === undefined || roh === null) return { aktion: "informieren" };
-  if (typeof roh !== "object" || Array.isArray(roh)) return roh;
+  if (typeof roh !== "object" || roh === null || Array.isArray(roh)) return roh;
   const r = roh as Record<string, unknown>;
   if (r.aktion === undefined && r.action === "remind") {
     return { aktion: "erinnern", departmentKey: r.departmentKey };
@@ -110,7 +116,12 @@ function aktionVorverarbeiten(roh: unknown): unknown {
   return r;
 }
 
-const UNBEKANNTE_AKTION = { errorMap: () => ({ message: "Unbekannte Aktion." }) };
+/** Kein Objekt (leerer Body, `null`, Liste, Text) → „Ungültige Eingabe“; sonst unbekannte Aktion. */
+const UNBEKANNTE_AKTION: z.RawCreateParams = {
+  errorMap: (issue) => ({
+    message: issue.code === "invalid_type" ? MELDUNGEN.UNGUELTIGE_EINGABE : "Unbekannte Aktion.",
+  }),
+};
 
 const INFORMIEREN = z.object({ aktion: z.literal("informieren") });
 const ERNEUT_SENDEN = z.object({ aktion: z.literal("erneut-senden"), departmentKey: linkSchluesselFeld });

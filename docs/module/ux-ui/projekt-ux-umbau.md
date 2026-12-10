@@ -2493,6 +2493,25 @@ Wächter), Fokus beim Aushängen der ganzen Leiste (die Seite hängt sie nie aus
 - **Deployt am 08.12.2026** (Code-Stand `254ab22`, Repo `33c26df`, Image `3ca2a7245940…`, ohne
   Schemaänderung, Vorlage `onboarding-created` zurückgesetzt; Protokoll im Kopf des Ablaufplans).
 
+### 08.12.2026 – Kleinigkeiten nach dem Onboarding-Deploy
+
+Auf `fix/kleinigkeiten-nach-onboarding` (von `main` `0c000c3`). Drei offene Punkte, je mit Test:
+1. **Leerer Body an den Abteilungsrouten** (offen aus Tag 9): `POST /api/offboarding/[id]/department-links`
+   und `POST /api/onboarding/[id]/abteilungen` lasen einen leeren Body (und `null`) als „informieren“. Jetzt
+   heißt nur `{}` „informieren“, alles, was kein Objekt ist, 400 „Ungültige Eingabe“ — im Schema
+   (`aktionVorverarbeiten`, `validations/abteilungsaufgaben.ts`), damit die Reihenfolge 403 vor 400 bleibt.
+   Die Oberfläche schickte schon immer `{}`; nachgezogen: die Dienst- und Routentests, die den leeren Body
+   als Kurzform nutzten, und `scripts/ausstattung-probe-a4.js`.
+2. **Sicherheitsköpfe an der 308-Weiterleitung** (UX-Plan 10, Punkt 3): Die Köpfe der Middleware stehen in
+   `sicherheitskoepfeSetzen` und gelten für die durchgereichte Antwort UND die Weiterleitung.
+3. **n8n-Generatoren** (UX-Plan 10, Punkt 6): `/dashboard/<modul>/` → `/vorgaenge/<modul>/`; der Wächter
+   in `adressen.test.ts` liest `scripts/` jetzt rekursiv.
+Offen bleibt UX-Plan 10, Punkt 10 (drei gespeicherte Mailvorlagen mit `/dashboard`-Link): Handgriff in der
+Vorlagenverwaltung, kein Code.
+Durchsicht per Workflow (drei Blickwinkel, jeder Befund gegengeprüft, 6 Agenten): 3 bestätigt und behoben —
+zwei Mail-Testdateien riefen „informieren“ noch mit leerem Body auf, `README.md` und ein Kommentar in
+`validations/unterlagen.ts` nannten den alten Vertrag. `npm run pruefen`: grün (8973 Tests).
+
 ### 10.12.2026 – Rückmeldung des Personalbüros: Kacheln der Vorgangslisten
 
 Auf `fix/listen-kacheln` (von `main` `0c000c3`). Vier Punkte aus einer Mail des Personalbüros nach den Updates:

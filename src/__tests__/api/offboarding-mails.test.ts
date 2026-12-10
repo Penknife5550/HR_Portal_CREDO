@@ -450,7 +450,7 @@ describe("offboarding-department-assigned (abteilungsAktionAusfuehren)", () => {
   });
 
   it("Erstmail: genau der Beispiel-Payload aus dem Katalog; Liste, Gültigkeit und Link stimmen", async () => {
-    const r = await aktion(undefined, T_INFORMIERT);
+    const r = await aktion({}, T_INFORMIERT);
     expect(r.status).toBe(201);
 
     const payload = payloadVon("offboarding-department-assigned");
@@ -495,7 +495,7 @@ describe("offboarding-department-assigned (abteilungsAktionAusfuehren)", () => {
   it("Arbeitsort am Austritt (A4, G12): nur die Adresse wechselt auf die Stelle am Arbeitsort – sonst derselbe Beispiel-Payload", async () => {
     db.vorgaenge = [vorgang({ arbeitsortId: "org-gs" })];
     db.konfigs = [konfig(), konfig({ email: "it-gs@example.org", organizationId: "org-gs" })];
-    const r = await aktion(undefined, T_INFORMIERT);
+    const r = await aktion({}, T_INFORMIERT);
     expect(r.status).toBe(201);
 
     const payload = payloadVon("offboarding-department-assigned");
@@ -508,7 +508,7 @@ describe("offboarding-department-assigned (abteilungsAktionAusfuehren)", () => {
   });
 
   it("Erneut senden: Satz „erneut gesendet, Link unverändert“ — bei der Erstmail fehlt er", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const r = await aktion(
       { aktion: "erneut-senden", departmentKey: "IT" },
       new Date(T_INFORMIERT.getTime() + 11 * MINUTE),
@@ -526,7 +526,7 @@ describe("offboarding-department-assigned (abteilungsAktionAusfuehren)", () => {
   });
 
   it("Link erneuern: neuer Link und der Hinweis, dass der alte nicht mehr gilt", async () => {
-    await aktion(undefined, T_INFORMIERT);
+    await aktion({}, T_INFORMIERT);
     const r = await aktion({ aktion: "link-erneuern", departmentKey: "IT" }, new Date(T_INFORMIERT.getTime() + MINUTE));
     expect(r.status).toBe(201);
 
@@ -550,7 +550,7 @@ describe("offboarding-department-assigned (abteilungsAktionAusfuehren)", () => {
       }),
     );
 
-    const r = await aktion(undefined, T_INFORMIERT);
+    const r = await aktion({}, T_INFORMIERT);
     expect(r.status).toBe(201);
 
     const alle = payloadsVon("offboarding-department-assigned");
@@ -1145,7 +1145,7 @@ describe("Wächter (A4, G21): Kennung nie in einer Offboarding-Payload", () => {
     // Die Kennung steht in der Rueckgabe-Zeile (Reiter, Link-Seite der Stelle) – nur dort.
     expect(db.rueckgaben.map((r) => r.serialNumber)).toEqual([KENNUNG, `${KENNUNG}-S`]);
 
-    expect((await aktion(undefined, T_INFORMIERT)).status).toBe(201);
+    expect((await aktion({}, T_INFORMIERT)).status).toBe(201);
     expect(
       (await aktion({ aktion: "erinnern", departmentKey: "IT" }, new Date(T_INFORMIERT.getTime() + 11 * MINUTE))).status,
     ).toBe(201);

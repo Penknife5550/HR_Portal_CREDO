@@ -300,7 +300,7 @@ describe("POST /api/offboarding/[id]/department-links", () => {
     expect(mockAktion).not.toHaveBeenCalled();
   });
 
-  it("leerer Body → Dienst mit rohBody undefined (= informieren)", async () => {
+  it("leerer Body → Dienst mit rohBody undefined (das Schema dort antwortet 400, nicht „informieren“)", async () => {
     mockAktion.mockResolvedValue({ status: 201, body: { data: {}, meldung: "ok", hinweis: null } });
     await post();
     expect(mockAktion).toHaveBeenCalledWith({ offboardingId: "off-1", rohBody: undefined, session: HR });
@@ -362,7 +362,7 @@ describe("POST /api/offboarding/[id]/department-links", () => {
     });
 
     it("informiert, meldet die fehlende Führungskraft — und ein zweiter Klick ist 409 mit demselben Token", async () => {
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(201);
       const body = await res.json();
       expect(body.meldung).toBe("1 Abteilung informiert: IT-Abteilung.");
@@ -384,7 +384,7 @@ describe("POST /api/offboarding/[id]/department-links", () => {
 
     it("403 für Rollen ausserhalb HR_EDIT_ROLES (auch wenn sie das Portal sehen)", async () => {
       mockGetSession.mockResolvedValue({ ...HR, role: "VORGESETZTER" });
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(403);
       expect(await res.json()).toEqual({ error: "Keine Berechtigung" });
       expect(db.links).toHaveLength(0);
@@ -392,9 +392,9 @@ describe("POST /api/offboarding/[id]/department-links", () => {
 
     it("fremder Mandant → 404 mit demselben Text wie ein unbekannter Vorgang", async () => {
       mockZugriff.mockResolvedValue(false);
-      const fremd = await post();
+      const fremd = await post({ body: {} });
       const unbekannt = await abteilungsLinksRoute.POST(
-        anfrage(`${BASIS}/api/offboarding/off-x/department-links`, "POST"),
+        anfrage(`${BASIS}/api/offboarding/off-x/department-links`, "POST", { body: {} }),
         idParams("off-x"),
       );
       expect(fremd.status).toBe(404);
@@ -405,7 +405,7 @@ describe("POST /api/offboarding/[id]/department-links", () => {
 
     it("abgeschlossener Vorgang → 409 mit grund VORGANG_ABGESCHLOSSEN", async () => {
       db.vorgaenge = [vorgang({ status: "COMPLETED" })];
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({
         error: MELDUNGEN.HR_VORGANG_ABGESCHLOSSEN,
@@ -416,7 +416,7 @@ describe("POST /api/offboarding/[id]/department-links", () => {
 
     it("502, wenn der Mailserver scheitert — der Link bleibt ohne sentAt", async () => {
       mockTrigger.mockResolvedValue({ status: "FAILED", detail: "SMTP-Server nicht erreichbar" });
-      const res = await post();
+      const res = await post({ body: {} });
       expect(res.status).toBe(502);
       const body = await res.json();
       expect(body.error).toBe(body.meldung);

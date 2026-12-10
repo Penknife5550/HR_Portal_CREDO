@@ -35,7 +35,7 @@ const html = renderCredoMail({
     { label: 'Voraussichtl. Geburt', value: formatDate(data.voraussGeburt) },
     { label: 'Personalgruppe', value: data.personalgruppe },
   ],
-  cta: { text: 'Vorgang im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.primary },
+  cta: { text: 'Vorgang im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.primary },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -80,7 +80,7 @@ const html = renderCredoMail({
     { label: 'Vorgangs-ID', value: data.displayId },
     { label: 'Eingereicht am', value: formatDateTime(data.submittedAt) },
   ],
-  cta: { text: 'Im Portal pruefen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
+  cta: { text: 'Im Portal pruefen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -102,7 +102,7 @@ const html = renderCredoMail({
     { label: 'Vorgangs-ID', value: data.displayId },
     { label: 'Genehmigt am', value: formatDate(data.genehmigungAm) },
   ],
-  cta: { text: 'Im Portal ansehen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.gruen },
+  cta: { text: 'Im Portal ansehen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.gruen },
 });
 return [{ json: { to: recipient, subject, html } }];
 `,
@@ -169,7 +169,7 @@ const html = renderCredoMail({
     { label: 'Kind', value: data.kindName },
     { label: 'Geburtsdatum', value: formatDate(data.kindGeburtsdatum) },
   ],
-  cta: { text: 'Genehmigung ansehen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.gruen },
+  cta: { text: 'Genehmigung ansehen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.gruen },
 });
 return [{ json: { to: recipient, subject, html } }];
 `,
@@ -211,7 +211,7 @@ const html = renderCredoMail({
     { label: 'Vorgang', value: data.displayId },
     { label: 'Mitarbeiter/in', value: data.employeeName },
   ],
-  cta: { text: 'Brief im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
+  cta: { text: 'Brief im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -232,7 +232,7 @@ const html = renderCredoMail({
     { label: 'Vorgang', value: data.displayId },
     { label: 'Mitarbeiter/in', value: data.employeeName },
   ],
-  cta: { text: 'Brief im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
+  cta: { text: 'Brief im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -253,7 +253,7 @@ const html = renderCredoMail({
     { label: 'Vorgang', value: data.displayId },
     { label: 'Mitarbeiter/in', value: data.employeeName },
   ],
-  cta: { text: 'Bescheinigung oeffnen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
+  cta: { text: 'Bescheinigung oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.blau },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -275,7 +275,7 @@ const html = renderCredoMail({
     { label: 'Aktenzeichen', value: data.aktenzeichen },
     { label: 'Eingang am', value: formatDate(data.eingangAm) },
   ],
-  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.gruen },
+  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: COLORS.gruen },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,
@@ -305,7 +305,7 @@ const html = renderCredoMail({
     { label: 'Faellig am', value: formatDate(data.faelligAm) },
     { label: 'Verbleibende Tage', value: data.verbleibendeTage !== undefined ? String(data.verbleibendeTage) : '' },
   ],
-  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/dashboard/elternzeit/\${data.elternzeitId || ''}\`, color: sevColor },
+  cta: { text: 'Im Portal oeffnen', url: \`\${APP_BASE_URL}/vorgaenge/elternzeit/\${data.elternzeitId || ''}\`, color: sevColor },
 });
 return [{ json: { to: '${HR_INTERN}', subject, html } }];
 `,

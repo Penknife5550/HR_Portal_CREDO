@@ -239,7 +239,7 @@ describe("Voraussetzung: eingereichte Modalitaeten", () => {
 
   it("nur zwischengespeicherter Vertragsbeginn: 409, kein Versand, keine Faelligkeit", async () => {
     db.onboardingVorgaenge = [vorgang({ status: "IN_PROGRESS", supervisorSubmittedAt: null, supervisorData: { isComplete: false, vertragsbeginn: BEGINN } })];
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(409);
     expect(r.body).toEqual({ error: MELDUNGEN.MODALITAETEN_FEHLEN, grund: "MODALITAETEN_FEHLEN" });
     expect(mockTrigger).not.toHaveBeenCalled();
@@ -248,29 +248,34 @@ describe("Voraussetzung: eingereichte Modalitaeten", () => {
 
   it("eingereicht ohne Vertragsbeginn: 409 mit eigenem Grund", async () => {
     db.onboardingVorgaenge = [vorgang({ supervisorData: { isComplete: true, vertragsbeginn: null } })];
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(409);
     expect(r.body).toEqual({ error: MELDUNGEN.VERTRAGSBEGINN_FEHLT, grund: "VERTRAGSBEGINN_FEHLT" });
   });
 
   it("abgeschlossen und abgelaufen: 409 mit eigenem Text", async () => {
     db.onboardingVorgaenge = [vorgang({ status: "COMPLETED" })];
-    expect((await aktion(undefined)).body).toEqual({
+    expect((await aktion({})).body).toEqual({
       error: MELDUNGEN.HR_VORGANG_ABGESCHLOSSEN,
       grund: "VORGANG_ABGESCHLOSSEN",
     });
     db.onboardingVorgaenge = [vorgang({ status: "EXPIRED" })];
-    expect((await aktion(undefined)).body).toEqual({
+    expect((await aktion({})).body).toEqual({
       error: MELDUNGEN.HR_VORGANG_ABGELAUFEN,
       grund: "VORGANG_ABGESCHLOSSEN",
     });
   });
 
+  it("leerer Body (undefined): 400 „Ungültige Eingabe“ ohne Versand — nur {} heisst informieren", async () => {
+    expect(await aktion(undefined)).toEqual({ status: 400, body: { error: MELDUNGEN.UNGUELTIGE_EINGABE } });
+    expect(mockTrigger).not.toHaveBeenCalled();
+  });
+
   it("Rolle ohne Bearbeitungsrecht 403; unbekannter oder fremder Vorgang 404 mit gleichem Text", async () => {
-    expect((await aktion(undefined, { ...HR, role: "VORGESETZTER" })).status).toBe(403);
+    expect((await aktion({}, { ...HR, role: "VORGESETZTER" })).status).toBe(403);
     const fremd = await onboardingAbteilungsAktionAusfuehren({
       onboardingId: "gibt-es-nicht",
-      rohBody: undefined,
+      rohBody: {},
       session: HR,
       jetzt: JETZT,
     });
@@ -382,7 +387,7 @@ describe("informieren", () => {
   });
 
   it("setzt die Faelligkeiten, schreibt IT und Führungskraft an und ueberspringt HR sowie Buchhaltung", async () => {
-    const r = await aktion(undefined);
+    const r = await aktion({});
     expect(r.status).toBe(201);
     expect(r.body.meldung).toBe("2 Abteilungen informiert: IT-Abteilung, Führungskraft.");
     expect(r.body.hinweis).toBe("Nicht informiert: Buchhaltung (keine aktive Adresse hinterlegt (Einstellungen → Abteilungen)).");
@@ -419,7 +424,7 @@ describe("informieren", () => {
   });
 
   it("Datensparsamkeit: nur erlaubte Felder je Schluessel, nie die private Adresse", async () => {
-    await aktion(undefined);
+    await aktion({});
     const [it] = mails("onboarding-department-assigned").filter((p) => p.departmentKey === "IT");
     const [fk] = mails("onboarding-department-assigned").filter((p) => p.departmentKey === "VORGESETZTER");
 
@@ -460,7 +465,7 @@ describe("informieren", () => {
     const verknuepfungen = (fakePrisma.onboardingAusstattungAufgabe as { findMany: jest.Mock }).findMany;
     verknuepfungen.mockClear();
 
-    await aktion(undefined);
+    await aktion({});
 
     expect(verknuepfungen).not.toHaveBeenCalled();
     // Die Liste sieht aus wie vor Paket A3: kein „(eilt)“, keine Bemerkungszeile.
@@ -469,7 +474,7 @@ describe("informieren", () => {
   });
 
   it("der zweite Klick informiert nur neue Abteilungen und behaelt den Token", async () => {
-    await aktion(undefined);
+    await aktion({});
     const tokenVorher = linkVon("IT").token;
     mockTrigger.mockClear();
 
@@ -486,7 +491,7 @@ describe("informieren", () => {
   });
 
   it("zwei gleichzeitige Aufrufe: einer sendet, einer bekommt 409", async () => {
-    const [a, b] = await Promise.all([aktion(undefined), aktion(undefined)]);
+    const [a, b] = await Promise.all([aktion({}), aktion({})]);
     const stati = [a.status, b.status].sort();
     expect(stati).toEqual([201, 409]);
     expect([a, b].some((r) => r.body.error === MELDUNGEN.VERSAND_LAEUFT)).toBe(true);
@@ -925,7 +930,7 @@ describe("Arbeitsort: Empfaenger am Arbeitsort, Mandant bleibt die Einrichtung",
   });
 
   it("die Vorlagenaufgabe geht an die Stelle des Arbeitsorts — Link, Mail und Name", async () => {
-    const r = await aktion(undefined);
+    const r = await aktion({});
 
     expect(r.status).toBe(201);
     expect(linkVon("FACILITY")).toMatchObject({
@@ -944,7 +949,7 @@ describe("Arbeitsort: Empfaenger am Arbeitsort, Mandant bleibt die Einrichtung",
   it("ohne Eintrag am Arbeitsort gilt der zentrale — nie der der Einrichtung", async () => {
     db.konfigs = db.konfigs.filter((k) => k.organizationId !== "org-2");
 
-    await aktion(undefined);
+    await aktion({});
 
     expect(linkVon("FACILITY").email).toBe(HAUSMEISTER_ZENTRAL);
   });
@@ -952,7 +957,7 @@ describe("Arbeitsort: Empfaenger am Arbeitsort, Mandant bleibt die Einrichtung",
   it("ohne Arbeitsort bleibt alles bei der Einrichtung (Bestand)", async () => {
     db.onboardingVorgaenge = [vorgang()];
 
-    await aktion(undefined);
+    await aktion({});
 
     expect(linkVon("FACILITY").email).toBe(HAUSMEISTER_GYM);
   });
@@ -1101,7 +1106,7 @@ describe("Ausstattung: Faelligkeit mit „Eilt“ und Anheben beim Versand (Rege
     // Daneben eine Vorlagenaufgabe derselben Stelle, ebenso verstrichen.
     db.onboardingAufgaben.push(aufgabe({ id: "i-vorlage", title: "Konto anlegen", relativeDueDays: -7, dueDate: tag("2026-09-24") }));
 
-    const r = await aktion(undefined, HR, SPAETER);
+    const r = await aktion({}, HR, SPAETER);
 
     expect(r.status).toBe(201);
     expect(angelegt).toMatchObject({ dueDate: tag("2026-09-25"), eilt: true });
@@ -1205,7 +1210,7 @@ describe("Ausstattung: Faelligkeit mit „Eilt“ und Anheben beim Versand (Rege
       aufgabe({ id: "i-offen", title: "Konto anlegen", relativeDueDays: -7, dueDate: tag("2026-09-24") }),
     ];
 
-    await aktion(undefined, HR, SPAETER);
+    await aktion({}, HR, SPAETER);
 
     expect(ipad()).toMatchObject({ dueDate: tag("2026-09-24"), eilt: false });
     expect(db.onboardingAufgaben.find((a) => a.id === "i-erledigt")).toMatchObject({ dueDate: tag("2026-09-24"), eilt: false });
@@ -1219,7 +1224,7 @@ describe("Ausstattung: Faelligkeit mit „Eilt“ und Anheben beim Versand (Rege
       Object.assign(new Error("Verbindung verloren"), { code: "P1017" }),
     );
 
-    const r = await aktion(undefined, HR, SPAETER);
+    const r = await aktion({}, HR, SPAETER);
 
     expect(r.status).toBe(201);
     expect(db.onboardingAufgaben.find((a) => a.id === "i-vorlage")?.dueDate).toEqual(tag("2026-09-24"));
