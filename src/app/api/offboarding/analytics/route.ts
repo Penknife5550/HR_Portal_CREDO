@@ -10,6 +10,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
+import { zeitraumBedingung } from "@/lib/listen-filter";
 
 // =============================================
 // Hilfsfunktionen
@@ -73,21 +74,23 @@ export async function GET(request: NextRequest) {
     const toParam = searchParams.get("to");
     const organizationId = searchParams.get("organizationId");
 
-    // Basis-Filter aufbauen
+    // Zeitraum wie die Liste darunter (Berliner Kalendertage, unlesbar = 400,
+    // src/lib/listen-filter.ts) — sonst zählten Statistik und Liste bei
+    // gesetztem „bis“ verschiedene Mengen.
+    const zeitraum = zeitraumBedingung(fromParam, toParam);
+    if (!zeitraum.ok) {
+      return NextResponse.json({ error: zeitraum.fehler }, { status: 400 });
+    }
+
+    // Basis-Filter aufbauen. Einen Mandantenfilter hat diese Route nicht (sie
+    // lässt auch den n8n-Schlüssel zu, CLAUDE.md „Berechtigungen“); ein
+    // `orgFilter` gäbe SERVICE leere Zahlen. Mandantenbeschränkte Rollen sperrt
+    // heute die Middleware — vor einer Freigabe hier nachziehen.
     const where: Record<string, unknown> = {};
     if (organizationId) {
       where.organizationId = organizationId;
     }
-    if (fromParam || toParam) {
-      const createdAtFilter: Record<string, Date> = {};
-      if (fromParam) createdAtFilter.gte = new Date(fromParam);
-      if (toParam) {
-        const toDate = new Date(toParam);
-        toDate.setHours(23, 59, 59, 999);
-        createdAtFilter.lte = toDate;
-      }
-      where.createdAt = createdAtFilter;
-    }
+    if (zeitraum.bedingung) where.createdAt = zeitraum.bedingung;
 
     // =============================================
     // 1. Uebersicht (Overview)

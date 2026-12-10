@@ -7,6 +7,8 @@
 
 import { OffboardingStatus } from "@prisma/client";
 import { statusBedingung } from "@/lib/status-filter";
+import { mandantBedingung, zeitraumBedingung } from "@/lib/listen-filter";
+import { orgFilter } from "@/lib/permissions";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { csvZelle } from "@/lib/csv";
@@ -72,11 +74,19 @@ export async function GET(request: NextRequest) {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
-    // Filter zusammenbauen (gleiche Logik wie GET /api/offboarding)
-    const where: Record<string, unknown> = {};
+    const zeitraum = zeitraumBedingung(from, to);
+    if (!zeitraum.ok) {
+      return new Response(zeitraum.fehler, { status: 400 });
+    }
+
+    // Filter zusammenbauen (gleiche Logik wie GET /api/offboarding): gewählte
+    // Einrichtung nur innerhalb der erlaubten, Zeitraum in Berliner
+    // Kalendertagen (src/lib/listen-filter.ts).
+    const where: Record<string, unknown> = {
+      ...mandantBedingung(await orgFilter(session), organizationId),
+    };
     // Dieselbe Statusliste wie die Kachel der Liste (`?status=A,B`).
     Object.assign(where, statusBedingung(status, Object.values(OffboardingStatus)));
-    if (organizationId) where.organizationId = organizationId;
     if (search) {
       where.OR = [
         { displayId: { contains: search, mode: "insensitive" } },
@@ -85,16 +95,7 @@ export async function GET(request: NextRequest) {
         { employeeLastName: { contains: search, mode: "insensitive" } },
       ];
     }
-    if (from || to) {
-      const createdAtFilter: Record<string, Date> = {};
-      if (from) createdAtFilter.gte = new Date(from);
-      if (to) {
-        const toDate = new Date(to);
-        toDate.setHours(23, 59, 59, 999);
-        createdAtFilter.lte = toDate;
-      }
-      where.createdAt = createdAtFilter;
-    }
+    if (zeitraum.bedingung) where.createdAt = zeitraum.bedingung;
 
     const offboardings = await prisma.offboardingProcess.findMany({
       where,

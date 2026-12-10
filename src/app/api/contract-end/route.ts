@@ -10,6 +10,7 @@
 
 import { ContractEndStatus } from "@prisma/client";
 import { statusBedingung } from "@/lib/status-filter";
+import { mandantBedingung, zeitraumBedingung } from "@/lib/listen-filter";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -61,16 +62,15 @@ export async function GET(request: NextRequest) {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
-    const where: Record<string, unknown> = { ...(await orgFilter(session)) };
-    if (organizationId) where.organizationId = organizationId;
-    if (from) {
-      where.contractEndDate = { ...((where.contractEndDate as object) || {}), gte: new Date(from) };
+    // Zeitraum in Berliner Kalendertagen, unlesbar = 400 (src/lib/listen-filter.ts).
+    const zeitraum = zeitraumBedingung(from, to);
+    if (!zeitraum.ok) {
+      return NextResponse.json({ error: zeitraum.fehler }, { status: 400 });
     }
-    if (to) {
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      where.contractEndDate = { ...((where.contractEndDate as object) || {}), lte: toDate };
-    }
+
+    // Gewählte Einrichtung nur innerhalb der erlaubten.
+    const where: Record<string, unknown> = { ...mandantBedingung(await orgFilter(session), organizationId) };
+    if (zeitraum.bedingung) where.contractEndDate = zeitraum.bedingung;
     if (search) {
       where.OR = [
         { displayId: { contains: search, mode: "insensitive" } },

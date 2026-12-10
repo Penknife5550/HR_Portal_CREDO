@@ -35,6 +35,15 @@ describe("abteilungsAktionSchema", () => {
     expect(onboardingAbteilungsAktionSchema.parse({})).toEqual({ aktion: "informieren" });
   });
 
+  it("ein Objekt ohne `aktion`, aber mit anderen Feldern, informiert NICHT (12/2026)", () => {
+    // Ging bei „Erinnern“ nur `aktion` verloren, informierte `{ departmentKey }` sonst alle Abteilungen.
+    for (const schema of [abteilungsAktionSchema, onboardingAbteilungsAktionSchema]) {
+      for (const roh of [{ departmentKey: "IT" }, { action: "informieren" }, { foo: 1 }]) {
+        expect({ roh, meldung: fehler(schema.safeParse(roh)) }).toEqual({ roh, meldung: "Unbekannte Aktion." });
+      }
+    }
+  });
+
   it("der alte Aufruf { action: 'remind' } heisst erinnern", () => {
     expect(abteilungsAktionSchema.parse({ action: "remind", departmentKey: "IT" })).toEqual({
       aktion: "erinnern",

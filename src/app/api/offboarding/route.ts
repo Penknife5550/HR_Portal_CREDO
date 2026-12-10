@@ -7,6 +7,7 @@
 
 import { OffboardingStatus } from "@prisma/client";
 import { statusBedingung } from "@/lib/status-filter";
+import { mandantBedingung, zeitraumBedingung } from "@/lib/listen-filter";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -53,19 +54,17 @@ export async function GET(request: NextRequest) {
     const from = searchParams.get("from");
     const to = searchParams.get("to");
 
-    // Filter zusammenbauen (inkl. Org-Einschraenkung)
+    // Zeitraum in Berliner Kalendertagen, unlesbar = 400 (src/lib/listen-filter.ts).
+    const zeitraum = zeitraumBedingung(from, to);
+    if (!zeitraum.ok) {
+      return NextResponse.json({ error: zeitraum.fehler }, { status: 400 });
+    }
+
+    // Filter zusammenbauen: gewählte Einrichtung nur innerhalb der erlaubten.
     const where: Record<string, unknown> = {
-      ...(await orgFilter(session)),
+      ...mandantBedingung(await orgFilter(session), organizationId),
     };
-    if (organizationId) where.organizationId = organizationId;
-    if (from) {
-      where.createdAt = { ...(where.createdAt as object || {}), gte: new Date(from) };
-    }
-    if (to) {
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      where.createdAt = { ...(where.createdAt as object || {}), lte: toDate };
-    }
+    if (zeitraum.bedingung) where.createdAt = zeitraum.bedingung;
     if (search) {
       where.OR = [
         { displayId: { contains: search, mode: "insensitive" } },
