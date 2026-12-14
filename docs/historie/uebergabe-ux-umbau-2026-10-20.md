@@ -53,7 +53,9 @@
    `deploy-listen-kacheln-2026-12.md`, Code-Stand `034dcc2`, Rückfall auf `hr-portal-app:254ab22`).
    Offen bleibt UX-Plan 10, Punkt 10 (drei Mailvorlagen, Handgriff in der Vorlagenverwaltung).
 6. ~~**Nächster kleiner Fix**~~ **gebaut am 10.12.2026** im Zweig `fix/listen-filter` (Logbuch,
-   10.12.2026: `src/lib/listen-filter.ts`, Route `civil-service/export`), wirksam mit dem nächsten Deploy.
+   10.12.2026: `src/lib/listen-filter.ts`, Route `civil-service/export`), mit PR #36 in `main` (`498e036`,
+   Code-Stand `4dbdf00`), wirksam mit dem nächsten Deploy — Ablaufplan
+   [`deploy-listen-filter-2026-12.md`](deploy-listen-filter-2026-12.md), Rückfall auf `hr-portal-app:034dcc2`.
    Die Punkte (aus den Reviews vom 10.12.2026, alles älter als dieser Stand):
    `?organizationId=` überschreibt in den fünf Listenrouten den Mandantenfilter (heute nicht ausnutzbar,
    vor jeder Freigabe dieser Routen für mandantenbeschränkte Rollen beheben); Datumsfilter „bis“ in UTC
