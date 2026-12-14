@@ -567,6 +567,8 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Ende der Leiste | `ENDE_NAME`: „Abgeschlossen“, „Abgebrochen“ | zusätzlich `ende: "abgesagt"` („Abgesagt“, Symbol `Ban`) | Ein abgesagtes Onboarding stand sonst als „Abgebrochen“ neben der Pille „Abgesagt“ (Befund Tag 2). |
 | Onboarding Checkliste | Feinplan 3.3: „Haken nur mit `CHECKLIST_ROLES`“ | dazu: Aufgaben mit `herkunft` nur `HR_EDIT_ROLES`, bei EXPIRED kein Haken | Genau die Sperren der Route (403 bzw. 409); sonst böte die Seite einen Knopf an, der immer scheitert. |
 | Onboarding Nachweise | Feinplan 3.3: „mit einem Knopf („Unterlagen nachfordern …“)“ | Vorrang Dialog → „Zur Nachforderung“ → „Zu den Dokumenten“; „Zur Nachforderung“ entfällt neben dem Dialog | Der Hinweis trägt höchstens einen Knopf; der Dialog führt in den Reiter, in dem die Karte der Nachforderung steht. |
+| Kopf des `FormularRahmen` (U5c) | U5a: Speicherstand bzw. Zusatz rechts neben dem Titel | unter 640 px unter der Unterzeile, ab 640 px unverändert | Neben dem Logo blieben am Handy rund 70 px für den Titel; mit „Vorgang 2026-…“ brach er Buchstabe für Buchstabe um (Bilder U5c in 375 px). |
+| Balken der Upload-Seite (U5c) | U5-Feinplan 4.7: `sticky` statt `fixed` | dazu `scroll-padding-bottom` an der Wurzel, solange der Balken steht; Dateifeld an der Unterkante seines Knopfs | WCAG 2.4.11: Beim Tabben lag der Fokus auf „Datei hinzufügen: …“ unter dem Balken (Tastaturprobe; mit dem festen Balken vorher ebenso). |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2570,6 +2572,43 @@ UX-Umbau, Punkt 6), je mit Test:
    nennt keinen `analyticsEndpoint` mehr — `/api/civil-service/analytics` gab es nie, der Knopf „Analytics
    anzeigen“ zeigte nur einen Fehler. Ein Test verlangt für jede Route einer Listen-Konfiguration eine `route.ts`.
 Offen bleibt für U4: Archiv serverseitig filtern, tote `offboarding-dashboard-content.tsx`.
+
+### 14.12.2026 – U5c: Aufgabenseite der Abteilungen und Upload-Seite
+
+Auf `ux-u5c` (von `main` `498e036`), Feinplan [u5-feinplan.md](u5-feinplan.md), Abschnitt 4.7;
+F5 (Fehler bleibt bis zur nächsten Aktion) und F6 (Unterbausteine mit umbauen) am selben Tag entschieden.
+
+1. **Aufgabenseite** (`src/components/abteilungsaufgaben/aufgaben-seite.tsx`, beide Module): im
+   `FormularRahmen` mit „n / m erledigt“ im Kopf; `Gruppe` „Vorgang“ und „Nur für …“, Fortschritt in
+   `action`, offene Aufgaben je Kategorie eine `Gruppe` (Titel `h4`), erledigte und entfallene je eine
+   `Gruppe` (Titel `h3`); Fälligkeit als `Statuspille` (`info` bzw. `critical` „Überfällig seit …“);
+   Haken mit `Check`/`Minus` aus `HAKEN_FARBEN` (exportiert, im Kontrasttest); „Nur noch zum
+   Nachlesen“ als `Hinweis` `info`; Fehler als angesagter `Hinweis` `critical`, der stehen bleibt (F5,
+   Test mit 60 s Uhr).
+2. **Unterbausteine** (F6): `link-seite-teile.tsx` (Bemerkung, „Eilt“ `critical`, „Entfällt“
+   `neutral` als `Statuspille` — damit auch im Reiter Checkliste —, Angaben als `dl` mit Haarlinien),
+   `ausgabe-vermerk.tsx` und `ruecknahme-auswahl.tsx` mit `Button`, `FELD_KLASSE` und Tokens.
+3. **Upload-Seite** (`src/components/unterlagen/upload-seite.tsx`): eigener Kopf entfällt, Vorgangsnummer
+   im `kopfZusatz`; Unterlagen in der `Gruppe` „Angeforderte Unterlagen“, Stand als `Statuspille` aus
+   `UNTERLAGE_STAND_TON`; Original, Begründung, „voll“ als `ZeilenHinweis`; „Entfernen“ `ghost`;
+   Dateiknopf in den Farben von `Button` `secondary`; Frist als `Hinweis` `info`, „alles übermittelt“
+   `wait`; Balken `sticky` in der Spalte, ohne Schatten; Datenschutzhinweise mit `Textverweis`, Wortlaut
+   unverändert.
+4. **Abweichungen** (Abschnitt 5): Kopf des `FormularRahmen` am Handy, `scroll-padding-bottom` unter dem
+   Balken.
+5. **Prüfung:** Tests beider Seiten unverändert bis auf Klassenprüfungen (Überschriftenebene `h3`,
+   `data-ton` statt Palettenklasse, `sticky` statt `fixed`); neu axe über offen, erledigt, nur lesen,
+   ohne Aufgaben, überfällig, Fehler (Aufgabenseite) und Arbeitsansicht, Fehler, Bestätigung, nur lesen,
+   alles übermittelt (Upload-Seite), Töne je Stand, freigehaltener Rand am Balken. Sperrklinke: beide
+   Dateien 0 (hexKlasse 125, farbfunktionKlasse 0, palette 1188, svg 111).
+6. **Testdaten und Bilder:** `scripts/onboarding-testdaten.js` mit Lage 12 (Nachforderung mit je einer
+   Unterlage pro Stand, informierte IT-Stelle; die Links nur auf der Konsole). Bilder `u5c-…` in 375,
+   768 und 1440 px (Upload-Seite, Aufgabenseite Onboarding und Offboarding, abgeschlossen) unter
+   `screenshots/u5/`, dazu ein Fensterbild am Handy mit angedocktem Balken; je Bild genau eine `h1`,
+   keine Konsolenfehler, kein waagerechtes Rollen. Tastaturprobe im Browser (Fokus sichtbar, nicht unter
+   dem Balken).
+
+Offen: Bilder ans Personalbüro (Feinplan, Abschnitt 9), PR und Deploy nach dem Deploy des Listenfilters.
 
 ## 8. Branches und Commits
 

@@ -58,13 +58,27 @@
  * „Fehlt“ eine Folgeaufgabe fuer DIESE Stelle an (die Gebaeudewirtschaft gab
  * den Schluessel selbst aus), zaehlt der Server eine Aufgabe mehr – dann laedt
  * die Seite einmal neu, damit die neue Aufgabe erscheint.
+ *
+ * Oberflaeche (UX-Umbau U5c, Feinplan U5, 4.7): Die Arbeitsansicht steht im
+ * `FormularRahmen` (Kopf mit Zaehler „3 / 5 erledigt“), darunter Gruppen aus
+ * den Bausteinen — „Vorgang“, „Nur für …“, je Kategorie eine Gruppe mit einer
+ * Zeile je Aufgabe. Toene: Faelligkeit `info` (die Stelle ist dran),
+ * ueberfaellig und „Eilt“ `critical`, „Entfällt“ `neutral`, erledigt `ok`.
+ * Ein Fehler steht als `Hinweis` `critical` (angesagt) und bleibt bis zur
+ * naechsten Aktion stehen (F5) — frueher verschwand er nach fuenf Sekunden.
+ * Aufrufe, Texte und `data-*`-Kennungen sind unveraendert.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
-import { Minus } from "lucide-react";
-import { CredoLinie } from "@/components/credo-linie";
+import { Check, ListChecks, Loader2, MessageSquare, Minus } from "lucide-react";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { Button } from "@/components/ui/button";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { Hinweis } from "@/components/ui/hinweis";
+import { Leerzustand } from "@/components/ui/leerzustand";
+import { Statuspille } from "@/components/ui/statuspille";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
 import {
   KOMMENTAR_MAX,
   MELDUNGEN,
@@ -93,6 +107,7 @@ import {
   type AufgabenAusgabe,
 } from "@/components/ausgaben/ruecknahme-auswahl";
 import type { LinkAusgabe, RueckgabeZustandStelle } from "@/lib/ausgaben";
+import { cn } from "@/lib/utils";
 
 // =============================================
 // Typen (Form wie GET /api/offboarding-tasks/[token])
@@ -237,7 +252,18 @@ const ZUSATZ_LABELS_SEITE: Record<ZusatzFeld, string> = {
   ansprechpartner_email: "Ansprechpartner (Führungskraft)",
 };
 
-/** Titel der Seite im Kopf der Ganzseiten-Zustaende (U5a). */
+/**
+ * Farben des Hakens (U5c). Rand und Symbol sind Bedienelemente: 3:1 gegen
+ * Karte bzw. Flaeche des Hakens (gerechnet in ui-kontrast.test.ts).
+ * Ausgeschrieben, damit Tailwind sie findet.
+ */
+export const HAKEN_FARBEN = {
+  offen: "border-ink-2 bg-card hover:bg-neutral-soft",
+  erledigt: "border-action bg-action text-action-foreground",
+  entfaellt: "border-transparent bg-neutral-soft text-ink-2",
+} as const;
+
+/** Titel der Seite im Kopf (Ganzseiten-Zustaende seit U5a, Arbeitsansicht seit U5c). */
 const TITEL = "Aufgaben für Ihre Abteilung";
 const FEHLER_VERBINDUNG = "Verbindungsfehler. Bitte versuchen Sie es später erneut.";
 const FEHLER_SPEICHERN = "Fehler beim Speichern.";
@@ -308,12 +334,8 @@ export function AufgabenSeite({
     void laden();
   }, [laden, token]);
 
-  // Fehlerleiste nach fuenf Sekunden ausblenden.
-  useEffect(() => {
-    if (!meldung) return;
-    const timer = setTimeout(() => setMeldung(null), 5000);
-    return () => clearTimeout(timer);
-  }, [meldung]);
+  // Eine Fehlermeldung bleibt stehen, bis die naechste Aktion beginnt (F5) —
+  // jede Aktion raeumt sie zuerst ab.
 
   // Entfallene Aufgaben sind auf dem Server `isCompleted` (F2) — hier stehen
   // sie in einem eigenen Abschnitt, nie unter „Erledigt“.
@@ -389,6 +411,7 @@ export function AufgabenSeite({
     aufgabeId: string,
     anfrage: { method: "POST" | "DELETE"; pfad?: string; body?: unknown },
   ) => {
+    setMeldung(null);
     let res: Response;
     try {
       res = await fetch(
@@ -608,7 +631,7 @@ export function AufgabenSeite({
   const stellenHinweis = daten.hinweis?.trim() || null;
   const nurFuerSichtbar = zusatzFelder.length > 0 || angaben.length > 0 || !!stellenHinweis;
 
-  const renderAufgabe = (aufgabe: OeffentlicheAufgabe) => {
+  const renderAufgabe = (aufgabe: OeffentlicheAufgabe, ebene: 3 | 4) => {
     const laeuft = speichert.has(aufgabe.id);
     const animiert = geradeErledigt.has(aufgabe.id);
     const offenEditor = editorOffen.has(aufgabe.id);
@@ -626,25 +649,19 @@ export function AufgabenSeite({
     const ohneHaken = knoepfeStattHaken(aufgabe.ausgabe) && !aufgabe.isCompleted;
     const onboardingAusgabe: LinkAusgabe | null =
       aufgabe.ausgabe && "stuecke" in aufgabe.ausgabe ? aufgabe.ausgabe : null;
+    const Titel = `h${ebene}` as "h3" | "h4";
 
     // Eine erledigte Aufgabe wird nur am Titel gedaempft (grau, durchgestrichen)
-    // und am Haken erkannt – nie per `opacity` am ganzen Eintrag: Die
+    // und am Haken erkannt – nie per `opacity` an der ganzen Zeile: Die
     // Durchsichtigkeit erbten sonst alle Kinder, und Beschriftungen, Fehlertexte
     // und Knoepfe darunter (etwa „Übergabe vermerken“, das gerade nach dem
     // Abhaken gebraucht wird) fielen unter 4,5:1 (WCAG AA).
     return (
-      <li
-        key={aufgabe.id}
-        className={`rounded-xl border bg-card shadow-sm transition-all duration-300 ${
-          animiert ? "ring-2 ring-green-400 ring-offset-2" : ""
-        }`}
-        data-aufgabe={aufgabe.id}
-      >
-        <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
-          {ohneHaken ? (
-            // Statt des Hakens die drei Knoepfe darunter; der Platz bleibt, damit die Titel fluchten.
-            <span className="mt-0.5 h-7 w-7 shrink-0 sm:h-6 sm:w-6" aria-hidden="true" data-ohne-haken />
-          ) : (
+      <Zeile key={aufgabe.id} className="flex items-start gap-3 py-4 sm:gap-4" data-aufgabe={aufgabe.id}>
+        {ohneHaken ? (
+          // Statt des Hakens die drei Knoepfe darunter; der Platz bleibt, damit die Titel fluchten.
+          <span className="mt-0.5 h-7 w-7 shrink-0 sm:h-6 sm:w-6" aria-hidden="true" data-ohne-haken />
+        ) : (
           <button
             type="button"
             onClick={() => umschalten(aufgabe)}
@@ -659,315 +676,272 @@ export function AufgabenSeite({
                     : "Als erledigt markieren"
             }
             aria-pressed={entfaellt ? undefined : aufgabe.isCompleted}
-            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 transition-all duration-300 sm:h-6 sm:w-6 sm:rounded-md ${
-              entfaellt
-                ? "cursor-not-allowed border-border bg-muted text-muted-foreground"
-                : aufgabe.isCompleted
-                  ? "border-green-500 bg-green-500 text-white"
-                  : "border-gray-300 bg-white hover:border-primary hover:bg-primary/5"
-            } ${laeuft ? "opacity-50" : ""} ${readOnly ? "cursor-not-allowed opacity-60" : ""} ${
-              animiert ? "scale-110" : ""
-            }`}
+            className={cn(
+              "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 sm:h-6 sm:w-6 sm:rounded-md",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+              "disabled:cursor-not-allowed motion-safe:transition-transform motion-safe:duration-300",
+              entfaellt ? HAKEN_FARBEN.entfaellt : aufgabe.isCompleted ? HAKEN_FARBEN.erledigt : HAKEN_FARBEN.offen,
+              (laeuft || readOnly) && !entfaellt && "disabled:opacity-60",
+              animiert && "motion-safe:scale-110 motion-safe:ring-2 motion-safe:ring-ok motion-safe:ring-offset-2",
+            )}
           >
             {entfaellt ? (
               <Minus className="h-4 w-4 sm:h-3.5 sm:w-3.5" strokeWidth={3} aria-hidden="true" />
             ) : (
-              aufgabe.isCompleted && (
-                <svg className="h-4 w-4 sm:h-3.5 sm:w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              )
+              aufgabe.isCompleted && <Check className="h-4 w-4 sm:h-3.5 sm:w-3.5" strokeWidth={3} aria-hidden="true" />
             )}
           </button>
-          )}
+        )}
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <h4
-                className={`min-w-0 break-words text-sm font-medium sm:text-base ${
-                  aufgabe.isCompleted ? "text-muted-foreground line-through" : "text-foreground"
-                }`}
-              >
-                {aufgabe.title}
-              </h4>
-              {entfaellt && <EntfaelltKennzeichen />}
-              {aufgabe.dueDate && !aufgabe.isCompleted && (
-                <span className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  {aufgabe.eilt && <EiltKennzeichen />}
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      ueberfaellig ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"
-                    }`}
-                  >
-                    {ueberfaellig
-                      ? `Überfällig seit ${formatDatumDE(aufgabe.dueDate)}`
-                      : `Fällig ${formatDatumDE(aufgabe.dueDate)}`}
-                  </span>
-                </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <Titel
+              className={cn(
+                "min-w-0 text-sm font-semibold wrap-break-word sm:text-base",
+                aufgabe.isCompleted ? "text-ink-2 line-through" : "text-ink",
               )}
-            </div>
-
-            {/* Hinweis aus der Checklisten-Vorlage — was genau gemeint ist. */}
-            {aufgabe.description && (
-              <p
-                className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground"
-                data-hinweis="beschreibung"
-              >
-                {aufgabe.description}
-              </p>
-            )}
-
-            {/* Bemerkung zur Position (Onboarding) — eigener Kasten, getrennt vom Katalog-Hinweis. */}
-            <BemerkungKasten bemerkung={aufgabe.bemerkung} />
-
-            {/* Übergabe vermerken (Onboarding, Stufe 2) — getrennt vom Abhaken. */}
-            {onboardingAusgabe && !readOnly && !entfaellt && (
-              <AusgabeVermerk
-                aufgabeId={aufgabe.id}
-                ausgabe={onboardingAusgabe}
-                erledigt={aufgabe.isCompleted}
-                gesperrt={laeuft}
-                onVermerken={(stuecke: VermerkEingabe[]) =>
-                  ausgabeSenden(aufgabe.id, { method: "POST", body: { stuecke } })
-                }
-                onEntfernen={(ausgabeId) =>
-                  ausgabeSenden(aufgabe.id, { method: "DELETE", pfad: `/${encodeURIComponent(ausgabeId)}` })
-                }
-              />
-            )}
-
-            {/* Rücknahme, Sperre bzw. „Schließung prüfen“ (Offboarding, Stufe 2) — Kennung und Zustand. */}
-            {ruecknahme && (
-              <RuecknahmeAuswahl
-                ausgabe={ruecknahme}
-                erledigt={aufgabe.isCompleted}
-                readOnly={readOnly}
-                gesperrt={laeuft}
-                onWahl={(zustand) => void zustandWaehlen(aufgabe, zustand)}
-              />
-            )}
-
-            {entfaellt && (
-              <p className="mt-1.5 text-xs text-muted-foreground" data-entfaellt-text>
-                {ENTFAELLT_TEXT}
-              </p>
-            )}
-
-            {aufgabe.isCompleted && !entfaellt && aufgabe.completedAt && (
-              <p className="mt-1.5 text-xs text-green-700">
-                Erledigt am {datumUhrzeitDE(aufgabe.completedAt)}
-              </p>
-            )}
-
-            {gespeichert && !offenEditor && (
-              <p className="mt-1.5 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">Ihr Kommentar:</span> {aufgabe.abteilungKommentar}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={() => editorUmschalten(aufgabe.id)}
-              disabled={readOnly}
-              aria-expanded={offenEditor}
-              aria-controls={offenEditor ? feldId : undefined}
-              className="mt-2 text-xs text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
             >
-              {gespeichert ? "Kommentar ändern" : "Kommentar hinzufügen"}
-            </button>
-
-            {offenEditor && !readOnly && (
-              <div className="mt-2 space-y-2">
-                <label htmlFor={feldId} className="sr-only">
-                  Kommentar für die Personalabteilung
-                </label>
-                <textarea
-                  id={feldId}
-                  value={textfeldWert}
-                  onChange={(e) =>
-                    setEntwuerfe((prev) => ({ ...prev, [aufgabe.id]: e.target.value }))
-                  }
-                  maxLength={KOMMENTAR_MAX}
-                  rows={3}
-                  autoFocus
-                  placeholder={`Kommentar für die Personalabteilung (optional, höchstens ${KOMMENTAR_MAX} Zeichen)`}
-                  aria-describedby={hinweisId}
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-base text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring sm:text-sm"
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground" aria-live="polite">
-                    {textfeldWert.length} / {KOMMENTAR_MAX}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => kommentarSpeichern(aufgabe)}
-                    disabled={laeuft || !kommentarGeaendert}
-                    className="rounded-lg bg-credo-gruen px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#5a9420] disabled:opacity-50"
-                  >
-                    Kommentar speichern
-                  </button>
-                </div>
-                <p id={hinweisId} className="text-xs text-muted-foreground">
-                  Der Kommentar wird auch beim Abhaken gespeichert und ist für die Personalabteilung sichtbar.
-                </p>
-              </div>
+              {aufgabe.title}
+            </Titel>
+            {entfaellt && <EntfaelltKennzeichen />}
+            {aufgabe.dueDate && !aufgabe.isCompleted && (
+              <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {aufgabe.eilt && <EiltKennzeichen />}
+                <Statuspille ton={ueberfaellig ? "critical" : "info"} className="shrink-0">
+                  {ueberfaellig
+                    ? `Überfällig seit ${formatDatumDE(aufgabe.dueDate)}`
+                    : `Fällig ${formatDatumDE(aufgabe.dueDate)}`}
+                </Statuspille>
+              </span>
             )}
           </div>
 
-          {laeuft && (
-            <div className="mt-1 h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden="true" />
+          {/* Hinweis aus der Checklisten-Vorlage — was genau gemeint ist. */}
+          {aufgabe.description && (
+            <p className="mt-1 whitespace-pre-wrap text-xs text-ink-2 wrap-break-word" data-hinweis="beschreibung">
+              {aufgabe.description}
+            </p>
+          )}
+
+          {/* Bemerkung zur Position (Onboarding) — eigener Kasten, getrennt vom Katalog-Hinweis. */}
+          <BemerkungKasten bemerkung={aufgabe.bemerkung} />
+
+          {/* Übergabe vermerken (Onboarding, Stufe 2) — getrennt vom Abhaken. */}
+          {onboardingAusgabe && !readOnly && !entfaellt && (
+            <AusgabeVermerk
+              aufgabeId={aufgabe.id}
+              ausgabe={onboardingAusgabe}
+              erledigt={aufgabe.isCompleted}
+              gesperrt={laeuft}
+              onVermerken={(stuecke: VermerkEingabe[]) =>
+                ausgabeSenden(aufgabe.id, { method: "POST", body: { stuecke } })
+              }
+              onEntfernen={(ausgabeId) =>
+                ausgabeSenden(aufgabe.id, { method: "DELETE", pfad: `/${encodeURIComponent(ausgabeId)}` })
+              }
+            />
+          )}
+
+          {/* Rücknahme, Sperre bzw. „Schließung prüfen“ (Offboarding, Stufe 2) — Kennung und Zustand. */}
+          {ruecknahme && (
+            <RuecknahmeAuswahl
+              ausgabe={ruecknahme}
+              erledigt={aufgabe.isCompleted}
+              readOnly={readOnly}
+              gesperrt={laeuft}
+              onWahl={(zustand) => void zustandWaehlen(aufgabe, zustand)}
+            />
+          )}
+
+          {entfaellt && (
+            <p className="mt-1.5 text-xs text-ink-2" data-entfaellt-text>
+              {ENTFAELLT_TEXT}
+            </p>
+          )}
+
+          {aufgabe.isCompleted && !entfaellt && aufgabe.completedAt && (
+            <p className="mt-1.5 flex items-center gap-1 text-xs text-ink-2">
+              <Check className="h-3.5 w-3.5 shrink-0 text-ok" aria-hidden="true" />
+              Erledigt am {datumUhrzeitDE(aufgabe.completedAt)}
+            </p>
+          )}
+
+          {gespeichert && !offenEditor && (
+            <p className="mt-1.5 whitespace-pre-wrap text-xs text-ink-2 wrap-break-word">
+              <span className="font-medium text-ink">Ihr Kommentar:</span> {aufgabe.abteilungKommentar}
+            </p>
+          )}
+
+          <Button
+            variante="ghost"
+            groesse="sm"
+            onClick={() => editorUmschalten(aufgabe.id)}
+            disabled={readOnly}
+            aria-expanded={offenEditor}
+            aria-controls={offenEditor ? feldId : undefined}
+            className="mt-1 -ml-3"
+          >
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            {gespeichert ? "Kommentar ändern" : "Kommentar hinzufügen"}
+          </Button>
+
+          {offenEditor && !readOnly && (
+            <div className="mt-2 space-y-2">
+              <label htmlFor={feldId} className="sr-only">
+                Kommentar für die Personalabteilung
+              </label>
+              <textarea
+                id={feldId}
+                value={textfeldWert}
+                onChange={(e) => setEntwuerfe((prev) => ({ ...prev, [aufgabe.id]: e.target.value }))}
+                maxLength={KOMMENTAR_MAX}
+                rows={3}
+                autoFocus
+                placeholder={`Kommentar für die Personalabteilung (optional, höchstens ${KOMMENTAR_MAX} Zeichen)`}
+                aria-describedby={hinweisId}
+                className={cn(FELD_KLASSE, "text-base sm:text-sm")}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-ink-2" aria-live="polite">
+                  {textfeldWert.length} / {KOMMENTAR_MAX}
+                </span>
+                <Button
+                  variante="primary"
+                  groesse="sm"
+                  onClick={() => kommentarSpeichern(aufgabe)}
+                  disabled={laeuft || !kommentarGeaendert}
+                >
+                  Kommentar speichern
+                </Button>
+              </div>
+              <p id={hinweisId} className="text-xs text-ink-2">
+                Der Kommentar wird auch beim Abhaken gespeichert und ist für die Personalabteilung sichtbar.
+              </p>
+            </div>
           )}
         </div>
-      </li>
+
+        {laeuft && <Loader2 className="mt-1 h-4 w-4 shrink-0 animate-spin text-ink-2" aria-hidden="true" />}
+      </Zeile>
     );
   };
 
-  return (
-    <div className="flex min-h-screen flex-col bg-muted">
-      {/* Kopf */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Image src="/credo_logo.svg" alt="CREDO" width={100} height={33} priority />
-            <div className="hidden sm:block">
-              <p className="text-sm font-bold text-foreground">HR-Portal</p>
-              <p className="text-xs text-muted-foreground">{modulTitel}</p>
-            </div>
-          </div>
-          <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-            {erledigt} / {gesamt} erledigt
-          </span>
-        </div>
-        <CredoLinie height={2} />
-      </header>
+  const unterzeile = `${daten.vorgang.mitarbeiterName}${einrichtung ? ` · ${einrichtung}` : ""}`;
+  const abschnittTitel = "text-sm font-semibold text-ink";
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
-        <h1 className="break-words text-xl font-bold text-foreground sm:text-2xl">
+  return (
+    <FormularRahmen
+      titel={TITEL}
+      unterzeile={unterzeile}
+      kopfZusatz={
+        <span className="text-xs font-medium text-ink-2">
+          {erledigt} / {gesamt} erledigt
+        </span>
+      }
+    >
+      <div className="space-y-6">
+        <h1 className="text-xl font-semibold text-ink wrap-break-word">
           {modulTitel}-Aufgaben: {daten.abteilung.name}
         </h1>
 
         {readOnly && (
-          <div
-            role="status"
-            className="mt-4 rounded-lg border border-gray-200 bg-gray-100 px-4 py-3 text-sm text-gray-700"
-          >
+          <Hinweis ton="info" titel="Nur noch zum Nachlesen">
             Dieser Vorgang ist abgeschlossen. Die Aufgaben können nicht mehr geändert werden.
-          </div>
+          </Hinweis>
         )}
 
-        {/* Infokarte */}
-        <div className="mt-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-xs text-muted-foreground">{personLabel}</dt>
-              <dd className="break-words font-medium text-foreground">{daten.vorgang.mitarbeiterName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted-foreground">Einrichtung</dt>
-              <dd className="break-words font-medium text-foreground">{einrichtung || "—"}</dd>
-              {/* Arbeitsort (Onboarding, E-A10) — nur, wenn er von der Einrichtung abweicht. */}
-              {arbeitsort && (
-                <dd className="break-words text-xs text-muted-foreground" data-arbeitsort>
-                  Arbeitsort: <span className="font-medium text-foreground">{arbeitsort}</span>
-                </dd>
-              )}
-            </div>
-            {bezug && (
-              <div>
-                <dt className="text-xs text-muted-foreground">{bezugsdatumLabel}</dt>
-                <dd className="font-medium text-foreground">{formatDatumDE(bezug)}</dd>
-              </div>
+        <Gruppe titel="Vorgang">
+          <Zeile label={personLabel}>{daten.vorgang.mitarbeiterName}</Zeile>
+          <Zeile label="Einrichtung">
+            {einrichtung || "—"}
+            {/* Arbeitsort (Onboarding, E-A10) — nur, wenn er von der Einrichtung abweicht. */}
+            {arbeitsort && (
+              <span className="block text-xs font-normal text-ink-2" data-arbeitsort>
+                Arbeitsort: <span className="font-medium text-ink">{arbeitsort}</span>
+              </span>
             )}
-          </dl>
+          </Zeile>
+          {bezug && <Zeile label={bezugsdatumLabel}>{formatDatumDE(bezug)}</Zeile>}
+          {bezug &&
+            (countdownLabel ? (
+              <Zeile label={countdownLabel}>
+                <span data-countdown>{countdownText(tageBis(bezug, nun))}</span>
+              </Zeile>
+            ) : (
+              <Zeile>
+                <p className="font-medium" data-countdown>
+                  {countdownText(tageBis(bezug, nun))}
+                </p>
+              </Zeile>
+            ))}
+        </Gruppe>
 
-          {/* Zweite Reihe: nur, was genau diese Stelle sehen darf — dazu im
-              Onboarding Angaben und Hinweis aus „Ausstattung & Zugänge“. */}
-          {nurFuerSichtbar && (
-            <div className="mt-3 border-t pt-3" data-zusatz>
-              <p className="text-xs font-semibold text-foreground">
-                Nur für {daten.abteilung.name}
-              </p>
-              {zusatzFelder.length > 0 && (
-                <dl className="mt-2 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-                  {zusatzFelder.map(([feld, wert]) => (
-                    <div key={feld}>
-                      <dt className="text-xs text-muted-foreground">{ZUSATZ_LABELS_SEITE[feld]}</dt>
-                      <dd className="break-words font-medium text-foreground">{wert}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              <AngabenEintraege angaben={angaben} hinweis={stellenHinweis} />
-            </div>
-          )}
+        {/* Nur, was genau diese Stelle sehen darf — dazu im Onboarding Angaben
+            und Hinweis aus „Ausstattung & Zugänge“. */}
+        {nurFuerSichtbar && (
+          <Gruppe titel={`Nur für ${daten.abteilung.name}`} data-zusatz>
+            {zusatzFelder.map(([feld, wert]) => (
+              <Zeile key={feld} label={ZUSATZ_LABELS_SEITE[feld]}>
+                {wert}
+              </Zeile>
+            ))}
+            <AngabenEintraege angaben={angaben} hinweis={stellenHinweis} />
+          </Gruppe>
+        )}
 
-          {bezug && (
-            <div className="mt-3">
-              {countdownLabel && (
-                <p className="text-xs text-muted-foreground">{countdownLabel}</p>
-              )}
-              <p className="text-sm font-medium text-foreground" data-countdown>
-                {countdownText(tageBis(bezug, nun))}
-              </p>
-            </div>
-          )}
-
-          <div className="mt-4">
-            <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-              <span id="fortschritt-titel">Fortschritt Ihrer Aufgaben</span>
-              <span className="font-medium">{prozent} %</span>
-            </div>
+        <div className="px-1">
+          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
+            <span id="fortschritt-titel" className="text-ink-2">
+              Fortschritt Ihrer Aufgaben
+            </span>
+            <span className="font-semibold text-ink">{prozent} %</span>
+          </div>
+          <div
+            className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-soft"
+            role="progressbar"
+            aria-labelledby="fortschritt-titel"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={prozent}
+          >
             <div
-              className="h-2.5 w-full overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-labelledby="fortschritt-titel"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={prozent}
-            >
-              <div
-                className="h-full rounded-full bg-credo-gruen transition-all duration-700 ease-out"
-                style={{ width: `${prozent}%` }}
-              />
-            </div>
+              className="h-full rounded-full bg-action motion-safe:transition-[width] motion-safe:duration-700"
+              style={{ width: `${prozent}%` }}
+            />
           </div>
         </div>
 
         {meldung && (
-          <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen>
             {meldung}
-          </div>
+          </Hinweis>
         )}
 
-        {/* Offene Aufgaben, je Kategorie */}
+        {/* Offene Aufgaben, je Kategorie eine Gruppe */}
         {offeneAufgaben.length > 0 && (
-          <section className="mt-6" aria-labelledby="offene-aufgaben">
-            <h2 id="offene-aufgaben" className="mb-3 text-sm font-semibold text-foreground">
+          <section className="space-y-4" aria-labelledby="offene-aufgaben">
+            <h2 id="offene-aufgaben" className={abschnittTitel}>
               Offene Aufgaben ({offeneAufgaben.length})
             </h2>
-            <div className="space-y-5">
-              {offenNachKategorie.map(([k, liste]) => (
-                <div key={k}>
-                  <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    {kategorie(k)}
-                  </h3>
-                  <ul className="space-y-3">{liste.map(renderAufgabe)}</ul>
-                </div>
-              ))}
-            </div>
+            {offenNachKategorie.map(([k, liste]) => (
+              <Gruppe key={k} titel={kategorie(k)} ebene={3}>
+                {liste.map((a) => renderAufgabe(a, 4))}
+              </Gruppe>
+            ))}
           </section>
         )}
 
         {/* Alles erledigt (entfallene zaehlen nicht mit) */}
         {alleErledigt && (
-          <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-6 text-center" role="status">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-              <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <p className="text-lg font-bold text-green-800">Alle Aufgaben erledigt</p>
-            <p className="mt-1 text-sm text-green-700">
+          <div className="rounded-xl bg-card px-6 py-8 text-center ring-1 ring-hairline" role="status">
+            <span
+              aria-hidden="true"
+              className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ok-soft text-ok"
+            >
+              <Check className="h-6 w-6" />
+            </span>
+            <p className="mt-4 text-lg font-semibold text-ink">Alle Aufgaben erledigt</p>
+            <p className="mt-1 text-sm text-ink-2">
               Vielen Dank. Die Personalabteilung sieht Ihre Rückmeldung im Portal.
             </p>
           </div>
@@ -975,48 +949,46 @@ export function AufgabenSeite({
 
         {/* Erledigte Aufgaben */}
         {erledigteAufgaben.length > 0 && (
-          <section className="mt-8" aria-labelledby="erledigte-aufgaben">
-            <h2 id="erledigte-aufgaben" className="mb-3 text-sm font-semibold text-muted-foreground">
+          <section className="space-y-2" aria-labelledby="erledigte-aufgaben">
+            <h2 id="erledigte-aufgaben" className={abschnittTitel}>
               Erledigte Aufgaben ({erledigteAufgaben.length})
             </h2>
-            <ul className="space-y-3">{erledigteAufgaben.map(renderAufgabe)}</ul>
+            <Gruppe>{erledigteAufgaben.map((a) => renderAufgabe(a, 3))}</Gruppe>
           </section>
         )}
 
         {/* Entfallene Aufgaben (Onboarding): von der Personalabteilung gestrichen */}
         {entfalleneAufgaben.length > 0 && (
-          <section className="mt-8" aria-labelledby="entfallene-aufgaben">
-            <h2 id="entfallene-aufgaben" className="mb-3 text-sm font-semibold text-muted-foreground">
+          <section className="space-y-2" aria-labelledby="entfallene-aufgaben">
+            <h2 id="entfallene-aufgaben" className={abschnittTitel}>
               Entfallene Aufgaben ({entfalleneAufgaben.length})
             </h2>
             {gesamt === 0 && (
-              <p className="mb-3 text-sm text-muted-foreground" role="status">
+              <p className="text-sm text-ink-2" role="status">
                 Für Sie ist nichts mehr zu tun – alle Aufgaben sind entfallen.
               </p>
             )}
-            <ul className="space-y-3">{entfalleneAufgaben.map(renderAufgabe)}</ul>
+            <Gruppe>{entfalleneAufgaben.map((a) => renderAufgabe(a, 3))}</Gruppe>
           </section>
         )}
 
         {aufgaben.length === 0 && (
-          <div className="mt-6 rounded-xl border bg-card p-8 text-center">
-            <p className="text-muted-foreground">Keine Aufgaben für diese Abteilung vorhanden.</p>
-          </div>
+          <Leerzustand symbol={ListChecks} titel="Keine Aufgaben für diese Abteilung vorhanden." mitFlaeche />
         )}
-      </main>
 
-      {/* Fusszeile: Einrichtung des Vorgangs und Gueltigkeit des Links */}
-      <footer className="border-t bg-card px-4 py-6 text-center">
-        <p className="text-sm text-muted-foreground">Bei Fragen wenden Sie sich an die Personalabteilung.</p>
-        <p className="mx-auto mt-2 max-w-2xl text-xs text-muted-foreground">
-          Dieser Link ist für Ihre Abteilung bestimmt und gültig bis {formatDatumDE(daten.gueltigBis)}. Bitte
-          nicht außerhalb Ihrer Abteilung weitergeben.
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground" data-fusszeile="einrichtung">
-          © {nun.getFullYear()}
-          {einrichtung ? ` ${einrichtung}` : ""}
-        </p>
-      </footer>
-    </div>
+        {/* Fusszeile: Einrichtung des Vorgangs und Gueltigkeit des Links */}
+        <footer className="border-t border-hairline pt-6 text-center">
+          <p className="text-sm text-ink-2">Bei Fragen wenden Sie sich an die Personalabteilung.</p>
+          <p className="mx-auto mt-2 max-w-2xl text-xs text-ink-2">
+            Dieser Link ist für Ihre Abteilung bestimmt und gültig bis {formatDatumDE(daten.gueltigBis)}. Bitte
+            nicht außerhalb Ihrer Abteilung weitergeben.
+          </p>
+          <p className="mt-1 text-xs text-ink-2" data-fusszeile="einrichtung">
+            © {nun.getFullYear()}
+            {einrichtung ? ` ${einrichtung}` : ""}
+          </p>
+        </footer>
+      </div>
+    </FormularRahmen>
   );
 }

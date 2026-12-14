@@ -48,6 +48,7 @@ import {
   type OffboardingLinkAusgabe,
 } from "@/lib/ausgaben";
 import { RUECKNAHME_TEXTE } from "@/components/ausgaben/ruecknahme-auswahl";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -208,6 +209,17 @@ async function zeigeSeite() {
 const seitentext = () => document.body.textContent ?? "";
 const karteVon = (id: string) => document.querySelector(`[data-aufgabe="${id}"]`) as HTMLElement;
 const patches = () => anfragen.filter((a) => a.method === "PATCH");
+
+/**
+ * Fehler einer Aktion (U5c): ein `Hinweis` „Das hat nicht geklappt“ mit
+ * `role="alert"` — zurueck kommt der Text des Servers darunter.
+ */
+function seitenFehler(): string {
+  const alarm = screen.getByRole("alert");
+  const titel = within(alarm).getByRole("heading").textContent ?? "";
+  expect(titel).toBe("Das hat nicht geklappt");
+  return (alarm.textContent ?? "").slice(titel.length);
+}
 
 // =============================================
 // 1. Inhalt
@@ -453,9 +465,31 @@ describe("Kommentar und Abhaken", () => {
     await act(async () => {
       fireEvent.click(within(karteVon("a1")).getByRole("button", { name: "Als erledigt markieren" }));
     });
-    expect(screen.getByRole("alert").textContent).toBe("Zu viele Anfragen. Bitte warten Sie einen Moment.");
+    expect(seitenFehler()).toBe("Zu viele Anfragen. Bitte warten Sie einen Moment.");
     expect(within(karteVon("a1")).getByRole("button", { name: "Als erledigt markieren" })).not.toBeNull();
     expect(seitentext()).toContain("Offene Aufgaben (2)");
+  });
+
+  it("ein Fehler bleibt stehen, bis die nächste Aktion beginnt (F5) – nicht nur fünf Sekunden", async () => {
+    // Hier laeuft auch setTimeout auf der falschen Uhr: frueher raeumte ein Timer die Meldung nach 5 s ab.
+    jest.useFakeTimers({ now: JETZT, doNotFake: ["nextTick", "queueMicrotask", "setImmediate", "clearImmediate"] });
+    await zeigeSeite();
+    patchAntwort = () => ({ status: 429, body: { error: "Zu viele Anfragen. Bitte warten Sie einen Moment." } });
+    await act(async () => {
+      fireEvent.click(within(karteVon("a1")).getByRole("button", { name: "Als erledigt markieren" }));
+    });
+    expect(seitenFehler()).toBe("Zu viele Anfragen. Bitte warten Sie einen Moment.");
+    act(() => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(seitenFehler()).toBe("Zu viele Anfragen. Bitte warten Sie einen Moment.");
+
+    // Die naechste Aktion raeumt die Meldung ab.
+    patchAntwort = null;
+    await act(async () => {
+      fireEvent.click(within(karteVon("a1")).getByRole("button", { name: "Als erledigt markieren" }));
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("409 „abgeschlossen“ beim Speichern schaltet auf nur lesen", async () => {
@@ -847,7 +881,7 @@ describe("Onboarding-Seite", () => {
       await act(async () => {
         fireEvent.click(within(karteVon("o-ipad")).getByRole("button", { name: "Als erledigt markieren" }));
       });
-      expect(screen.getByRole("alert").textContent).toBe(MELDUNGEN_ABT.AUFGABE_ENTFAELLT);
+      expect(seitenFehler()).toBe(MELDUNGEN_ABT.AUFGABE_ENTFAELLT);
       const entfallen = screen.getByRole("region", { name: "Entfallene Aufgaben (2)" });
       expect(within(entfallen).getByText("Dienst-iPad bereitstellen")).not.toBeNull();
       expect(seitentext()).toContain("Offene Aufgaben (1)");
@@ -862,6 +896,13 @@ describe("Onboarding-Seite", () => {
       expect(document.querySelector("[data-arbeitsort]")).toBeNull();
       expect(screen.queryByRole("region", { name: /Entfallene Aufgaben/ })).toBeNull();
       expect(seitentext()).toContain("0 / 2 erledigt");
+    });
+
+    it("axe (U5c): Arbeitsort, „Nur für …“, Bemerkung, „Eilt“ und entfallene Aufgaben ohne Verstöße", async () => {
+      uhrStellen(ONB_JETZT);
+      getAntwort = { status: 200, body: { data: mitAusstattung() } };
+      await zeigeOnboarding();
+      expect(await axeVerstoesse(document.body)).toEqual([]);
     });
   });
 
@@ -1145,7 +1186,7 @@ describe("Onboarding-Seite", () => {
       const entfallen = screen.getByRole("region", { name: "Entfallene Aufgaben (1)" });
       expect(within(entfallen).getByText("Dienst-iPad bereitstellen")).not.toBeNull();
       expect(block()).toBeNull();
-      expect(screen.getByRole("alert").textContent).toBe(MELDUNGEN_AUSGABEN.AUFGABE_ENTFAELLT);
+      expect(seitenFehler()).toBe(MELDUNGEN_AUSGABEN.AUFGABE_ENTFAELLT);
     });
 
     it("409 „abgeschlossen“: nur lesen, der Block verschwindet; 410: Fehlerseite", async () => {
@@ -1170,6 +1211,19 @@ describe("Onboarding-Seite", () => {
         fireEvent.click(screen.getByRole("button", { name: "Übergabe speichern" }));
       });
       expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.VORGANG_BEENDET.titel);
+    });
+
+    it("axe (U5c): vermerktes Stück, offenes Formular und Fehler im Block ohne Verstöße", async () => {
+      uhrStellen(ONB_JETZT);
+      mitIpad({ ausgabe: { ...AUSGABE, stuecke: [STUECK] } });
+      ausgabeAntwort = () => ({ status: 400, body: { error: MELDUNGEN_AUSGABEN.DATUM_IN_ZUKUNFT } });
+      await zeigeOnboarding();
+      fireEvent.click(within(block()!).getByRole("button", { name: "Übergabe vermerken" }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Übergabe speichern" }));
+      });
+      expect(within(block()!).getByRole("alert").textContent).toBe(MELDUNGEN_AUSGABEN.DATUM_IN_ZUKUNFT);
+      expect(await axeVerstoesse(document.body)).toEqual([]);
     });
   });
 });
@@ -1369,7 +1423,76 @@ describe("Rücknahme auf der Link-Seite (Offboarding, Ausstattung & Zugänge Stu
     await act(async () => {
       fireEvent.click(within(karteVon("r1")).getByRole("button", { name: "Zurückerhalten" }));
     });
-    expect(screen.getByRole("alert").textContent).toBe(MELDUNGEN_AUSGABEN.AUSGABE_IM_AUSTRITT(null));
+    expect(seitenFehler()).toBe(MELDUNGEN_AUSGABEN.AUSGABE_IM_AUSTRITT(null));
     expect(seitentext()).toContain("Offene Aufgaben (1)");
+  });
+
+  it("axe (U5c): Rücknahme mit Knöpfen, erledigte Rücknahme und Zugang ohne Verstöße", async () => {
+    uhrStellen();
+    mitAufgaben([
+      R1,
+      aufgabe({
+        ...R1,
+        id: "r2",
+        isCompleted: true,
+        completedAt: "2027-07-18T08:00:00.000Z",
+        ausgabe: { ...RUECKNAHME, zustand: "ZURUECK", zustandLabel: "zurück" },
+      }),
+      A1,
+    ]);
+    await zeigeSeite();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  });
+});
+
+// =============================================
+// 8. Barrierefreiheit der Arbeitsansicht (U5c)
+// =============================================
+
+describe("Barrierefreiheit der Arbeitsansicht (axe, U5c)", () => {
+  it.each([
+    ["offen", () => seitenDaten()],
+    [
+      "alles erledigt, mit Kommentar",
+      () =>
+        seitenDaten({
+          aufgaben: [
+            aufgabe({ isCompleted: true, completedAt: "2027-07-18T08:14:00.000Z", abteilungKommentar: "Konto gesperrt." }),
+          ],
+        }),
+    ],
+    ["nur lesen", () => seitenDaten({ readOnly: true })],
+    ["ohne Aufgaben", () => seitenDaten({ aufgaben: [] })],
+    ["überfällig", () => seitenDaten({ aufgaben: [aufgabe({ dueDate: "2027-07-10T00:00:00.000Z" })] })],
+  ])("%s: ohne Verstöße", async (_name, daten) => {
+    uhrStellen();
+    getAntwort = { status: 200, body: { data: daten() } };
+    await zeigeSeite();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  });
+
+  it("mit Fehler und offenem Kommentarfeld: ohne Verstöße", async () => {
+    uhrStellen();
+    await zeigeSeite();
+    patchAntwort = () => ({ status: 429, body: { error: "Zu viele Anfragen. Bitte warten Sie einen Moment." } });
+    fireEvent.click(within(karteVon("a1")).getByRole("button", { name: "Kommentar hinzufügen" }));
+    await act(async () => {
+      fireEvent.click(within(karteVon("a2")).getByRole("button", { name: "Als erledigt markieren" }));
+    });
+    expect(seitenFehler()).toBe("Zu viele Anfragen. Bitte warten Sie einen Moment.");
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  });
+
+  it("Überschriften ohne Sprung: h1 → h2 → h3 (Kategorie) → h4 (Aufgabe); erledigte Aufgaben direkt unter h2 als h3", async () => {
+    uhrStellen();
+    getAntwort = {
+      status: 200,
+      body: { data: seitenDaten({ aufgaben: [A1, aufgabe({ ...A2, isCompleted: true, completedAt: "2027-07-18T08:00:00.000Z" })] }) },
+    };
+    await zeigeSeite();
+    const offen = screen.getByRole("region", { name: "Offene Aufgaben (1)" });
+    expect(within(offen).getByRole("heading", { level: 4, name: A1.title })).not.toBeNull();
+    const erledigt = screen.getByRole("region", { name: "Erledigte Aufgaben (1)" });
+    expect(within(erledigt).getByRole("heading", { level: 3, name: A2.title })).not.toBeNull();
   });
 });

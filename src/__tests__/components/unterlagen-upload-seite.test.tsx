@@ -39,6 +39,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import UnterlagenPage from "@/app/unterlagen/[token]/page";
 import UnterlagenLayout, { metadata } from "@/app/unterlagen/[token]/layout";
 import { formatKalendertagLang } from "@/lib/kalendertag";
+import { UNTERLAGE_STAND_TON } from "@/components/unterlagen/upload-seite";
+import { axeVerstoesse } from "../hilfen/axe";
 import {
   MAX_DATEI_BYTES,
   MAX_DATEIEN_JE_POSITION,
@@ -412,7 +414,7 @@ describe("Laden", () => {
     const namen = screen
       .getAllByRole("region")
       .filter((r) => r.hasAttribute("data-position"))
-      .map((r) => r.querySelector("h2")?.textContent);
+      .map((r) => r.querySelector("h3")?.textContent);
     expect(namen).toEqual(["Masernschutz-Nachweis", "Aufenthaltstitel", "Unterschriebener RV-Antrag"]);
   });
 
@@ -425,7 +427,8 @@ describe("Laden", () => {
     expect(m.querySelector("[data-begruendung]")?.textContent).toBe(
       "Die Personalabteilung konnte Ihre Unterlage nicht annehmen:Auf dem Foto ist das Impfdatum nicht lesbar.",
     );
-    expect(m.className).toContain("border-red-200");
+    // U5c: der Stand traegt den Ton als Statuspille (zurueckgewiesen = critical).
+    expect(m.querySelector("[data-stand]")?.getAttribute("data-ton")).toBe("critical");
     expect(within(m).getByLabelText("Datei hinzufügen: Masernschutz-Nachweis")).not.toBeNull();
 
     const t = kachel("Aufenthaltstitel");
@@ -436,7 +439,8 @@ describe("Laden", () => {
 
     const rv = kachel("Unterschriebener RV-Antrag");
     expect(rv.querySelector("[data-stand]")?.textContent).toBe("Übermittelt am 15.09.2026, wird geprüft");
-    expect(rv.className).toContain("#009AC6");
+    // Uebermittelt: die Personalabteilung ist dran (wait).
+    expect(rv.querySelector("[data-stand]")?.getAttribute("data-ton")).toBe("wait");
     expect(within(rv).queryByLabelText(/Datei hinzufügen/)).toBeNull();
     // Der Original-Hinweis steht „immer“ (P:1457) — auch nach dem Übermitteln:
     // Der Scan ist da, das Original fehlt noch.
@@ -1234,6 +1238,7 @@ describe("Übermitteln", () => {
     uhrStellen();
     server.positionen = [titel({ entwuerfe: [VORNE] }), rvAntrag()];
     await zeigeSeite();
+    expect(document.documentElement.style.scrollPaddingBottom).not.toBe("");
     await klicken(uebermittelnKnopf());
     const bestaetigung = document.querySelector("[data-bestaetigung]") as HTMLElement;
     expect(bestaetigung.textContent).toContain(
@@ -1241,6 +1246,8 @@ describe("Übermitteln", () => {
     );
     expect(document.activeElement).toBe(bestaetigung);
     expect(document.querySelector("[data-balken]")).toBeNull();
+    // Mit dem Balken geht auch der freigehaltene Rand.
+    expect(document.documentElement.style.scrollPaddingBottom).toBe("");
   });
 
   it("Doppelklick: genau eine Anfrage", async () => {
@@ -1283,12 +1290,16 @@ describe("Übermitteln", () => {
 // =============================================
 
 describe("Balken und Fußzeile", () => {
-  it("Stand im festen Balken mit aria-live=polite, Knopf mit Tippfläche ≥ 44 px", async () => {
+  it("Stand im klebenden Balken mit aria-live=polite, Knopf mit Tippfläche ≥ 44 px", async () => {
     uhrStellen();
     await zeigeSeite();
     const balken = document.querySelector("[data-balken]") as HTMLElement;
-    expect(balken.className).toContain("fixed");
+    // U5c: klebt am unteren Rand der Spalte (sticky), nicht mehr fest ueber der ganzen Breite.
+    expect(balken.className).toContain("sticky");
     expect(balken.className).toContain("bottom-0");
+    expect(balken.className).not.toMatch(/(^|\s)fixed(\s|$)|shadow-/);
+    // WCAG 2.4.11: Solange der Balken steht, haelt die Wurzel seine Hoehe frei.
+    expect(document.documentElement.style.scrollPaddingBottom).toMatch(/^\d+px$/);
     expect(balkenStand().getAttribute("aria-live")).toBe("polite");
     expect(uebermittelnKnopf().className).toContain("min-h-11");
   });
@@ -1362,5 +1373,91 @@ describe("Kopfdaten der Seite", () => {
   it("das Layout gibt die Seite unverändert aus", async () => {
     render(await UnterlagenLayout({ children: <p data-kind>Inhalt</p> }));
     expect(document.querySelector("[data-kind]")?.textContent).toBe("Inhalt");
+  });
+});
+
+// =============================================
+// 10. Toene und Barrierefreiheit (U5c)
+// =============================================
+
+describe("Töne und Barrierefreiheit (U5c)", () => {
+  it("jeder Stand hat seinen Ton: die Person dran info, die Personalabteilung wait, zurückgewiesen critical, angenommen ok, entfällt neutral", () => {
+    expect(UNTERLAGE_STAND_TON).toEqual({
+      OFFEN: "info",
+      BEREIT: "info",
+      ZURUECKGEWIESEN: "critical",
+      UEBERMITTELT: "wait",
+      ANGENOMMEN: "ok",
+      ENTFAELLT: "neutral",
+    });
+  });
+
+  it("die Pille jeder Unterlage trägt den Ton ihres Stands", async () => {
+    uhrStellen();
+    server.positionen = [
+      masern(),
+      titel({ entwuerfe: [VORNE] }),
+      rvAntrag(),
+      position({ id: "p-vertrag", bezeichnung: "Arbeitsvertrag", status: "ANGENOMMEN" }),
+      position({ id: "p-pkv", bezeichnung: "PKV-Nachweis", status: "ENTFAELLT" }),
+      position({ id: "p-sv", bezeichnung: "SV-Ausweis", status: "ANGEFORDERT" }),
+    ];
+    await zeigeSeite();
+    const pillen = [...document.querySelectorAll<HTMLElement>("[data-stand]")];
+    expect(pillen.length).toBe(6);
+    for (const pille of pillen) {
+      const stand = pille.getAttribute("data-stand") as keyof typeof UNTERLAGE_STAND_TON;
+      expect(pille.getAttribute("data-ton")).toBe(UNTERLAGE_STAND_TON[stand]);
+    }
+  });
+
+  it("Arbeitsansicht mit offenen, bereiten, zurückgewiesenen und übermittelten Unterlagen: ohne Verstöße", async () => {
+    uhrStellen();
+    server.nachricht = "Bitte beide Seiten.";
+    server.positionen = [masern(), titel({ entwuerfe: [VORNE, HINTEN] }), rvAntrag()];
+    await zeigeSeite();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  });
+
+  it("Fehler an einer Unterlage und abgelehntes Datum: ohne Verstöße", async () => {
+    uhrStellen();
+    await zeigeSeite();
+    await dateienWaehlen("Aufenthaltstitel", [datei("foto.heic", "image/heic")]);
+    const text = "Das Ablaufdatum liegt mehr als 20 Jahre in der Zukunft. Bitte prüfen Sie die Jahreszahl.";
+    sonderfall = (a) => (a.method === "PATCH" ? { status: 400, body: { error: text } } : undefined);
+    const feld = within(kachel("Aufenthaltstitel")).getByLabelText("Gültig bis (Ablaufdatum)");
+    await act(async () => {
+      fireEvent.change(feld, { target: { value: "2099-01-01" } });
+    });
+    await act(async () => {
+      fireEvent.blur(feld);
+    });
+    await ruhe();
+    expect(within(kachel("Aufenthaltstitel")).getAllByRole("alert").length).toBeGreaterThan(0);
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  });
+
+  it("nach dem Übermitteln (Bestätigung) und nur lesen: ohne Verstöße", async () => {
+    uhrStellen();
+    server.positionen = [masern(), titel({ entwuerfe: [VORNE] })];
+    await zeigeSeite();
+    await klicken(uebermittelnKnopf());
+    expect(document.querySelector("[data-bestaetigung]")).not.toBeNull();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+
+    cleanup();
+    server.readOnly = true;
+    server.positionen = [rvAntrag({ status: "ANGENOMMEN" })];
+    await zeigeSeite();
+    expect(screen.getByRole("status").textContent).toBe(MELDUNGEN.ALLES_GEPRUEFT);
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  });
+
+  it("alles übermittelt (wartet auf die Personalabteilung): ohne Verstöße", async () => {
+    uhrStellen();
+    server.positionen = [rvAntrag(), titel({ status: "ANGENOMMEN" })];
+    await zeigeSeite();
+    expect(document.querySelector("[data-alles-uebermittelt]")).not.toBeNull();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
   });
 });

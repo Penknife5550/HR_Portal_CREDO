@@ -63,6 +63,11 @@
    eine späte Antwort der Liste überschreibt eine neuere; „Archiv anzeigen“ wirkt bei gewählter Kachel
    nicht (Darstellung). Danach U5c, U5d, U4 (darin: Archiv serverseitig filtern, tote
    `offboarding-dashboard-content.tsx`), Etappe 2 von S0.
+7. **U5c gebaut am 14.12.2026** im Zweig `ux-u5c` (Logbuch, 14.12.2026; Feinplan U5, Abschnitt 4.7):
+   Aufgabenseite der Abteilungen und Upload-Seite „Unterlagen nachreichen“ auf den Bausteinen, Bilder
+   unter `docs/module/ux-ui/screenshots/u5/`. Als Nächstes: Bilder ans Personalbüro, Pull Request,
+   Deploy erst nach dem Deploy des Listenfilters (Ablaufplan in PR #37), ohne Schemaänderung und ohne
+   Mailvorlage. Danach U5d, U4, Etappe 2 von S0.
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

@@ -40,6 +40,7 @@ import { TOAST_TOENE, type ToastTon } from "@/components/ui/toast";
 import { HINWEIS_TOENE, type HinweisTon } from "@/components/ui/hinweis";
 import { TEXTFELD_FARBEN } from "@/components/ui/textfeld";
 import { ZEILEN_HINWEIS_TOENE, type ZeilenHinweisTon } from "@/components/ui/zeilen-hinweis";
+import { HAKEN_FARBEN } from "@/components/abteilungsaufgaben/aufgaben-seite";
 
 /** Tokenname aus der ersten Klasse mit diesem Praefix (`bg-ok-soft` → `ok-soft`). */
 function farbeAus(
@@ -344,6 +345,32 @@ describe("Kopf des Portals", () => {
     const text = farbeAus(KOPF_FARBEN.zaehler, "text")!;
     const grund = farbeAus(KOPF_FARBEN.zaehler, "bg")!;
     expect(kontrast(token(text), token(grund))).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+});
+
+describe("Haken der Aufgabenseite (U5c): HAKEN_FARBEN", () => {
+  // Der Haken ist ein Bedienelement: Rand bzw. Flaeche und Symbol brauchen 3:1.
+  // Er steht in einer Zeile auf der Karte; die Karte liegt auf dem Seitengrund.
+  it("offen: der Rand hebt sich von Karte und Seitengrund ab", () => {
+    const rand = farbeAus(HAKEN_FARBEN.offen, "border")!;
+    for (const flaeche of FLAECHEN) expect(kontrast(token(rand), token(flaeche))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+  });
+
+  it("erledigt: die Flaeche hebt sich von der Karte ab, der Haken von der Flaeche", () => {
+    const grund = farbeAus(HAKEN_FARBEN.erledigt, "bg")!;
+    const symbol = farbeAus(HAKEN_FARBEN.erledigt, "text")!;
+    for (const flaeche of FLAECHEN) expect(kontrast(token(grund), token(flaeche))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+    expect(kontrast(token(symbol), token(grund))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+  });
+
+  it("entfällt: das Minus hebt sich von der getoenten Flaeche ab", () => {
+    const grund = farbeAus(HAKEN_FARBEN.entfaellt, "bg")!;
+    const symbol = farbeAus(HAKEN_FARBEN.entfaellt, "text")!;
+    for (const flaeche of FLAECHEN) expect(kontrastAuf(symbol, grund, flaeche)).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+  });
+
+  it("kein ink-3, kein Filter, keine Deckkraft", () => {
+    expect(Object.values(HAKEN_FARBEN).join(" ")).not.toMatch(/\bink-3\b|brightness|opacity|\/\d/);
   });
 });
 
