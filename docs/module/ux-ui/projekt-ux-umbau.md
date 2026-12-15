@@ -573,6 +573,12 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Zähler der Zeugnis-Bewertung (U5d.1) | U5-Feinplan 4.8: `Fortschritt` als Anzahl | Satz „n von m Kriterien bewertet“ mit Balken im Inhalt | `Fortschritt` kennt nur Schritte; ein Baustein für Anzahlen erst mit dem zweiten Aufrufer (U5d.4). |
 | Fußleiste `SchrittFuss` (U5d.1) | U5b: `sticky` am unteren Rand | dazu `scroll-padding-bottom` an der Wurzel, solange sie steht — damit auch in Fragebogen und Modalitäten | WCAG 2.4.11: Beim Tabben lagen Ankreuzfelder des Exit-Interviews unter der Leiste (Tastaturprobe); dieselbe Lücke hatte U5c am Balken der Upload-Seite geschlossen. |
 | Bewertungsskala (U5d.1) | `Segment`: Pfeiltasten rundum | an den Enden bleibt die Stufe | Eine Skala hat zwei Enden; von „6“ nach rechts auf „1“ zu springen hieße, die Note ins Gegenteil zu kehren. |
+| Sperrgrund in den Elternzeit-Anträgen (U5d.2) | U5-Feinplan 4.8: Wortlaut unverändert | neue Sätze „Noch offen: …“ unter „Weiter“ je Schritt (Feinplan 4.8, „Wie gebaut: U5d.2“) | Wie im Exit-Interview: `SchrittFuss` sperrt nie ohne sichtbaren Grund. |
+| Neuer Baustein `Feld` (U5d.2) | U5-Feinplan 4.8: „Datum und Auswahl ohne neuen Baustein, wie die Upload-Seite“ | `src/components/oeffentlich/feld.tsx` (Beschriftung, Pflichtstern, Fehler am Feld); das Feld selbst bleibt `FELD_KLASSE` | Drei Seiten mit zusammen 14 beschrifteten Feldern; einzeln gebaut hätte jede Seite Beschriftung, Stern und Fehlerverknüpfung selbst verdrahtet — genau das war im endgültigen Antrag schiefgegangen (Beschriftungen ohne Bezug). |
+| Knöpfe der Leitung (U5d.2) | alte Seite: Genehmigen grün, Ablehnen rot umrandet | `primary` und `secondary` | E1: Zustandsfarben nur für Zustände; eine Entscheidung ist keiner, und Rot läse sich als „gefährlich“. |
+| Mindestlänge der Ablehnung (U5d.2) | Wortlaut und Ort unverändert | derselbe Satz, aber am Feld (`aria-invalid`, angesagt) statt im Fehlerkasten | Der Satz betrifft genau ein Feld; der Fehlerkasten bleibt für Fehler der Schnittstelle. |
+| Hochrollen beim Schrittwechsel (U5d.2, Code-Review) | alte Elternzeit-Anträge: blieben an der Rollposition | rollen nach oben wie Fragebogen und Exit-Interview | Mit der klebenden Fußleiste drückt man „Weiter“, ohne ans Ende zu rollen; der neue Schritt begänne sonst außerhalb des Bildes. |
+| Fragennummer im Namen (U5d.1, Code-Review U5d.2) | Namen der Fragen = Fragetext | „Frage n: …“ für Screenreader (sichtbar unverändert) | Der Sperrgrund nennt offene Fragen nach Nummer; die Nummer im Kreis ist Zierde und wäre sonst nicht zu hören. |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2644,6 +2650,48 @@ am selben Tag entschieden.
    „Nicht-Pädagogisch“ — sie vergleicht mit einem Wert, den das Enum nicht kennt.
 
 Offen: Entscheidung zum Befund, PR nach dem Merge von PR #38, Bilder ans Personalbüro.
+
+### 15.12.2026 – U5d.2: Elternzeit (Antrag, endgültiger Antrag, Leitung)
+
+Auf `ux-u5d2` (von `ux-u5d1` `c9659ad`), Feinplan [u5-feinplan.md](u5-feinplan.md), Abschnitt 4.8
+(„Wie gebaut: U5d.2“). PR #38 (U5c) ist seit dem 15.12.2026 in `main`.
+
+1. **Tests vor dem Umbau:** `elternzeit-antrag-seite.test.tsx` (21), `elternzeit-antrag-endg-seite.test.tsx`
+   (16) und `elternzeit-leiter-seite.test.tsx` (12) beschreiben die alten Seiten — Laden und die vier
+   Zustände, jede Prüfung je Schritt, Höchstzahl der Abschnitte, Feriensperrfrist, Hochladen, Adresse,
+   Methode und Body jedes Aufrufs, Fehler — und laufen nach dem Umbau unverändert. Die Tests des
+   endgültigen Antrags finden die Felder auch ohne verknüpfte Beschriftung (alter Stand).
+2. **Bausteine:** neu `Feld` (`src/components/oeffentlich/feld.tsx`, Tests in `oeffentlich-rahmen.test.tsx`);
+   `DATEI_KNOPF` aus der Upload-Seite nach `src/components/oeffentlich/datei-knopf.ts`.
+3. **Vorläufiger Antrag:** `FormularRahmen`, `Fortschritt` (5 Schritte), Schrittkarte mit `h2`,
+   `SchrittFuss` mit Sperrgrund; Abschnitte als `fieldset`, Feriensperrfrist als `Hinweis` `wait`,
+   Einwilligung Wort für Wort.
+4. **Endgültiger Antrag:** dasselbe Muster (3 Schritte), Beschriftungen jetzt verknüpft, Dateiknopf mit
+   angesagtem Stand, Zusammenfassung mit Datum über `formatDatumDE`; Bestätigung und Einwilligung Wort für
+   Wort.
+5. **Leitung:** `Gruppe` für Zeiträume und Entscheidung, Daten über `formatDatumDE`, Anmerkung mit
+   Beschriftung, Mindestlänge am Feld, Knöpfe `primary`/`secondary` mit Ladezustand.
+6. **Prüfung:** neu axe über jeden Schritt samt Fehler (alle drei Seiten), Sperrgrund in Worten, benannte
+   Gruppen, Stand des Hochladens, Haupt- und Nebenknopf der Leitung. Sperrklinke: alle drei Dateien 0
+   (svg 106, datum 46). Im Browser (Entwicklungsserver, Testdaten): alle drei Seiten bis zum Absenden
+   in 1440 px, die Schnittstellen nahmen jeden Body an; Tastaturprobe in 375 und 1440 px: nichts unter
+   der Leiste, Fokus überall sichtbar — an den Datumsfeldern zeichnet Chrome den Ring am Kalendersymbol
+   selbst. Dabei gefunden und behoben: „Genehmigen“ hatte die Vorgabe `secondary` des `Button`.
+7. **Testdaten und Bilder:** `scripts/elternzeit-testdaten.js` (neu, drei Lagen `EZ-…-T01` bis `T03`);
+   19 Bilder `u5d2-…` in 375 und 1440 px unter `screenshots/u5/`.
+8. **Befund im Bestand** (Feinplan 4.8): Eine Anmerkung zur Genehmigung geht verloren.
+9. **Code-Review über `ux-u5d1` und `ux-u5d2`** (15 Befunde, einer davon vor dem Merge zu beheben):
+   Behoben sind Ziehen und Ablegen (neuer Baustein `DateiAblage`, auch auf der Upload-Seite — seit U5c
+   öffnete Chrome eine hineingezogene Datei im Tab), der vom klebenden Kopf verdeckte Fokus
+   (`scroll-padding-top` im `FormularRahmen`; im Browser vorher 3 von 20 Schritten verdeckt, danach
+   keiner), die hörbare Fragennummer im Exit-Interview, das Hochrollen der Elternzeit-Anträge, die
+   hängende Sternvorschau auf Touch-Geräten, die Sprache der Kommentare im Exit-Interview und das
+   Abräumen erzeugter Briefe im Testdaten-Skript. Im Browser geprüft: Ablage in 375 und 1440 px (Ring,
+   Hochladen), Umschalt+Tab auf Zeugnis-Bewertung und Exit-Interview, Hochrollen in 375 px.
+   Offen zur Entscheidung: Enter-Taste in den Formularen, sieben Befunde im Bestand (Feinplan 4.8).
+
+Offen: Entscheidung zum Befund und zu den Befunden des Code-Reviews, Rücksprache zu den Rechtstexten mit
+Ersatzschreibung, PR nach dem PR von `ux-u5d1`, Bilder ans Personalbüro.
 
 ## 8. Branches und Commits
 

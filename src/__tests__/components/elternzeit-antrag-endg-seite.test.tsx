@@ -19,10 +19,14 @@
  *     erst danach geht es weiter — ausser HR hat sie schon.
  *  4. Absenden: beide Bestaetigungen Pflicht, genau EIN POST mit dem Antrag.
  *  5. Fehler: Text des Servers bzw. feste Texte.
+ *  6. Nach dem Umbau (U5d.2): eine h1, Schritt als h2, Beschriftungen mit
+ *     ihren Feldern verknuepft, Sperrgrund in Worten, Stand des Hochladens
+ *     angesagt, Datum in deutscher Schreibweise, axe.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ElternzeitAntragEndgPage, { type ElternzeitAntragEndgData } from "@/app/elternzeit-antrag-endg/[token]/page";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -415,5 +419,117 @@ describe("Fehler", () => {
     await bestaetigen();
     await klick(knopf("Antrag absenden"));
     expect(screen.getByText("Verbindungsfehler beim Absenden")).toBeTruthy();
+  });
+});
+
+// =============================================
+// 6. Bausteine und Barrierefreiheit (U5d.2)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
+  const beschreibung = (el: Element) =>
+    (el.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ")
+      .trim();
+
+  it("eine h1, der Schritt als h2, Fortschritt in Worten", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "Angaben zum Kind" })).toBeTruthy();
+    expect(screen.getByText("Schritt 1 von 3 · Kind-Daten")).toBeTruthy();
+  });
+
+  it("rollt bei jedem Schrittwechsel nach oben", async () => {
+    await zeigeSeite();
+    (window.scrollTo as jest.Mock).mockClear();
+    await kindAusfuellen();
+    await klick(knopf("Weiter"));
+    expect((window.scrollTo as jest.Mock).mock.calls).toEqual([[{ top: 0, behavior: "smooth" }]]);
+  });
+
+  it("Beschriftungen sind mit ihren Feldern verknüpft und als Pflicht markiert", async () => {
+    await zeigeSeite();
+    expect(screen.getByRole("textbox", { name: "Vorname des Kindes" })).toHaveProperty("required", true);
+    expect(screen.getByRole("combobox", { name: "Geschlecht" })).toHaveProperty("required", true);
+    expect(screen.getByLabelText(/^Geburtsdatum/).getAttribute("type")).toBe("date");
+  });
+
+  it("nennt unter „Weiter“, was noch fehlt", async () => {
+    await zeigeSeite();
+    expect(beschreibung(knopf("Weiter"))).toBe("Noch offen: Vorname des Kindes, Geburtsdatum, Geschlecht");
+    await kindAusfuellen();
+    expect(knopf("Weiter").hasAttribute("aria-disabled")).toBe(false);
+    await klick(knopf("Weiter"));
+    expect(beschreibung(knopf("Weiter"))).toBe("Noch offen: Geburtsurkunde");
+    await hochladen();
+    await klick(knopf("Weiter"));
+    expect(beschreibung(knopf("Antrag absenden"))).toBe(
+      "Noch offen: Bestätigung der Angaben, Einwilligung zum Datenschutz",
+    );
+  });
+
+  it("der Knopf zum Hochladen ist das Label des Dateifelds; der Stand wird angesagt", async () => {
+    await zeigeSeite();
+    await kindAusfuellen();
+    await klick(knopf("Weiter"));
+    expect(screen.getByLabelText("Geburtsurkunde wählen")).toBe(dateiFeld());
+    const stand = screen.getByRole("status");
+    expect(stand.textContent).toBe("");
+    await hochladen();
+    expect(stand.textContent).toBe("Hochgeladen: urkunde.pdf");
+    expect(stand.querySelector("[data-ton]")?.getAttribute("data-ton")).toBe("ok");
+    expect(screen.getByLabelText("Andere Datei wählen")).toBe(dateiFeld());
+  });
+
+  it("eine hineingezogene Urkunde lädt genauso hoch wie die gewählte", async () => {
+    await zeigeSeite();
+    await kindAusfuellen();
+    await klick(knopf("Weiter"));
+    const ablage = document.querySelector("[data-datei-ablage]")!;
+    expect(ablage.contains(dateiFeld())).toBe(true);
+    await act(async () => {
+      const dataTransfer = { types: ["Files"], files: [URKUNDE()], dropEffect: "none" };
+      fireEvent.dragOver(ablage, { dataTransfer });
+      fireEvent.drop(ablage, { dataTransfer });
+    });
+    await ruhe();
+    expect(postAnfragen()).toHaveLength(1);
+    expect(postAnfragen()[0].url).toBe(`${BASIS}/upload`);
+    expect(postAnfragen()[0].datei?.name).toBe("urkunde.pdf");
+    expect(screen.getByRole("status").textContent).toBe("Hochgeladen: urkunde.pdf");
+  });
+
+  it("Geburtsdatum der Zusammenfassung in deutscher Schreibweise", async () => {
+    await bisZumAbschluss();
+    expect(screen.getByText("03.11.2026")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Zusammenfassung" })).toBeTruthy();
+  });
+
+  it("ein Fehler wird angesagt", async () => {
+    sonderfall = (a) => (a.url.endsWith("/upload") ? { status: 415, body: { error: "Dateityp nicht erlaubt" } } : undefined);
+    await zeigeSeite();
+    await kindAusfuellen();
+    await klick(knopf("Weiter"));
+    await hochladen();
+    expect(screen.getByRole("alert").textContent).toContain("Dateityp nicht erlaubt");
+  });
+
+  it("axe: Kind-Daten, Urkunde hochgeladen, Abschluss, Fehler", async () => {
+    sonderfall = (a) =>
+      a.method === "POST" && a.url === BASIS ? { status: 400, body: { error: "Geburtsurkunde fehlt" } } : undefined;
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await kindAusfuellen();
+    await klick(knopf("Weiter"));
+    await hochladen();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await klick(knopf("Weiter"));
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await bestaetigen();
+    await klick(knopf("Antrag absenden"));
+    expect(await axeVerstoesse(body)).toEqual([]);
   });
 });

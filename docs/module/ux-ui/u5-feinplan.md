@@ -429,6 +429,69 @@ Deploy entschieden (feste Anker wie immer). Vor dem ersten Deploy die Bilder ans
   `VERWALTUNG`, `SCHULLEITUNG`, `SONSTIGES`) — bei echten Daten steht dort immer „Nicht-Pädagogisch“.
   Das Portal nimmt `ZEUGNIS_JOB_GROUP_LABELS` (`src/lib/constants.ts`). Seit der ersten Fassung so.
 
+**Wie gebaut: U5d.2 (15.12.2026) — Abweichungen von oben.** Vorläufiger Antrag, endgültiger Antrag und
+Stellungnahme der Leitung im `FormularRahmen` (Kopf „Vorgang <Nummer>“ wie die Upload-Seite); die
+beiden Anträge mit `Fortschritt`, Schrittkarte (`h2` mit dem Namen des Schritts) und `SchrittFuss`.
+
+- **Neuer Baustein `Feld`** (`src/components/oeffentlich/feld.tsx`): Beschriftung mit `<label for>`,
+  Pflichtstern als Zierde, `required`, Fehler unter dem Feld (`aria-describedby`, `aria-invalid`,
+  angesagt). Für Datum, Auswahl und mehrzeiligen Text, die `Textfeld` nicht kennt — das Feld selbst
+  baut die Seite mit `FELD_KLASSE`. Er bleibt in `oeffentlich/`, bis ein Portal-Dialog ihn braucht.
+- **`DATEI_KNOPF` geteilt** (`src/components/oeffentlich/datei-knopf.ts`): Der Knopf „Datei wählen“ der
+  Upload-Seite (U5c) gilt jetzt auch für die Geburtsurkunde; die Upload-Seite importiert ihn von dort.
+- **Sperrgrund unter „Weiter“** (neue Sätze, wie im Exit-Interview): je Schritt „Noch offen: …“ mit
+  denselben Bedingungen wie vorher (`offenePunkte` neben `canProceed`/`canNext`) — etwa „PLZ (5 Ziffern)“,
+  „Zeitraum in Abschnitt 2 (Bis liegt vor Von)“, „Stunden/Woche in Abschnitt 1 (höchstens 32)“,
+  „Geburtsurkunde“, „Einwilligung zum Datenschutz“. Vorher war der Knopf nur grau.
+- **„Zurück“ im ersten Schritt ausgeblendet** statt grau (wie Fragebogen und Exit-Interview).
+- **Beschriftungen, die es vorher nicht gab:** „Begründung zur Feriensperrfrist“ und „Anmerkung“
+  (Leitung) hatten nur einen Platzhalter; im endgültigen Antrag waren die Beschriftungen nicht mit den
+  Feldern verknüpft (Screenreader hörten nur „Eingabe“). Abschnitte sind `fieldset` mit `legend`,
+  „Entfernen“ heißt für Screenreader „Abschnitt n entfernen“, die Auswahl Ja/Nein ist eine benannte
+  Gruppe.
+- **Geburtsurkunde:** Dateifeld unsichtbar, sein Label ist der Knopf („Geburtsurkunde wählen“ bzw.
+  „Andere Datei wählen“); der Stand („Wird hochgeladen...“, Pille „Hochgeladen: <Name>“ in `ok`) steht in
+  einem Bereich `role="status"` und wird angesagt. Annahme der Typen (`accept`) und Aufruf unverändert.
+- **Datum in deutscher Schreibweise:** Die Zusammenfassung des endgültigen Antrags zeigte das
+  Geburtsdatum roh („2026-11-03“), die Leitung ihre Zeiträume über `toLocaleDateString` — jetzt beide über
+  `formatDatumDE`.
+- **Leitung:** Zeiträume und Entscheidung als `Gruppe`; „Genehmigen“ `primary`, „Ablehnen“ `secondary`
+  (vorher grün und rot umrandet — eine Entscheidung ist kein Zustand, E1); der gewählte Knopf zeigt den
+  Ladezustand, der andere ist so lange gesperrt. Der Hinweis „Bitte mind. 10 Zeichen Begründung
+  angeben.“ steht am Feld statt im Fehlerkasten; Fehler der Schnittstelle bleiben ein angesagter
+  `Hinweis` `critical`.
+- **Feriensperrfrist** als `Hinweis` `wait` je Abschnitt (vorher gelber Kasten mit „⚠“).
+- **Rechtstexte unverändert** (Leitplanke): die beiden Einwilligungen zum Datenschutz und die
+  Bestätigung „Ich bestaetige, dass meine Angaben vollstaendig und wahrheitsgemaess sind.“ — mit ihren
+  Ersatzschreibungen, bis zur Rücksprache. Alle übrigen Texte mit Umlauten.
+- **Testdaten:** `scripts/elternzeit-testdaten.js` (neu) legt je Seite einen Vorgang an
+  (`EZ-<Jahr>-<Kuerzel>-T01` bis `T03`, Links nur auf der Konsole, wiederholbar — ein abgesendetes
+  Formular öffnet sich nach dem nächsten Lauf wieder). Die lokale Datenbank kennt keine Schulferien;
+  den Hinweis zur Feriensperrfrist prüfen deshalb nur die Komponententests.
+- **Befund (Bestand, nicht behoben):** Wer genehmigt, verliert eine eingetippte Anmerkung — die Seite
+  schickt `ablehnungGrund` nur beim Ablehnen, und die Schnittstelle kennt kein Feld für eine Anmerkung
+  zur Genehmigung. Der Platzhalter nennt die Anmerkung „optional“. Beheben hieße Schnittstelle und
+  Schema ändern (Fachlogik, nicht U5).
+- **Nach dem Code-Review (15.12.2026), behoben:** (1) Eine hineingezogene Datei kam nicht mehr an — das
+  unsichtbare Dateifeld ist kein Ablageziel, Chrome öffnete die Datei im Tab, die Seite war weg (auch
+  die Upload-Seite seit U5c). Neuer Baustein `DateiAblage` (`src/components/oeffentlich/datei-ablage.tsx`)
+  um den Knopf: nur gezogene Dateien, derselbe Weg wie die Auswahl, während des Hochladens abgefangen
+  ohne Annahme, Ring als Rückmeldung. (2) Der klebende Kopf (`kopfKlebt`: Fragebogen, Modalitäten,
+  Exit-Interview, Zeugnis-Bewertung) verdeckte beim Rückwärts-Tabben den Fokus — der Rahmen hält seine
+  Höhe jetzt per `scroll-padding-top` frei, wie die Fußleiste unten. (3) Exit-Interview: Die Nummer der
+  Frage ist hörbar („Frage 2: …“), weil der Sperrgrund offene Fragen nach Nummer nennt. (4) Beide
+  Elternzeit-Anträge rollen beim Schrittwechsel nach oben (wie Fragebogen und Exit-Interview). (5) Die
+  Sternvorschau endet mit jeder Wahl (Touch-Geräte kennen kein `mouseleave`). (6) Kommentare des
+  Exit-Interviews einheitlich deutsch. (7) `elternzeit-testdaten.js` löscht auch erzeugte Briefe der
+  Testvorgänge samt Dateien.
+- **Nach dem Code-Review, offen zur Entscheidung** (Bestand bzw. Ablauf, nicht behoben): Enter auf
+  einem Ankreuz-, Auswahl- oder Datumsfeld schaltet seit dem `<form>` den Schritt weiter, auf der
+  Einwilligung sendet es (wie im Fragebogen); Zeugnis-Bewertung reicht ein, auch wenn das letzte
+  Speichern noch läuft oder scheiterte; Exit-Interview geht nach gescheitertem Speichern weiter;
+  Berufsgruppe der Zeugnis-Bewertung zeigt immer „Nicht-Pädagogisch“; endgültiger Antrag lässt Absenden
+  während eines Ersatz-Uploads zu und dieselbe Datei nach einem Fehler nicht erneut wählen; nach
+  „Abschnitt entfernen“ geht der Fokus verloren; dazu der Befund oben.
+
 ## 5. Betroffene Dateien (U5a)
 
 - neu: `src/components/oeffentlich/formular-rahmen.tsx`, `link-zustand.tsx`, `fortschritt.tsx`;
@@ -509,3 +572,5 @@ es Rückfragen einordnen kann.
 | 14.12.2026 | **U5c gebaut** (Branch `ux-u5c`, Abschnitt 4.7, F5 und F6 entschieden): Aufgabenseite der Abteilungen und Upload-Seite „Unterlagen nachreichen“ im `FormularRahmen` aus den Bausteinen — `Gruppe`/`Zeile`, `Statuspille` (Töne `info`/`wait`/`critical`/`ok`/`neutral` nach Abschnitt 4.7), `Hinweis`, `ZeilenHinweis`, `Button`, `FELD_KLASSE`, `lucide-react`; Unterbausteine (Bemerkung, „Eilt“, „Entfällt“, Angaben, „Übergabe vermerken“, Rücknahme) mit umgebaut, „Eilt“ und „Entfällt“ damit auch im Reiter Checkliste. Fehler der Aufgabenseite bleiben bis zur nächsten Aktion (F5). Balken der Upload-Seite `sticky` statt `fixed`, mit `scroll-padding-bottom`; Kopf des Rahmens am Handy (Abweichungen in 4.7). Tests: axe über beide Arbeitsansichten, Töne je Stand, `HAKEN_FARBEN` im Kontrasttest, F5. Sperrklinke: beide Dateien auf 0 (hexKlasse 125, farbfunktionKlasse 0, palette 1188, svg 111). Testdaten Lage 12 (`onboarding-testdaten.js`), Bilder in 375/768/1440 px unter `screenshots/u5/` (`u5c-…`), Tastaturprobe im Browser. `npm run pruefen` grün (287 Suiten, 9058 Tests). |
 | 14.12.2026 | **Feinplan U5d** (Abschnitt 4.8): Inventur der zwölf übrigen Seiten (keine mit Komponententest, acht mit eigenem Kopf, Bewertungsknöpfe ohne Auswahl für Screenreader); F7–F9 entschieden; Zweig `ux-u5d1` auf `ux-u5c`. |
 | 14.12.2026 | **U5d.1 gebaut** (Zweig `ux-u5d1`): Exit-Interview und Zeugnis-Bewertung auf den Bausteinen, `Bewertungsskala`, Fehler bleibt stehen (F8), Skalen ohne Ampel (F9); Charakterisierungstests vor dem Umbau; Bilder `u5d1-…`. |
+| 15.12.2026 | **U5d.2 gebaut** (Zweig `ux-u5d2` auf `ux-u5d1`): Elternzeit — vorläufiger und endgültiger Antrag, Stellungnahme der Leitung — auf den Bausteinen, neuer Baustein `Feld`, `DATEI_KNOPF` geteilt, Sperrgrund unter „Weiter“, Datum über `formatDatumDE`; Charakterisierungstests vor dem Umbau; Testdaten `scripts/elternzeit-testdaten.js`; Bilder `u5d2-…`. |
+| 15.12.2026 | **U5d.2, Befunde aus dem Code-Review:** `DateiAblage` (Ziehen und Ablegen, auch Upload-Seite), `scroll-padding-top` des klebenden Kopfs, hörbare Fragennummer im Exit-Interview, Hochrollen der Elternzeit-Anträge, Sternvorschau, Testdaten-Skript. Offen zur Entscheidung: Enter-Taste in Formularen und sieben Befunde im Bestand (Abschnitt 4.8, „Wie gebaut: U5d.2“). |

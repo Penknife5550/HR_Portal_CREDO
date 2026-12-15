@@ -17,10 +17,15 @@
  *  2. Entscheidung: Genehmigen schickt KEINE Anmerkung mit (Bestand);
  *     Ablehnen verlangt mindestens zehn Zeichen und schickt sie mit.
  *  3. Fehler: Text des Servers bzw. feste Texte, die Seite bleibt.
+ *  4. Nach dem Umbau (U5d.2): Zeitraeume und Entscheidung als Gruppen, Daten
+ *     ueber formatDatumDE, Anmerkung beschriftet, Mindestlaenge am Feld,
+ *     Ladezustand am gewaehlten Knopf, axe.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import LeiterPage from "@/app/elternzeit-leiter/[token]/page";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { BUTTON_FARBEN } from "@/components/ui/button";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -275,5 +280,79 @@ describe("Fehler", () => {
     await klick(knopf("Genehmigen"));
     expect(postAnfragen()).toHaveLength(2);
     expect(screen.getByText("Genehmigung erfasst")).toBeTruthy();
+  });
+});
+
+// =============================================
+// 4. Bausteine und Barrierefreiheit (U5d.2)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
+  it("Zeiträume als Gruppe, Daten in deutscher Schreibweise", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const zeitraeume = screen.getByRole("region", { name: "Beantragte Zeiträume" });
+    expect(zeitraeume.textContent).toContain("01.03.2027 bis 31.08.2027");
+    expect(zeitraeume.textContent).toContain("01.01.2028 bis 29.02.2028");
+    expect(zeitraeume.textContent).toContain("(Übertragung 3.–8. Lj.)");
+    expect(screen.getByRole("region", { name: "Ihre Entscheidung" })).toBeTruthy();
+  });
+
+  it("Genehmigen ist der Hauptknopf, Ablehnen der zweite", async () => {
+    await zeigeSeite();
+    expect(knopf("Genehmigen").className).toContain(BUTTON_FARBEN.primary.ruhe.split(" ")[0]);
+    expect(knopf("Ablehnen").className).toContain(BUTTON_FARBEN.secondary.ruhe.split(" ")[0]);
+  });
+
+  it("die Anmerkung ist beschriftet; die Mindestlänge steht am Feld und wird angesagt", async () => {
+    await zeigeSeite();
+    const feld = screen.getByRole("textbox", { name: "Anmerkung" });
+    expect(feld.hasAttribute("aria-invalid")).toBe(false);
+    await klick(knopf("Ablehnen"));
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    const fehler = document.getElementById(feld.getAttribute("aria-describedby") ?? "");
+    expect(fehler?.textContent).toBe("Bitte mind. 10 Zeichen Begründung angeben.");
+    expect(fehler?.getAttribute("role")).toBe("alert");
+    // Kein Fehlerkasten dafuer.
+    expect(screen.queryByText("Das hat nicht geklappt")).toBeNull();
+  });
+
+  it("während des Absendens lädt der gewählte Knopf, der andere ist gesperrt", async () => {
+    let freigeben: (() => void) | undefined;
+    await zeigeSeite();
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          freigeben = () =>
+            resolve({ ok: true, status: 200, json: async () => ({ data: { success: true } }) } as unknown as Response);
+        }),
+    ) as unknown as typeof fetch;
+    await klick(knopf("Genehmigen"));
+    expect(knopf("Genehmigen").getAttribute("aria-disabled")).toBe("true");
+    expect(knopf("Ablehnen").getAttribute("aria-disabled")).toBe("true");
+    // Ein zweiter Klick schickt nichts.
+    await klick(knopf("Ablehnen"));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    await act(async () => freigeben?.());
+    await ruhe();
+    expect(screen.getByText("Genehmigung erfasst")).toBeTruthy();
+  });
+
+  it("ein Fehler des Servers wird angesagt", async () => {
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Bereits entschieden" } } : undefined);
+    await zeigeSeite();
+    await klick(knopf("Genehmigen"));
+    expect(screen.getByRole("alert").textContent).toContain("Bereits entschieden");
+  });
+
+  it("axe: Antrag, Mindestlänge, Fehler", async () => {
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await klick(knopf("Ablehnen"));
+    expect(await axeVerstoesse(body)).toEqual([]);
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Bereits entschieden" } } : undefined);
+    await klick(knopf("Genehmigen"));
+    expect(await axeVerstoesse(body)).toEqual([]);
   });
 });

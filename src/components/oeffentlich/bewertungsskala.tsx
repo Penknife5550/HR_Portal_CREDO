@@ -22,7 +22,10 @@
  *     nur durch Farbe. Keine Ampel: Gruen, Gelb und Rot sind Zustaende (E1),
  *     eine Note ist keiner.
  *   - Sterne sind bis zur Wahl gefuellt; beim Ueberfahren mit der Maus zeigt
- *     die Skala die Vorschau, gewaehlt wird erst mit dem Klick.
+ *     die Skala die Vorschau, gewaehlt wird erst mit dem Klick. Jede Wahl
+ *     (Klick, Tastatur) beendet die Vorschau: Auf Touch-Geraeten loest ein
+ *     Tippen `mouseenter` aus, aber nie `mouseleave` — sonst zeigten die
+ *     Sterne nach einer Wahl per Tastatur weiter den getippten Wert.
  *   - Zielgroesse 44 px; elf Stufen brechen am Handy um, statt zu rollen.
  *   - `SKALA_FARBEN` ist die EINE Quelle der Farbpaare; der Kontrasttest
  *     liest sie von hier.
@@ -75,6 +78,7 @@ export function Bewertungsskala({
 
   const waehle = (index: number) => {
     const ziel = Math.min(Math.max(index, 0), stufen.length - 1);
+    setVorschau(null);
     onWahl(stufen[ziel].wert);
     knoepfe.current[ziel]?.focus();
   };
@@ -120,7 +124,10 @@ export function Bewertungsskala({
             aria-checked={istGewaehlt}
             aria-label={stufe.name}
             tabIndex={index === halt ? 0 : -1}
-            onClick={() => onWahl(stufe.wert)}
+            onClick={() => {
+              setVorschau(null);
+              onWahl(stufe.wert);
+            }}
             onKeyDown={(e) => taste(e, index)}
             onMouseEnter={art === "stern" ? () => setVorschau(stufe.wert) : undefined}
             className={cn(

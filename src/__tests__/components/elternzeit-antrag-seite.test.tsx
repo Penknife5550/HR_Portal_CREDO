@@ -21,10 +21,14 @@
  *  3. Absenden: genau EIN POST mit dem ganzen Antrag; danach „Antrag
  *     eingereicht".
  *  4. Fehler: Text des Servers bzw. feste Texte, der Antrag bleibt stehen.
+ *  5. Nach dem Umbau (U5d.2): eine h1, Schritt als h2, Sperrgrund unter
+ *     „Weiter" in Worten, Felder mit Beschriftung und Pflicht, Abschnitte als
+ *     benannte Gruppen, Fehler angesagt, axe.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ElternzeitAntragPage, { type ElternzeitAntragData } from "@/app/elternzeit-antrag/[token]/page";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -484,5 +488,132 @@ describe("Fehler", () => {
     await klick(knopf("Antrag absenden"));
     expect(postAnfragen()).toHaveLength(2);
     expect(screen.getByText("Antrag eingereicht")).toBeTruthy();
+  });
+});
+
+// =============================================
+// 5. Bausteine und Barrierefreiheit (U5d.2)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
+  const weiterKnopf = () => knopf("Weiter");
+  /** Text der Beschreibung (`aria-describedby`) eines Elements. */
+  const beschreibung = (el: Element) =>
+    (el.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ")
+      .trim();
+
+  it("eine h1; der Schritt ist die h2; Fortschritt in Worten", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 2, name: "Persönliche Daten" })).toBeTruthy();
+    expect(screen.getByText("Schritt 1 von 5 · Persönliche Daten")).toBeTruthy();
+    await bisSchritt3();
+    expect(screen.getByRole("heading", { level: 2, name: "Elternzeit-Zeiträume" })).toBeTruthy();
+  });
+
+  it("rollt bei jedem Schrittwechsel nach oben", async () => {
+    await zeigeSeite();
+    (window.scrollTo as jest.Mock).mockClear();
+    await bisSchritt3();
+    expect((window.scrollTo as jest.Mock).mock.calls).toEqual([
+      [{ top: 0, behavior: "smooth" }],
+      [{ top: 0, behavior: "smooth" }],
+    ]);
+  });
+
+  it("Pflichtfelder sind beschriftet und als Pflicht markiert; „Zurück“ erst ab Schritt 2", async () => {
+    await zeigeSeite();
+    // Der Stern ist Zierde (aria-hidden) und gehoert nicht zum Namen.
+    expect(screen.getByRole("textbox", { name: "Straße + Hausnummer" })).toHaveProperty("required", true);
+    expect(screen.getByRole("textbox", { name: "PLZ" })).toHaveProperty("required", true);
+    expect(screen.getByRole("textbox", { name: "Schulnummer (optional)" })).toHaveProperty("required", false);
+    expect(screen.queryByRole("button", { name: "Zurück" })).toBeNull();
+  });
+
+  it("nennt unter „Weiter“, was noch fehlt", async () => {
+    await zeigeSeite();
+    expect(weiterKnopf().getAttribute("aria-disabled")).toBe("true");
+    expect(beschreibung(weiterKnopf())).toBe(
+      "Noch offen: Straße + Hausnummer, PLZ (5 Ziffern), Ort, Dienst-/Tarifbezeichnung",
+    );
+    await schritt1Ausfuellen();
+    expect(weiterKnopf().hasAttribute("aria-disabled")).toBe(false);
+    await weiter();
+    expect(screen.getByText("Noch offen: Erklärung zur Betreuungsabsicht (mind. 10 Zeichen)")).toBeTruthy();
+    await schritt2Ausfuellen();
+    await weiter();
+    expect(screen.getByText("Noch offen: Zeitraum in Abschnitt 1")).toBeTruthy();
+    await abschnittAusfuellen(0, "2027-03-01", "2027-02-01");
+    expect(screen.getByText("Noch offen: Zeitraum in Abschnitt 1 (Bis liegt vor Von)")).toBeTruthy();
+    await abschnittAusfuellen(0, "2027-03-01", "2027-05-31");
+    await weiter();
+    await klick(screen.getByRole("checkbox", { name: "Teilzeit während dieses Abschnitts gewünscht" }));
+    expect(screen.getByText("Noch offen: Stunden/Woche in Abschnitt 1 (höchstens 32)")).toBeTruthy();
+    await tippe(screen.getByRole("spinbutton", { name: "Stunden/Woche (max. 32)" }), "20");
+    await weiter();
+    expect(screen.getByText("Noch offen: Einwilligung zum Datenschutz")).toBeTruthy();
+  });
+
+  it("Abschnitte sind benannte Gruppen; „Entfernen“ nennt den Abschnitt", async () => {
+    await zeigeSeite();
+    await bisSchritt3();
+    await klick(knopf("Weiteren Abschnitt hinzufügen (max. 3)"));
+    const zweiter = screen.getByRole("group", { name: "Abschnitt 2" });
+    expect(zweiter.querySelectorAll('input[type="date"]')).toHaveLength(2);
+    expect(knopf("Abschnitt 2 entfernen")).toBeTruthy();
+  });
+
+  it("Auswahl der Betreuung ist eine Gruppe mit gemeinsamem Namen", async () => {
+    await zeigeSeite();
+    await schritt1Ausfuellen();
+    await weiter();
+    const gruppe = screen.getByRole("group", { name: "Nimmt der/die andere Elternteil gleichzeitig Elternzeit?" });
+    const knoepfe = gruppe.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(knoepfe).toHaveLength(2);
+    expect(knoepfe[0].name).toBe(knoepfe[1].name);
+  });
+
+  it("Feriensperrfrist als Hinweis „wait“; Begründung mit Beschriftung", async () => {
+    geladen = daten({ ferienBegruendungPflicht: true });
+    await zeigeSeite();
+    await bisSchritt3();
+    await abschnittAusfuellen(0, "2027-03-01", "2027-08-31");
+    const hinweis = screen.getByRole("region", { name: "Feriensperrfrist-Hinweis" });
+    expect(hinweis.getAttribute("data-ton")).toBe("wait");
+    expect(screen.getByRole("textbox", { name: "Begründung zur Feriensperrfrist" })).toBeTruthy();
+  });
+
+  it("ein Fehler des Servers wird angesagt", async () => {
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Zeitraum überschneidet sich" } } : undefined);
+    await zeigeSeite();
+    await bisSchritt3();
+    await abschnittAusfuellen(0, "2027-03-01", "2027-05-31");
+    await weiter();
+    await weiter();
+    await klick(screen.getByRole("checkbox", { name: /Ich willige/ }));
+    await klick(knopf("Antrag absenden"));
+    expect(screen.getByRole("alert").textContent).toContain("Zeitraum überschneidet sich");
+  });
+
+  it("axe: Schritt 1, Zeiträume mit Hinweis, Abschluss, Fehler", async () => {
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Zeitraum überschneidet sich" } } : undefined);
+    geladen = daten({ ferienBegruendungPflicht: true });
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await bisSchritt3();
+    await abschnittAusfuellen(0, "2027-03-01", "2027-08-31");
+    await klick(knopf("Weiteren Abschnitt hinzufügen (max. 3)"));
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await abschnittAusfuellen(1, "2028-01-01", "2028-02-01");
+    await weiter();
+    await weiter();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await klick(screen.getByRole("checkbox", { name: /Ich willige/ }));
+    await klick(knopf("Antrag absenden"));
+    expect(await axeVerstoesse(body)).toEqual([]);
   });
 });

@@ -66,9 +66,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Plus, X } from "lucide-react";
+import { DateiAblage } from "@/components/oeffentlich/datei-ablage";
+import { DATEI_KNOPF } from "@/components/oeffentlich/datei-knopf";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
-import { BUTTON_FARBEN, Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Gruppe } from "@/components/ui/gruppe";
 import { Hinweis } from "@/components/ui/hinweis";
 import { Leerzustand } from "@/components/ui/leerzustand";
@@ -438,19 +440,6 @@ export const UNTERLAGE_STAND_TON: Readonly<Record<PersonenStand, StatusTon>> = {
 /** Abstand ueber dem Balken, den `scroll-padding-bottom` zusaetzlich freihaelt. */
 const BALKEN_LUFT = 8;
 
-/**
- * Das Dateifeld ist unsichtbar, sein Label ist der Knopf — gezeichnet wie ein
- * `Button` `secondary` (dieselben Farben aus `BUTTON_FARBEN`), dazu 44 px
- * Tippflaeche und der Fokusring des Feldes.
- */
-const DATEI_KNOPF = cn(
-  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-center text-sm font-semibold transition-colors sm:w-auto",
-  BUTTON_FARBEN.secondary.ruhe,
-  BUTTON_FARBEN.secondary.hover,
-  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action",
-  "peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
-);
-
 /** Ids der Kachel — die Fokusfuehrung nach „Entfernen" und Übermitteln greift darauf zu. */
 const kachelIds = (positionId: string) => ({
   titel: `unterlage-${positionId}`,
@@ -610,7 +599,7 @@ function PositionKachel({
           seines Knopfs — rollt der Browser es in den Fokus, landet der ganze
           Knopf ueber dem klebenden Balken (scroll-padding-bottom der Seite). */}
       {offen && platzFrei && (
-        <div className="relative mt-3">
+        <DateiAblage gesperrt={beschaeftigt} onDateien={onDateien} className="relative mt-3 rounded-lg">
           <input
             id={ids.dateiFeld}
             type="file"
@@ -628,7 +617,7 @@ function PositionKachel({
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="wrap-break-word">{dateiFeldLabel(position.bezeichnung)}</span>
           </label>
-        </div>
+        </DateiAblage>
       )}
 
       {fehler.length > 0 && (
