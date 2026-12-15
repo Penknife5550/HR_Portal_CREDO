@@ -22,11 +22,17 @@
  *  3. Zwischenspeichern: PUT mit derselben Nutzlast wie das Absenden.
  *  4. Absenden: Pruefungen in fester Reihenfolge, Rueckfrage, POST, Fehler
  *     im Dialog.
+ *  5. Nach dem Umbau (U5d.3): Entscheidung und Vorstand-Frage als
+ *     Auswahlgruppen, Felder beschriftet mit Pflicht nach der Konfiguration,
+ *     Datum ueber formatDatumDE, Meldungen angesagt, axe.
  */
+import "@testing-library/jest-dom";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import VertragFormularPage from "@/app/vertrag-formular/[token]/page";
 import { getDefaultContractEndFieldConfig, type ContractEndFieldConfig } from "@/lib/contract-end-fields";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { BUTTON_FARBEN } from "@/components/ui/button";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -674,4 +680,119 @@ describe("Absenden", () => {
     await klick(knopf("Verbindlich absenden"));
     expect(screen.queryByText(/Bitte beantworten Sie die Frage zur Abstimmung/)).toBeNull();
   });
+});
+
+// =============================================
+// 5. Bausteine und Barrierefreiheit (U5d.3)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
+  const ALLE_SICHTBAR = konfig({
+    tageProWoche: { visible: true },
+    verguetungsmodell: { visible: true },
+    probezeit: { visible: true },
+    probezeitMonate: { visible: true },
+  });
+
+  it("eine Überschrift, Datum in deutscher Schreibweise", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Weiterbeschäftigung nach dem Vertragsende");
+    expect(document.body.textContent).toContain("Bisheriges Vertragsende: 31.07.2027.");
+  });
+
+  it("Entscheidung als benannte Auswahlgruppe; die Auswahl ist hörbar", async () => {
+    await zeigeSeite();
+    const gruppe = screen.getByRole("group", { name: "Ihre Entscheidung" });
+    const ja = within(gruppe).getByRole("radio", { name: "Ja, weiterbeschäftigen" });
+    const nein = within(gruppe).getByRole("radio", { name: "Nein, nicht weiterbeschäftigen" });
+    expect(ja).toHaveAccessibleDescription("Neue Vertragsdaten erfassen.");
+    expect(nein).toHaveAccessibleDescription("Das Arbeitsverhältnis endet mit dem Vertragsende.");
+    expect((ja as HTMLInputElement).checked).toBe(false);
+    await klick(ja);
+    expect((ja as HTMLInputElement).checked).toBe(true);
+    expect((nein as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("Vorstand-Frage als Auswahlgruppe; Pflichtfelder nach der Konfiguration", async () => {
+    await zeigeSeite();
+    await waehle(UEBERNAHME);
+    const frage = screen.getByRole("group", { name: "Wurde das mit dem Vorstand/Geschäftsführung abgestimmt?" });
+    expect(within(frage).getAllByRole("radio").map((r) => r.getAttribute("name"))).toEqual(["vorstandAbgestimmt", "vorstandAbgestimmt"]);
+    expect(screen.getByLabelText(/^Neuer Vertragsbeginn/)).toBeRequired();
+    expect(screen.getByLabelText(/^Wochenstunden/)).toBeRequired();
+    expect(screen.getByLabelText(/^Entgeltgruppe/)).not.toBeRequired();
+    expect(screen.getByRole("checkbox", { name: "Befristeter Vertrag" })).toBeTruthy();
+    await klick(within(frage).getByRole("radio", { name: "Ja" }));
+    expect(screen.getByLabelText(/^Abgestimmt mit \(Name\/Funktion\), am \(Datum\)/)).toBeRequired();
+  });
+
+  it("Nicht-Übernahme: Begründung Pflicht, die Hilfe beschreibt sie", async () => {
+    await zeigeSeite();
+    await waehle(KEINE);
+    const begruendung = screen.getByRole("textbox", { name: "Begründung der Nicht-Weiterbeschäftigung" });
+    expect(begruendung).toBeRequired();
+    expect(begruendung).toHaveAccessibleDescription("Diese Begründung sieht nur die Personalabteilung.");
+    expect(knopf(/Nicht-Übernahme melden/).className).toContain(BUTTON_FARBEN.primary.ruhe.split(" ")[0]);
+  });
+
+  it("zu lange Stellenbezeichnung: das Feld ist ungültig und nennt den Zähler", async () => {
+    geladen = seite({ renewalData: { stellenbeschreibung: "x".repeat(250) } });
+    await zeigeSeite();
+    await waehle(UEBERNAHME);
+    const feld = screen.getByRole("textbox", { name: "Stellenbezeichnung" });
+    expect(feld.getAttribute("aria-invalid")).toBe("true");
+    expect(feld).toHaveAccessibleDescription("250 / 200 Zeichen – bitte kürzen Sie die Angabe.");
+  });
+
+  it("Fehler angesagt über den Knöpfen; „Zwischengespeichert.“ als Statusmeldung", async () => {
+    await zeigeSeite();
+    await waehle(UEBERNAHME);
+    await klick(knopf("Verbindlich absenden"));
+    const meldung = screen.getByRole("alert");
+    expect(meldung.textContent).toContain("Bitte beantworten Sie die Frage zur Abstimmung mit Vorstand/Geschäftsführung.");
+    expect(knopf("Zwischenspeichern").className).toContain(BUTTON_FARBEN.secondary.ruhe.split(" ")[0]);
+    await klick(knopf("Zwischenspeichern"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Zwischengespeichert.");
+  });
+
+  it("während des Zwischenspeicherns lädt der Knopf, Absenden ist gesperrt", async () => {
+    let freigeben: (() => void) | undefined;
+    await zeigeSeite();
+    await waehle(UEBERNAHME);
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          freigeben = () => resolve({ ok: true, status: 200, json: async () => ({ success: true }) } as unknown as Response);
+        }),
+    ) as unknown as typeof fetch;
+    await klick(knopf("Zwischenspeichern"));
+    expect(knopf(/Speichern…/).getAttribute("aria-disabled")).toBe("true");
+    expect(knopf("Verbindlich absenden").getAttribute("aria-disabled")).toBe("true");
+    await klick(knopf("Verbindlich absenden"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await act(async () => freigeben?.());
+    await ruhe();
+    expect(screen.getByRole("status").textContent).toBe("Zwischengespeichert.");
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Entscheidung offen, Übernahme mit allen Feldern, Nicht-Übernahme, Meldungen", async () => {
+    geladen = seite({ fieldConfig: ALLE_SICHTBAR });
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await waehle(UEBERNAHME);
+    await klick(feldZu("Befristeter Vertrag"));
+    await klick(feldZu("Probezeit"));
+    await vorstand("Ja");
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await vorstand("Nein");
+    await klick(knopf("Zwischenspeichern"));
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await waehle(KEINE);
+    await klick(knopf(/Nicht-Übernahme melden/));
+    expect(await axeVerstoesse(body)).toEqual([]);
+  }, 30_000);
 });

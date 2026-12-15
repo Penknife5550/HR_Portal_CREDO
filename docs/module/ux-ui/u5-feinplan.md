@@ -492,6 +492,58 @@ beiden Anträge mit `Fortschritt`, Schrittkarte (`h2` mit dem Namen des Schritts
   während eines Ersatz-Uploads zu und dieselbe Datei nach einem Fehler nicht erneut wählen; nach
   „Abschnitt entfernen“ geht der Fokus verloren; dazu der Befund oben.
 
+**Wie gebaut: U5d.3 (15.12.2026) — Abweichungen von oben.** BEM-Einwilligung, Kontoeinrichtung und
+Vertragsformular. Alle drei standen schon im `FormularRahmen` (U5a); umgebaut ist das Innenleben.
+
+- **`Feld` mit Hilfe:** neue Eigenschaft `hilfe` — ein Satz zwischen Beschriftung und Feld, in
+  `aria-describedby` vor dem Fehler (dieselbe Regel wie `Textfeld`). Damit stehen drei Hinweise jetzt
+  ÜBER statt unter dem Feld: Ansprechperson (BEM), Passwortregeln (Konto), „Diese Begründung sieht nur
+  die Personalabteilung.“ (Vertrag); Wortlaut unverändert. Im BEM stand der Hinweis vorher im Label und
+  war damit Teil des Feldnamens.
+- **`auswahlZeile` geteilt** (`src/components/oeffentlich/auswahl-zeile.ts`): die Klassen einer
+  wählbaren Zeile (Ring, gewählt in `action-soft`, mindestens 44 px) aus dem Exit-Interview; das
+  Vertragsformular nutzt sie für die Entscheidung, das Exit-Interview importiert sie von dort.
+- **Fehler am Feld** statt im Kasten: fehlender Name (BEM), Länge und Zeichenarten am Feld „Passwort“,
+  Abweichung am Feld „Passwort wiederholen“ (Konto), zu lange Stellenbezeichnung (Vertrag). Fehler der
+  Schnittstelle und die Pflichtfeld-Prüfung des Vertrags bleiben ein angesagter `Hinweis` `critical`
+  („Das hat nicht geklappt“). Wortlaut unverändert; jeder Satz steht wie vorher bis zum nächsten
+  Absenden.
+- **Pflichtstern** am Namen (BEM) und an der Begründung der Nicht-Weiterbeschäftigung (Vertrag) — beide
+  verlangte die Seite schon, sichtbar war es nicht; im Konto an beiden Passwortfeldern.
+- **BEM:** Das Feld zum Wunsch nach einer Vertrauensperson hat eine Beschriftung („Wunsch zur
+  Vertrauensperson“, vorher nur der Platzhalter); `autoComplete="name"` am Namen; der Hinweis auf die
+  weiteren Formulare als `ZeilenHinweis` `info`; der Datenschutzhinweis ist ein Bereich mit `h2`
+  (Wortlaut unverändert). Der gewählte Knopf zeigt den Ladezustand, der andere ist so lange gesperrt
+  (vorher beide nur gesperrt). Die Knöpfe teilen sich die Breite erst ab 640 px (`sm:flex-1`) —
+  mit `flex-1` drückte die Spalte auf dem Handy den `Button` (feste Höhe) flach (Browserprobe).
+  Einwilligungstext und Datenschutzhinweis Wort für Wort.
+- **Konto:** Die Beschriftungen waren nicht mit den Feldern verknüpft; jetzt `Feld` mit `<label for>`.
+  „Passwort einrichten“ `primary` statt Blau der CREDO-Linie, Fehlerkasten statt Rot der Linie ein
+  `Hinweis`; Formular mit `noValidate` (die Prüfung macht die Seite, nicht der Browser).
+- **Vertrag:** neue `h1` „Weiterbeschäftigung nach dem Vertragsende“ — vorher hatte der Inhalt keine
+  Überschrift (der Kopf trägt weiter „Vertragsdaten erfassen“). Die Entscheidung ist eine Gruppe „Ihre
+  Entscheidung“ aus zwei Auswahlknöpfen; vorher zwei Knöpfe ohne Zustand, ein Screenreader hörte nicht,
+  was gewählt war. „✓“/„✕“ und Grün/Rot entfallen (E1). Die Frage nach der Abstimmung mit
+  Vorstand/Geschäftsführung ist eine Gruppe mit `legend` und Auswahlknöpfen Ja/Nein (vorher Knöpfe) in
+  neutralem Rahmen statt Gelb der Linie; der Hinweis bei „Nein“ als `ZeilenHinweis` `wait` statt roter
+  Schrift, ebenso der Probezeit-Hinweis (vorher `amber-700`). Meldungen stehen über den Knöpfen statt
+  über der Entscheidung — dort, wo man klickt: Fehler als `Hinweis` `critical`, „Zwischengespeichert.“
+  als Statusmeldung mit Haken (`role="status"`). „Zwischenspeichern“ `secondary`, „Verbindlich
+  absenden“ bzw. „Nicht-Übernahme melden“ `primary` statt Grün bzw. Rot; der gedrückte Knopf zeigt den
+  Ladezustand. Das Vertragsende über `formatDatumDE` (vorher `toLocaleDateString`). Aufrufe, Body,
+  Entprellung, Bestätigungsdialog und Feldkonfiguration je Mandant unverändert.
+- **Tests:** `bem-einwilligung-seite.test.tsx` (19), `konto-einrichten-seite.test.tsx` (19) und
+  `vertrag-formular-seite.test.tsx` (29) beschreiben die alten Seiten und laufen nach dem Umbau
+  unverändert — nur die Prüfung des Pflichtsterns an der Vorstandsfrage ist jetzt unabhängig vom Markup
+  (gegen den alten Code nachgeprüft). Dazu je ein Abschnitt „Bausteine und Barrierefreiheit (U5d.3)“
+  mit axe über alle Zustände.
+- **Testdaten:** `scripts/bem-testdaten.js` (neu) legt zwei BEM-Fälle an (`BEM-<Jahr>-<Kuerzel>-T01`
+  Einwilligung zur Durchführung mit zwei Ansprechpersonen, `T02` Datenschutz) und ein Konto einer
+  externen BEM-Beauftragten, das jeder Lauf zurücksetzt statt löscht (an ihm hängen nach dem Einlösen
+  Protokolleinträge). Das Vertragsformular nutzt Lage `T02` aus `vertragsende-testdaten.js`.
+- **Tastaturprobe:** Am Datumsfeld zählt Chrome das Kalendersymbol als eigenen Tab-Halt und zeichnet
+  den Ring dort selbst (wie in U5d.2) — die Probe meldet ihn als „ohne Ring“, im Bild ist er da.
+
 ## 5. Betroffene Dateien (U5a)
 
 - neu: `src/components/oeffentlich/formular-rahmen.tsx`, `link-zustand.tsx`, `fortschritt.tsx`;
@@ -574,3 +626,4 @@ es Rückfragen einordnen kann.
 | 14.12.2026 | **U5d.1 gebaut** (Zweig `ux-u5d1`): Exit-Interview und Zeugnis-Bewertung auf den Bausteinen, `Bewertungsskala`, Fehler bleibt stehen (F8), Skalen ohne Ampel (F9); Charakterisierungstests vor dem Umbau; Bilder `u5d1-…`. |
 | 15.12.2026 | **U5d.2 gebaut** (Zweig `ux-u5d2` auf `ux-u5d1`): Elternzeit — vorläufiger und endgültiger Antrag, Stellungnahme der Leitung — auf den Bausteinen, neuer Baustein `Feld`, `DATEI_KNOPF` geteilt, Sperrgrund unter „Weiter“, Datum über `formatDatumDE`; Charakterisierungstests vor dem Umbau; Testdaten `scripts/elternzeit-testdaten.js`; Bilder `u5d2-…`. |
 | 15.12.2026 | **U5d.2, Befunde aus dem Code-Review:** `DateiAblage` (Ziehen und Ablegen, auch Upload-Seite), `scroll-padding-top` des klebenden Kopfs, hörbare Fragennummer im Exit-Interview, Hochrollen der Elternzeit-Anträge, Sternvorschau, Testdaten-Skript. Offen zur Entscheidung: Enter-Taste in Formularen und sieben Befunde im Bestand (Abschnitt 4.8, „Wie gebaut: U5d.2“). |
+| 15.12.2026 | **U5d.3 gebaut** (Zweig `ux-u5d3` auf `ux-u5d2`): BEM-Einwilligung, Kontoeinrichtung und Vertragsformular auf den Bausteinen, `Feld` mit `hilfe`, `auswahlZeile` geteilt, Fehler am Feld, Entscheidung des Vertrags als Auswahlgruppe; Charakterisierungstests vor dem Umbau; Testdaten `scripts/bem-testdaten.js`; Bilder `u5d3-…`. |

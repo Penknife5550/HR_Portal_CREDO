@@ -17,10 +17,16 @@
  *     dieser Reihenfolge, ohne Aufruf.
  *  3. Absenden: POST mit Token und Passwort; Fertig mit „Zur Anmeldung";
  *     Fehler bleiben auf der Seite.
+ *  4. Nach dem Umbau (U5d.3): Felder beschriftet und Pflicht, Regel als Hilfe,
+ *     Hinweise der Pruefung am betroffenen Feld, Fehler der Schnittstelle
+ *     angesagt, Knopf aus dem Baustein, axe.
  */
+import "@testing-library/jest-dom";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SetupContent } from "@/app/konto-einrichten/[token]/setup-content";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { BUTTON_FARBEN } from "@/components/ui/button";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -292,4 +298,85 @@ describe("Absenden", () => {
     await ruhe();
     expect(screen.getByText("Ihr Passwort wurde gesetzt")).toBeTruthy();
   });
+});
+
+// =============================================
+// 4. Bausteine und Barrierefreiheit (U5d.3)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
+  // Der Pflichtstern gehoert zur Beschriftung, nicht zum Namen des Felds.
+  const feld1 = () => screen.getByLabelText(/^Passwort\s*\*?$/);
+  const feld2 = () => screen.getByLabelText(/^Passwort wiederholen\s*\*?$/);
+
+  it("beide Felder beschriftet und Pflicht; die Regel beschreibt das erste", async () => {
+    await zeigeSeite();
+    expect(feld1()).toBe(passwortFelder()[0]);
+    expect(feld2()).toBe(passwortFelder()[1]);
+    expect(feld1()).toBeRequired();
+    expect(feld2()).toBeRequired();
+    expect(feld1()).toHaveAccessibleDescription("Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben und einer Ziffer.");
+    expect(einrichten().className).toContain(BUTTON_FARBEN.primary.ruhe.split(" ")[0]);
+  });
+
+  it("Hinweise der Prüfung am betroffenen Feld, angesagt", async () => {
+    await zeigeSeite();
+    await gibEin("Kurz2026", "Kurz2026");
+    await klick(einrichten());
+    expect(feld1().getAttribute("aria-invalid")).toBe("true");
+    expect(feld1()).toHaveAccessibleDescription(
+      "Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben und einer Ziffer. Das Passwort muss mindestens 12 Zeichen lang sein.",
+    );
+    expect(screen.getByRole("alert").textContent).toBe("Das Passwort muss mindestens 12 Zeichen lang sein.");
+    await gibEin(GUT, `${GUT}x`);
+    await klick(einrichten());
+    expect(feld1().hasAttribute("aria-invalid")).toBe(false);
+    expect(feld2().getAttribute("aria-invalid")).toBe("true");
+    expect(feld2()).toHaveAccessibleDescription("Die Passwörter stimmen nicht überein.");
+  });
+
+  it("ein Fehler der Schnittstelle wird angesagt", async () => {
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Link ungültig oder abgelaufen." } } : undefined);
+    await zeigeSeite();
+    await gibEin(GUT, GUT);
+    await klick(einrichten());
+    const meldung = screen.getByRole("alert");
+    expect(meldung.textContent).toContain("Das hat nicht geklappt");
+    expect(meldung.textContent).toContain("Link ungültig oder abgelaufen.");
+  });
+
+  it("während des Speicherns löst auch Enter kein zweites Absenden aus", async () => {
+    let freigeben: (() => void) | undefined;
+    await zeigeSeite();
+    await gibEin(GUT, GUT);
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          freigeben = () => resolve({ ok: true, status: 200, json: async () => ({ success: true }) } as unknown as Response);
+        }),
+    ) as unknown as typeof fetch;
+    await klick(einrichten());
+    const laeuft = screen.getByRole("button", { name: /Wird gespeichert/ });
+    expect(laeuft.getAttribute("aria-disabled")).toBe("true");
+    // Enter im Feld: der Browser klickt den Absendeknopf — der ist gesperrt.
+    await klick(laeuft);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    await act(async () => freigeben?.());
+    await ruhe();
+    expect(screen.getByText("Ihr Passwort wurde gesetzt")).toBeTruthy();
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Formular, Hinweis am Feld, Fehler", async () => {
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await gibEin("Kurz2026", "anders");
+    await klick(einrichten());
+    expect(await axeVerstoesse(body)).toEqual([]);
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Link ungültig oder abgelaufen." } } : undefined);
+    await gibEin(GUT, GUT);
+    await klick(einrichten());
+    expect(await axeVerstoesse(body)).toEqual([]);
+  }, 30_000);
 });

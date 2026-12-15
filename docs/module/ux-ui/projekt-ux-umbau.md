@@ -579,6 +579,11 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Mindestlänge der Ablehnung (U5d.2) | Wortlaut und Ort unverändert | derselbe Satz, aber am Feld (`aria-invalid`, angesagt) statt im Fehlerkasten | Der Satz betrifft genau ein Feld; der Fehlerkasten bleibt für Fehler der Schnittstelle. |
 | Hochrollen beim Schrittwechsel (U5d.2, Code-Review) | alte Elternzeit-Anträge: blieben an der Rollposition | rollen nach oben wie Fragebogen und Exit-Interview | Mit der klebenden Fußleiste drückt man „Weiter“, ohne ans Ende zu rollen; der neue Schritt begänne sonst außerhalb des Bildes. |
 | Fragennummer im Namen (U5d.1, Code-Review U5d.2) | Namen der Fragen = Fragetext | „Frage n: …“ für Screenreader (sichtbar unverändert) | Der Sperrgrund nennt offene Fragen nach Nummer; die Nummer im Kreis ist Zierde und wäre sonst nicht zu hören. |
+| Hilfe am `Feld` (U5d.3) | U5d.2: `Feld` ohne Hilfe; alte Seiten: Hinweis unter dem Feld (im BEM im Label) | Eigenschaft `hilfe`: Satz zwischen Beschriftung und Feld, in `aria-describedby` vor dem Fehler | Dieselbe Regel wie `Textfeld`; im BEM war der Hinweis Teil des Feldnamens und wurde bei jedem Fokus mit vorgelesen. |
+| Fehler am Feld (U5d.3) | U5-Feinplan 4.8: Wortlaut und Ort unverändert | Name (BEM), Passwortregeln und Abweichung (Konto), Länge der Stellenbezeichnung (Vertrag) am Feld, gleicher Wortlaut | Wie die Mindestlänge der Leitung (U5d.2): Ein Satz über genau ein Feld gehört an das Feld; der Kasten bleibt für die Schnittstelle. |
+| Entscheidung im Vertragsformular (U5d.3) | alte Seite: zwei Knöpfe mit „✓“/„✕“, Grün/Rot; Vorstandsfrage mit Ja/Nein-Knöpfen im gelben Kasten | Auswahlgruppe „Ihre Entscheidung“ (`auswahlZeile`), Vorstandsfrage als `fieldset` mit Auswahlknöpfen im neutralen Rahmen | Die Knöpfe trugen ihren Zustand nur als Farbe (kein `aria-pressed`); E1: Grün/Rot/Gelb sind Linie bzw. Zustand, keine Entscheidung. |
+| Überschrift des Vertragsformulars (U5d.3) | alte Seite: keine Überschrift im Inhalt | `h1` „Weiterbeschäftigung nach dem Vertragsende“ | Jede Seite braucht ihre `h1` (U5a); der Kopf trägt weiter „Vertragsdaten erfassen“. |
+| Meldungen des Vertragsformulars (U5d.3) | alte Seite: ein grauer Kasten über der Entscheidung, auch für „Zwischengespeichert.“ | Fehler als `Hinweis` `critical` über den Knöpfen, „Zwischengespeichert.“ als Statusmeldung mit Haken daneben | Wer unten speichert, sah die Meldung oben nicht; Erfolg und Fehler sahen gleich aus. |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2692,6 +2697,47 @@ Auf `ux-u5d2` (von `ux-u5d1` `c9659ad`), Feinplan [u5-feinplan.md](u5-feinplan.m
 
 Offen: Entscheidung zum Befund und zu den Befunden des Code-Reviews, Rücksprache zu den Rechtstexten mit
 Ersatzschreibung, PR nach dem PR von `ux-u5d1`, Bilder ans Personalbüro.
+
+### 15.12.2026 – U5d.3: BEM-Einwilligung, Kontoeinrichtung, Vertragsformular
+
+Auf `ux-u5d3` (von `ux-u5d2` `2515965`), Feinplan [u5-feinplan.md](u5-feinplan.md), Abschnitt 4.8
+(„Wie gebaut: U5d.3“). PR #39 (`ux-u5d1`) ist offen, `ux-u5d2` gesichert ohne PR.
+
+1. **Tests vor dem Umbau:** `bem-einwilligung-seite.test.tsx` (19), `konto-einrichten-seite.test.tsx` (19)
+   und `vertrag-formular-seite.test.tsx` (29) beschreiben die alten Seiten — Laden und Zustände, jede
+   Prüfung vor dem Absenden, Adresse, Methode und Body jedes Aufrufs, Fehler der Schnittstelle,
+   Bestätigungsdialog — und laufen nach dem Umbau unverändert; die eine nachgezogene Strukturprüfung
+   (Pflichtstern der Vorstandsfrage) ist in einem eigenen Arbeitsbaum gegen den alten Code nachgeprüft
+   (67 von 67).
+2. **Bausteine:** `Feld` mit `hilfe` (Test in `oeffentlich-rahmen.test.tsx`); `auswahlZeile` aus dem
+   Exit-Interview nach `src/components/oeffentlich/auswahl-zeile.ts`.
+3. **BEM-Einwilligung:** Name, Ansprechperson und Wunsch zur Vertrauensperson als `Feld`, Hinweis auf
+   die weiteren Formulare als `ZeilenHinweis`, Fehler der Schnittstelle als `Hinweis`, Datenschutzhinweis
+   als Bereich mit `h2`; Einwilligungstext und Datenschutzhinweis Wort für Wort.
+4. **Kontoeinrichtung:** verknüpfte Beschriftungen, Regeln als Hilfe, Fehler am Feld, `primary` statt
+   Blau der Linie.
+5. **Vertragsformular:** `h1`, Entscheidung und Vorstandsfrage als Auswahlgruppen, Felder der
+   Mandanten-Konfiguration als `Feld`, Hinweise als `ZeilenHinweis` `wait`, Meldungen über den Knöpfen,
+   Knöpfe `primary`/`secondary` mit Ladezustand, Datum über `formatDatumDE`.
+6. **Prüfung:** axe über alle Zustände der drei Seiten, Pflichtsterne, Beschreibungen, Haupt- und
+   Nebenknopf. Sperrklinke: alle drei Dateien 0 (datum 45, palette 1157). Im Browser (Entwicklungsserver,
+   Testdaten): BEM bis zur Ablehnung, Konto bis zum gesetzten Passwort (1440 px), Vertrag bis zum
+   Zwischenspeichern und zu beiden Pflichtfeld-Meldungen in allen drei Breiten; Tastaturprobe in 375 und
+   1440 px ohne Befund (am Datumsfeld zeichnet Chrome den Ring am Kalendersymbol, wie in U5d.2). Dabei
+   gefunden und behoben: Die BEM-Knöpfe waren auf dem Handy flachgedrückt (`flex-1` in der Spalte, jetzt
+   `sm:flex-1`); „Passwort einrichten“ und „Verbindlich absenden“ hatten die Vorgabe `secondary` des
+   `Button`.
+7. **Testdaten und Bilder:** `scripts/bem-testdaten.js` (neu, `BEM-…-T01`, `T02` und ein Konto einer
+   externen BEM-Beauftragten); das Vertragsformular mit Lage `T02` aus `vertragsende-testdaten.js`. 38
+   Bilder `u5d3-…` in 375, 768 und 1440 px unter `screenshots/u5/`.
+8. **Zeitgrenze der axe-Tests:** Im Gesamtlauf von `npm run pruefen` überschritten drei axe-Tests über
+   mehrere Zustände die 5 s der Vorgabe (Vertragsformular, dazu Zeugnis-Bewertung aus U5d.1 und
+   vorläufiger Elternzeit-Antrag aus U5d.2 — einzeln liefen alle grün). Die axe-Tests aller acht
+   Link-Seiten aus U5d haben jetzt 30 s, wie `onboarding-detail` und `ui-musterseite`. In `ux-u5d1`
+   (PR #39) und `ux-u5d2` fehlt das noch; es kommt mit diesem Zweig.
+
+Offen: PR nach den PRs von `ux-u5d1` und `ux-u5d2`, Bilder ans Personalbüro, danach U5d.4 (Verbeamtung,
+Prüfseite).
 
 ## 8. Branches und Commits
 

@@ -345,6 +345,7 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     expect(screen.getByRole("alert").textContent).toContain("Bereits entschieden");
   });
 
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
   it("axe: Antrag, Mindestlänge, Fehler", async () => {
     await zeigeSeite();
     const { body } = document;
@@ -354,5 +355,5 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Bereits entschieden" } } : undefined);
     await klick(knopf("Genehmigen"));
     expect(await axeVerstoesse(body)).toEqual([]);
-  });
+  }, 30_000);
 });

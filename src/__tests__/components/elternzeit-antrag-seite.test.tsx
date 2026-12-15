@@ -598,6 +598,7 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     expect(screen.getByRole("alert").textContent).toContain("Zeitraum überschneidet sich");
   });
 
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
   it("axe: Schritt 1, Zeiträume mit Hinweis, Abschluss, Fehler", async () => {
     sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Zeitraum überschneidet sich" } } : undefined);
     geladen = daten({ ferienBegruendungPflicht: true });
@@ -615,5 +616,5 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     await klick(screen.getByRole("checkbox", { name: /Ich willige/ }));
     await klick(knopf("Antrag absenden"));
     expect(await axeVerstoesse(body)).toEqual([]);
-  });
+  }, 30_000);
 });

@@ -518,6 +518,7 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     expect(screen.queryByText("Gerade nicht möglich")).toBeNull();
   });
 
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
   it("axe findet nichts: Bogen, Kommentar offen, Fehler, eingereicht", async () => {
     // axe arbeitet mit Timern — unter der falschen Uhr kaeme es nie zurueck.
     jest.useRealTimers();
@@ -538,5 +539,5 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     await klick(einreichen());
     expect(screen.getByText("Bewertung eingereicht")).toBeTruthy();
     expect(await axeVerstoesse(container)).toEqual([]);
-  });
+  }, 30_000);
 });

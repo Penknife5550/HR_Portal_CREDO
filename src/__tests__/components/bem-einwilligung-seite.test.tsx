@@ -17,10 +17,16 @@
  *     Ansprechperson und Vertrauensperson mit, Ablehnen nie.
  *  3. Fehler: Text des Servers bzw. feste Texte, die Seite bleibt; der Fehler
  *     verschwindet mit dem naechsten Absenden.
+ *  4. Nach dem Umbau (U5d.3): Felder beschriftet (`Feld`), Hinweis zum Namen
+ *     am Feld, Fehler der Schnittstelle angesagt, Ladezustand am gewaehlten
+ *     Knopf, Datenschutzhinweis als Bereich, axe.
  */
+import "@testing-library/jest-dom";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { BemEinwilligungContent } from "@/app/bem/einwilligung/[token]/einwilligung-content";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { BUTTON_FARBEN } from "@/components/ui/button";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -388,4 +394,80 @@ describe("Fehler", () => {
     expect(screen.queryByText("Bitte geben Sie Ihren Namen an.")).toBeNull();
     expect(screen.getByText("Ungültige Eingabe")).toBeTruthy();
   });
+});
+
+// =============================================
+// 4. Bausteine und Barrierefreiheit (U5d.3)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
+  it("Felder beschriftet; die Hilfe beschreibt die Auswahl", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(nameFeld()).toBeRequired();
+    expect(nameFeld().getAttribute("autocomplete")).toBe("name");
+    expect(screen.getByRole("combobox", { name: "Wunsch-Ansprechpartner:in (optional)" })).toHaveAccessibleDescription(
+      "Die ausgewählte Person wird informiert und kann sich mit Ihnen in Verbindung setzen.",
+    );
+    await klick(screen.getByRole("checkbox", { name: /Ich wünsche die Begleitung durch eine Vertrauensperson/ }));
+    expect(screen.getByRole("textbox", { name: "Wunsch zur Vertrauensperson" })).toBe(vpText());
+    expect(screen.getByRole("region", { name: "Datenschutzhinweis" })).toBeTruthy();
+  });
+
+  it("der Hinweis zum Namen steht am Feld und wird angesagt", async () => {
+    await zeigeSeite();
+    expect(nameFeld().hasAttribute("aria-invalid")).toBe(false);
+    await klick(knopf(ZUSTIMMEN));
+    expect(nameFeld().getAttribute("aria-invalid")).toBe("true");
+    expect(nameFeld()).toHaveAccessibleDescription("Bitte geben Sie Ihren Namen an.");
+    expect(screen.getByRole("alert").textContent).toBe("Bitte geben Sie Ihren Namen an.");
+    expect(screen.queryByText("Das hat nicht geklappt")).toBeNull();
+  });
+
+  it("ein Fehler der Schnittstelle wird angesagt", async () => {
+    sonderfall = (a) => (a.method === "POST" ? { status: 409, body: { error: "Bereits beantwortet." } } : undefined);
+    await zeigeSeite();
+    await tippe(nameFeld(), "Lena Beispiel");
+    await klick(knopf(ZUSTIMMEN));
+    const meldung = screen.getByRole("alert");
+    expect(meldung.textContent).toContain("Das hat nicht geklappt");
+    expect(meldung.textContent).toContain("Bereits beantwortet.");
+  });
+
+  it("Zustimmen ist der Hauptknopf; während des Sendens lädt er, der andere ist gesperrt", async () => {
+    let freigeben: (() => void) | undefined;
+    await zeigeSeite();
+    expect(knopf(ZUSTIMMEN).className).toContain(BUTTON_FARBEN.primary.ruhe.split(" ")[0]);
+    expect(knopf(ABLEHNEN).className).toContain(BUTTON_FARBEN.secondary.ruhe.split(" ")[0]);
+    await tippe(nameFeld(), "Lena Beispiel");
+    global.fetch = jest.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          freigeben = () => resolve({ ok: true, status: 200, json: async () => ({ data: { ok: true } }) } as unknown as Response);
+        }),
+    ) as unknown as typeof fetch;
+    await klick(knopf(ZUSTIMMEN));
+    expect(knopf(ZUSTIMMEN).getAttribute("aria-disabled")).toBe("true");
+    expect(knopf(ABLEHNEN).getAttribute("aria-disabled")).toBe("true");
+    await klick(knopf(ABLEHNEN));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    await act(async () => freigeben?.());
+    await ruhe();
+    expect(screen.getByText("Vielen Dank")).toBeTruthy();
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Formular, Vertrauensperson, Hinweis am Namen, Fehler", async () => {
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await klick(vpKreuz());
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await klick(knopf(ZUSTIMMEN));
+    expect(await axeVerstoesse(body)).toEqual([]);
+    sonderfall = (a) => (a.method === "POST" ? { status: 409, body: { error: "Bereits beantwortet." } } : undefined);
+    await tippe(nameFeld(), "Lena Beispiel");
+    await klick(knopf(ZUSTIMMEN));
+    expect(await axeVerstoesse(body)).toEqual([]);
+  }, 30_000);
 });

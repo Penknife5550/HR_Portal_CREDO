@@ -44,7 +44,6 @@
     "app/(portal)/vorgaenge/onboarding/[id]/formate.ts": 1,
     "app/fragebogen/[token]/fragebogen-form.tsx": 2,
     "app/fragebogen/[token]/steps/step10-summary.tsx": 1,
-    "app/vertrag-formular/[token]/page.tsx": 1,
     "components/template-generation-section.tsx": 2
   },
   "hexKlasse": {
@@ -125,7 +124,6 @@
     "app/modalitaeten/[token]/steps/zusammenfassung.tsx": 3,
     "app/verify/civil-service-assessment/[verifyToken]/audit-view.tsx": 74,
     "app/verify/civil-service-assessment/[verifyToken]/page.tsx": 2,
-    "app/vertrag-formular/[token]/page.tsx": 1,
     "components/abteilungsaufgaben/abteilungen-karte.tsx": 4,
     "components/analytics-dashboard.tsx": 5,
     "components/beurteilung-status-stepper.tsx": 6,

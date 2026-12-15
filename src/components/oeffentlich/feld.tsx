@@ -4,6 +4,7 @@
  * Beschriftetes Formularfeld der oeffentlichen Formulare (UX-Umbau U5d.2)
  *
  *   Geburtsdatum *
+ *   Wie in der Geburtsurkunde.      ← nur mit `hilfe`
  *   [ 03.11.2026        ]
  *   Bitte mind. 10 Zeichen …        ← nur mit `fehler`
  *
@@ -20,6 +21,8 @@
  *   - `pflicht` zeigt den Stern (nur Zierde, `aria-hidden`) und setzt
  *     `required` am Feld; Pruefen bleibt Sache der Seite (Formulare mit
  *     `noValidate`).
+ *   - `hilfe` (seit U5d.3) steht zwischen Beschriftung und Feld, wie beim
+ *     `Textfeld`, und beschreibt das Feld (`aria-describedby`, vor dem Fehler).
  *   - `fehler` steht als Text unter dem Feld, haengt per `aria-describedby`
  *     am Feld, setzt `aria-invalid` und wird angesagt (`role="alert"`): Er
  *     erscheint nach einer Aktion, und die Seite legt den Fokus nicht um.
@@ -38,16 +41,20 @@ export interface FeldEigenschaften {
 export interface FeldProps {
   label: string;
   pflicht?: boolean;
+  /** Ein Satz, was in das Feld gehoert oder was mit der Angabe geschieht. */
+  hilfe?: ReactNode;
   /** Was an der Eingabe falsch ist; leer = kein Fehler. */
   fehler?: string | null;
   className?: string;
   children: (eigenschaften: FeldEigenschaften) => ReactNode;
 }
 
-export function Feld({ label, pflicht = false, fehler, className, children }: FeldProps) {
+export function Feld({ label, pflicht = false, hilfe, fehler, className, children }: FeldProps) {
   const id = useId();
+  const hilfeId = `${id}-hilfe`;
   const fehlerId = `${id}-fehler`;
   const hatFehler = !!fehler?.trim();
+  const beschreibung = [hilfe ? hilfeId : null, hatFehler ? fehlerId : null].filter(Boolean).join(" ");
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -60,11 +67,16 @@ export function Feld({ label, pflicht = false, fehler, className, children }: Fe
           </span>
         )}
       </label>
+      {hilfe && (
+        <p id={hilfeId} className={cn("text-xs wrap-break-word", TEXTFELD_FARBEN.hilfe)}>
+          {hilfe}
+        </p>
+      )}
       {children({
         id,
         required: pflicht || undefined,
         "aria-invalid": hatFehler ? true : undefined,
-        "aria-describedby": hatFehler ? fehlerId : undefined,
+        "aria-describedby": beschreibung || undefined,
       })}
       {hatFehler && (
         <p id={fehlerId} role="alert" className={cn("text-sm wrap-break-word", TEXTFELD_FARBEN.fehler)}>

@@ -8,19 +8,37 @@
  *
  * Welche Felder sichtbar/Pflicht sind und ihre Labels kommen pro Mandant aus
  * `fieldConfig` (Admin: /mandanten/[id]/vertragsende-config).
+ *
+ * UX-Umbau U5d.3 (Feinplan U5, Abschnitt 4.8): Entscheidung und Vorstand-Frage
+ * als Auswahlgruppen (vorher Knoepfe ohne hoerbare Auswahl), jedes Feld mit
+ * `Feld` (verknuepfte Beschriftung, Pflichtstern nach der Konfiguration),
+ * Hinweise als `ZeilenHinweis`, Meldungen ueber den Knoepfen (Fehler als
+ * angesagter `Hinweis`, „Zwischengespeichert." als Statusmeldung), Knoepfe aus
+ * dem Baustein, Datum ueber `formatDatumDE`. Laden, Nutzlast, Pruefungen und
+ * Aufrufe sind unveraendert (Charakterisierungstest
+ * `vertrag-formular-seite.test.tsx`).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
+import { CheckCircle2 } from "lucide-react";
 import { ContractEndFieldHelper, type ContractEndFieldConfig } from "@/lib/contract-end-fields";
 import {
   STELLENBEZEICHNUNG_MAX_LAENGE,
   alsEinzeiligeStellenbezeichnung,
 } from "@/lib/stellenbezeichnung";
+import { auswahlZeile } from "@/components/oeffentlich/auswahl-zeile";
+import { Feld, type FeldEigenschaften } from "@/components/oeffentlich/feld";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { Button } from "@/components/ui/button";
 import { BestaetigungsDialog } from "@/components/ui/dialog";
+import { Hinweis } from "@/components/ui/hinweis";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { formatDatumDE } from "@/lib/format";
 import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
+import { cn } from "@/lib/utils";
 
 interface Betriebsstaette {
   id: string;
@@ -75,18 +93,20 @@ type FormState = {
   zusatzvereinbarungen: string;
 };
 
+/** Felder des Formulars, die Text tragen (Eingabezeilen). */
+type TextSchluessel = { [K in keyof FormState]: FormState[K] extends string ? K : never }[keyof FormState];
+
 function dateInput(v: unknown): string {
   if (!v || typeof v !== "string") return "";
   return v.slice(0, 10);
 }
 
-const INPUT =
-  "mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring";
-
 const PROBEZEIT_HINT =
   "Hinweis: Bei Verlängerung desselben Arbeitsverhältnisses ist eine erneute Probezeit i.d.R. unzulässig.";
 
 const TITEL = "Vertragsdaten erfassen";
+/** Die eine Erfolgsmeldung im Meldungsfeld; alles andere dort ist ein Fehler. */
+const ZWISCHENGESPEICHERT = "Zwischengespeichert.";
 
 export default function VertragFormularPage() {
   const params = useParams();
@@ -98,6 +118,7 @@ export default function VertragFormularPage() {
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Meldung ueber den Knoepfen: ein Fehler oder ZWISCHENGESPEICHERT (ein Feld wie vorher).
   const [msg, setMsg] = useState<string | null>(null);
   // Rueckfrage vor dem verbindlichen Absenden (ersetzt window.confirm)
   const [bestaetigungOffen, setBestaetigungOffen] = useState(false);
@@ -133,7 +154,6 @@ export default function VertragFormularPage() {
     [pageData],
   );
   const vis = (n: string) => helper.isVisible(n);
-  const lbl = (n: string) => helper.getLabel(n) + (helper.isRequired(n) ? " *" : "");
 
   const loadData = useCallback(async () => {
     try {
@@ -254,7 +274,7 @@ export default function VertragFormularPage() {
         setMsg(j.error || "Speichern fehlgeschlagen.");
         return;
       }
-      setMsg("Zwischengespeichert.");
+      setMsg(ZWISCHENGESPEICHERT);
     } catch {
       setMsg("Verbindungsfehler.");
     } finally {
@@ -379,166 +399,175 @@ export default function VertragFormularPage() {
   }
 
   const betriebsstaetten = pageData?.betriebsstaetten ?? [];
+  const gespeichert = msg === ZWISCHENGESPEICHERT;
+  const fehlerMeldung = msg && !gespeichert ? msg : null;
+  const stelleZuLang = form.stellenbeschreibung.length > STELLENBEZEICHNUNG_MAX_LAENGE;
+
+  /** Ein Feld nach der Konfiguration des Mandanten: Beschriftung und Pflicht. */
+  function konfigFeld(
+    name: string,
+    eingabe: (p: FeldEigenschaften) => ReactNode,
+    zusatz: { hilfe?: ReactNode; fehler?: string | null; className?: string } = {},
+  ) {
+    return (
+      <Feld label={helper.getLabel(name)} pflicht={helper.isRequired(name)} {...zusatz}>
+        {eingabe}
+      </Feld>
+    );
+  }
+
+  /** Eingabezeile fuer ein Textfeld des Formulars. */
+  function zeile(
+    schluessel: TextSchluessel,
+    art: { inputMode?: "decimal" | "numeric"; placeholder?: string; maxLength?: number } = {},
+  ) {
+    return function zeileEingabe(p: FeldEigenschaften) {
+      return (
+        <input
+          {...p}
+          type="text"
+          value={form[schluessel]}
+          onChange={(e) => set(schluessel, e.target.value)}
+          className={FELD_KLASSE}
+          {...art}
+        />
+      );
+    };
+  }
+
+  /** Datumsfeld des Formulars. */
+  function datum(schluessel: "vertragsbeginn" | "vertragsende") {
+    return function datumEingabe(p: FeldEigenschaften) {
+      return (
+        <input
+          {...p}
+          type="date"
+          value={form[schluessel]}
+          onChange={(e) => set(schluessel, e.target.value)}
+          className={FELD_KLASSE}
+        />
+      );
+    };
+  }
 
   return (
     <FormularRahmen titel={TITEL} unterzeile={unterzeile}>
       <div className="rounded-xl bg-card px-5 py-6 ring-1 ring-hairline sm:px-8">
-        <p className="mb-5 text-sm text-muted-foreground">
-          Bisheriges Vertragsende: <strong className="text-foreground">{pageData ? new Date(pageData.contractEndDate).toLocaleDateString("de-DE") : ""}</strong>.
+        <h1 className="text-xl font-bold text-ink wrap-break-word">Weiterbeschäftigung nach dem Vertragsende</h1>
+        <p className="mt-2 text-sm text-ink-2">
+          Bisheriges Vertragsende: <strong className="font-semibold text-ink">{pageData ? formatDatumDE(pageData.contractEndDate) : ""}</strong>.
           Bitte entscheiden Sie, ob der Mitarbeiter über das Vertragsende hinaus weiterbeschäftigt wird.
         </p>
 
-        {msg && (
-          <div className="mb-4 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-foreground">{msg}</div>
-        )}
-
-        {/* Entscheidung der Fuehrungskraft */}
-        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => setDecision("UEBERNAHME")}
-            className={`rounded-xl border-2 p-4 text-left transition-colors ${
-              decision === "UEBERNAHME" ? "border-credo-gruen bg-credo-gruen/5" : "border-border hover:border-credo-gruen/50"
-            }`}
-          >
-            <p className="text-sm font-bold text-foreground">✓ Ja, weiterbeschäftigen</p>
-            <p className="mt-1 text-xs text-muted-foreground">Neue Vertragsdaten erfassen.</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => setDecision("KEINE_UEBERNAHME")}
-            className={`rounded-xl border-2 p-4 text-left transition-colors ${
-              decision === "KEINE_UEBERNAHME" ? "border-credo-rot bg-credo-rot/5" : "border-border hover:border-credo-rot/50"
-            }`}
-          >
-            <p className="text-sm font-bold text-foreground">✕ Nein, nicht weiterbeschäftigen</p>
-            <p className="mt-1 text-xs text-muted-foreground">Das Arbeitsverhältnis endet mit dem Vertragsende.</p>
-          </button>
-        </div>
+        {/* Entscheidung der Fuehrungskraft — eine Auswahlgruppe (vorher zwei
+            Knoepfe, deren Auswahl nur die Farbe zeigte). */}
+        <fieldset className="mt-6 min-w-0">
+          <legend className="mb-2 text-sm font-semibold text-ink">Ihre Entscheidung</legend>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <EntscheidungsWahl
+              gewaehlt={decision === "UEBERNAHME"}
+              onWaehlen={() => setDecision("UEBERNAHME")}
+              titel="Ja, weiterbeschäftigen"
+              text="Neue Vertragsdaten erfassen."
+            />
+            <EntscheidungsWahl
+              gewaehlt={decision === "KEINE_UEBERNAHME"}
+              onWaehlen={() => setDecision("KEINE_UEBERNAHME")}
+              titel="Nein, nicht weiterbeschäftigen"
+              text="Das Arbeitsverhältnis endet mit dem Vertragsende."
+            />
+          </div>
+        </fieldset>
 
         {decision === "UEBERNAHME" && (
-          <>
+          <div className="mt-6 space-y-5">
             {vis("vorstandAbstimmung") && (
-              <div className="rounded-xl border-2 border-credo-gelb bg-credo-gelb/10 p-4">
-                <p className="text-sm font-bold text-foreground">{lbl("vorstandAbstimmung")}</p>
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setVorstandAbgestimmt(true)}
-                    className={`rounded-lg border-2 px-4 py-2 text-sm font-bold transition ${
-                      vorstandAbgestimmt === true
-                        ? "border-credo-gruen bg-credo-gruen/10 text-foreground"
-                        : "border-border bg-background text-muted-foreground hover:border-credo-gruen/50"
-                    }`}
-                  >
+              <fieldset className="min-w-0 rounded-lg p-4 ring-1 ring-hairline">
+                <legend className="float-left w-full text-sm font-semibold text-ink wrap-break-word">
+                  {helper.getLabel("vorstandAbstimmung")}
+                  {helper.isRequired("vorstandAbstimmung") && (
+                    <span className="text-critical" aria-hidden="true">
+                      {" *"}
+                    </span>
+                  )}
+                </legend>
+                <div className="clear-both flex gap-6 pt-1">
+                  <Wahl>
+                    <input
+                      type="radio"
+                      name="vorstandAbgestimmt"
+                      checked={vorstandAbgestimmt === true}
+                      onChange={() => setVorstandAbgestimmt(true)}
+                      className="h-4 w-4 accent-action"
+                    />
                     Ja
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVorstandAbgestimmt(false)}
-                    className={`rounded-lg border-2 px-4 py-2 text-sm font-bold transition ${
-                      vorstandAbgestimmt === false
-                        ? "border-credo-rot bg-credo-rot/10 text-foreground"
-                        : "border-border bg-background text-muted-foreground hover:border-credo-rot/50"
-                    }`}
-                  >
+                  </Wahl>
+                  <Wahl>
+                    <input
+                      type="radio"
+                      name="vorstandAbgestimmt"
+                      checked={vorstandAbgestimmt === false}
+                      onChange={() => setVorstandAbgestimmt(false)}
+                      className="h-4 w-4 accent-action"
+                    />
                     Nein
-                  </button>
+                  </Wahl>
                 </div>
                 {vorstandAbgestimmt === true && (
-                  <div className="mt-3">
-                    <label className="text-sm font-medium">
-                      Abgestimmt mit (Name/Funktion), am (Datum) *
-                    </label>
-                    <input
-                      type="text"
-                      value={vorstandVermerk}
-                      onChange={(e) => setVorstandVermerk(e.target.value)}
-                      placeholder="z.B. Hr. Mustermann (Vorstand), 05.07.2026"
-                      maxLength={300}
-                      className={INPUT}
-                    />
-                  </div>
+                  <Feld label="Abgestimmt mit (Name/Funktion), am (Datum)" pflicht className="mt-2">
+                    {(p) => (
+                      <input
+                        {...p}
+                        type="text"
+                        value={vorstandVermerk}
+                        onChange={(e) => setVorstandVermerk(e.target.value)}
+                        placeholder="z.B. Hr. Mustermann (Vorstand), 05.07.2026"
+                        maxLength={300}
+                        className={FELD_KLASSE}
+                      />
+                    )}
+                  </Feld>
                 )}
                 {vorstandAbgestimmt === false && (
-                  <p className="mt-3 text-xs font-medium text-credo-rot">
+                  <ZeilenHinweis ton="wait" className="mt-2">
                     Hinweis: Die Personalabteilung wird auf die fehlende Abstimmung hingewiesen.
                     Bitte holen Sie die Abstimmung zeitnah nach.
-                  </p>
+                  </ZeilenHinweis>
                 )}
-              </div>
+              </fieldset>
             )}
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {vis("vertragsbeginn") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("vertragsbeginn")}</label>
-                  <input type="date" value={form.vertragsbeginn} onChange={(e) => set("vertragsbeginn", e.target.value)} className={INPUT} />
-                </div>
-              )}
+              {vis("vertragsbeginn") && konfigFeld("vertragsbeginn", datum("vertragsbeginn"))}
               {vis("befristet") && (
-                <div className="flex items-end gap-2 pb-2">
-                  <input id="befristet" type="checkbox" checked={form.befristet} onChange={(e) => set("befristet", e.target.checked)} className="h-4 w-4" />
-                  <label htmlFor="befristet" className="text-sm font-medium">{helper.getLabel("befristet")}</label>
-                </div>
+                <Kreuz checked={form.befristet} onChange={(v) => set("befristet", v)}>
+                  {helper.getLabel("befristet")}
+                </Kreuz>
               )}
-              {form.befristet && vis("vertragsende") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("vertragsende")}</label>
-                  <input type="date" value={form.vertragsende} onChange={(e) => set("vertragsende", e.target.value)} className={INPUT} />
-                </div>
-              )}
-              {form.befristet && vis("befristungSachgrund") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("befristungSachgrund")}</label>
-                  <input type="text" value={form.befristungSachgrund} onChange={(e) => set("befristungSachgrund", e.target.value)} className={INPUT} />
-                </div>
-              )}
-              {vis("wochenstunden") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("wochenstunden")}</label>
-                  <input type="text" inputMode="decimal" value={form.wochenstunden} onChange={(e) => set("wochenstunden", e.target.value)} placeholder="z.B. 25,5" className={INPUT} />
-                </div>
-              )}
-              {vis("tageProWoche") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("tageProWoche")}</label>
-                  <input type="text" inputMode="numeric" value={form.tageProWoche} onChange={(e) => set("tageProWoche", e.target.value)} className={INPUT} />
-                </div>
-              )}
+              {form.befristet && vis("vertragsende") && konfigFeld("vertragsende", datum("vertragsende"))}
+              {form.befristet && vis("befristungSachgrund") && konfigFeld("befristungSachgrund", zeile("befristungSachgrund"))}
+              {vis("wochenstunden") &&
+                konfigFeld("wochenstunden", zeile("wochenstunden", { inputMode: "decimal", placeholder: "z.B. 25,5" }))}
+              {vis("tageProWoche") && konfigFeld("tageProWoche", zeile("tageProWoche", { inputMode: "numeric" }))}
               {vis("vollzeit") && (
-                <div className="flex items-end gap-2 pb-2">
-                  <input id="vollzeit" type="checkbox" checked={form.vollzeit} onChange={(e) => set("vollzeit", e.target.checked)} className="h-4 w-4" />
-                  <label htmlFor="vollzeit" className="text-sm font-medium">{helper.getLabel("vollzeit")}</label>
-                </div>
+                <Kreuz checked={form.vollzeit} onChange={(v) => set("vollzeit", v)}>
+                  {helper.getLabel("vollzeit")}
+                </Kreuz>
               )}
-              {vis("verguetungsmodell") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("verguetungsmodell")}</label>
-                  <input type="text" value={form.verguetungsmodell} onChange={(e) => set("verguetungsmodell", e.target.value)} placeholder="z.B. TV-L" className={INPUT} />
-                </div>
-              )}
-              {vis("entgeltgruppe") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("entgeltgruppe")}</label>
-                  <input type="text" value={form.entgeltgruppe} onChange={(e) => set("entgeltgruppe", e.target.value)} placeholder="z.B. E11" className={INPUT} />
-                </div>
-              )}
-              {vis("stufe") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("stufe")}</label>
-                  <input type="text" value={form.stufe} onChange={(e) => set("stufe", e.target.value)} className={INPUT} />
-                </div>
-              )}
-              {vis("urlaubstageProJahr") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("urlaubstageProJahr")}</label>
-                  <input type="text" inputMode="numeric" value={form.urlaubstageProJahr} onChange={(e) => set("urlaubstageProJahr", e.target.value)} className={INPUT} />
-                </div>
-              )}
-              {vis("betriebsstaette") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("betriebsstaette")}</label>
-                  <select value={form.betriebsstaetteOrgId} onChange={(e) => set("betriebsstaetteOrgId", e.target.value)} className={INPUT}>
+              {vis("verguetungsmodell") &&
+                konfigFeld("verguetungsmodell", zeile("verguetungsmodell", { placeholder: "z.B. TV-L" }))}
+              {vis("entgeltgruppe") && konfigFeld("entgeltgruppe", zeile("entgeltgruppe", { placeholder: "z.B. E11" }))}
+              {vis("stufe") && konfigFeld("stufe", zeile("stufe"))}
+              {vis("urlaubstageProJahr") &&
+                konfigFeld("urlaubstageProJahr", zeile("urlaubstageProJahr", { inputMode: "numeric" }))}
+              {vis("betriebsstaette") &&
+                konfigFeld("betriebsstaette", (p) => (
+                  <select
+                    {...p}
+                    value={form.betriebsstaetteOrgId}
+                    onChange={(e) => set("betriebsstaetteOrgId", e.target.value)}
+                    className={FELD_KLASSE}
+                  >
                     <option value="">— bitte wählen —</option>
                     {betriebsstaetten.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -546,84 +575,91 @@ export default function VertragFormularPage() {
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
+                ))}
               {vis("probezeit") && (
-                <div className="flex items-end gap-2 pb-2">
-                  <input id="probezeit" type="checkbox" checked={form.probezeit} onChange={(e) => set("probezeit", e.target.checked)} className="h-4 w-4" />
-                  <label htmlFor="probezeit" className="text-sm font-medium">{helper.getLabel("probezeit")}</label>
-                </div>
+                <Kreuz checked={form.probezeit} onChange={(v) => set("probezeit", v)}>
+                  {helper.getLabel("probezeit")}
+                </Kreuz>
               )}
-              {form.probezeit && vis("probezeitMonate") && (
-                <div>
-                  <label className="text-sm font-medium">{lbl("probezeitMonate")}</label>
-                  <input type="text" inputMode="numeric" value={form.probezeitMonate} onChange={(e) => set("probezeitMonate", e.target.value)} className={INPUT} />
-                </div>
-              )}
+              {form.probezeit && vis("probezeitMonate") &&
+                konfigFeld("probezeitMonate", zeile("probezeitMonate", { inputMode: "numeric" }))}
             </div>
 
-            {vis("probezeit") && (
-              <p className="mt-2 text-xs text-amber-700">{PROBEZEIT_HINT}</p>
-            )}
+            {vis("probezeit") && <ZeilenHinweis ton="wait">{PROBEZEIT_HINT}</ZeilenHinweis>}
 
-            {vis("stellenbeschreibung") && (
-              <div className="mt-4">
-                <label className="text-sm font-medium">{lbl("stellenbeschreibung")}</label>
-                {/* Einzeilig wie im Onboarding (seit 09/2026): gefragt ist ein Titel, keine Beschreibung. */}
-                <input
-                  type="text"
-                  value={form.stellenbeschreibung}
-                  onChange={(e) => set("stellenbeschreibung", e.target.value)}
-                  maxLength={STELLENBEZEICHNUNG_MAX_LAENGE}
-                  placeholder="z.B. Lehrkraft für Mathematik und Physik"
-                  className={INPUT}
+            {/* Einzeilig wie im Onboarding (seit 09/2026): gefragt ist ein Titel, keine Beschreibung. */}
+            {vis("stellenbeschreibung") &&
+              konfigFeld(
+                "stellenbeschreibung",
+                zeile("stellenbeschreibung", {
+                  maxLength: STELLENBEZEICHNUNG_MAX_LAENGE,
+                  placeholder: "z.B. Lehrkraft für Mathematik und Physik",
+                }),
+                {
+                  fehler: stelleZuLang
+                    ? `${form.stellenbeschreibung.length.toLocaleString("de-DE")} / ${STELLENBEZEICHNUNG_MAX_LAENGE} Zeichen – bitte kürzen Sie die Angabe.`
+                    : null,
+                },
+              )}
+            {vis("zusatzvereinbarungen") &&
+              konfigFeld("zusatzvereinbarungen", (p) => (
+                <textarea
+                  {...p}
+                  value={form.zusatzvereinbarungen}
+                  onChange={(e) => set("zusatzvereinbarungen", e.target.value)}
+                  rows={2}
+                  className={FELD_KLASSE}
                 />
-                {form.stellenbeschreibung.length > STELLENBEZEICHNUNG_MAX_LAENGE && (
-                  <p className="mt-1 text-xs font-medium text-credo-rot">
-                    {form.stellenbeschreibung.length.toLocaleString("de-DE")} / {STELLENBEZEICHNUNG_MAX_LAENGE} Zeichen – bitte kürzen Sie die Angabe.
-                  </p>
-                )}
-              </div>
-            )}
-            {vis("zusatzvereinbarungen") && (
-              <div className="mt-4">
-                <label className="text-sm font-medium">{lbl("zusatzvereinbarungen")}</label>
-                <textarea value={form.zusatzvereinbarungen} onChange={(e) => set("zusatzvereinbarungen", e.target.value)} rows={2} className={INPUT} />
-              </div>
-            )}
-          </>
-        )}
-
-        {decision === "KEINE_UEBERNAHME" && (
-          <div>
-            <label className="text-sm font-medium">Begründung der Nicht-Weiterbeschäftigung</label>
-            <textarea
-              value={declineReason}
-              onChange={(e) => setDeclineReason(e.target.value)}
-              rows={3}
-              placeholder="z.B. Stelle entfällt, Vertretung ausgelaufen, Bedarf gedeckt …"
-              className={INPUT}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">Diese Begründung sieht nur die Personalabteilung.</p>
+              ))}
           </div>
         )}
 
-        {decision && (
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
-            {decision === "UEBERNAHME" && (
-              <button onClick={zwischenspeichern} disabled={saving || submitting} className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent disabled:opacity-50">
-                {saving ? "Speichern…" : "Zwischenspeichern"}
-              </button>
+        {decision === "KEINE_UEBERNAHME" && (
+          <Feld
+            label="Begründung der Nicht-Weiterbeschäftigung"
+            pflicht
+            hilfe="Diese Begründung sieht nur die Personalabteilung."
+            className="mt-6"
+          >
+            {(p) => (
+              <textarea
+                {...p}
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                rows={3}
+                placeholder="z.B. Stelle entfällt, Vertretung ausgelaufen, Bedarf gedeckt …"
+                className={FELD_KLASSE}
+              />
             )}
-            <button
-              onClick={absenden}
-              disabled={submitting || saving}
-              className={`rounded-lg px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-50 ${
-                decision === "KEINE_UEBERNAHME" ? "bg-credo-rot hover:bg-credo-rot/90" : "bg-credo-gruen hover:bg-credo-gruen/90"
-              }`}
-            >
-              {submitting ? "Wird gesendet…" : decision === "KEINE_UEBERNAHME" ? "Nicht-Übernahme melden" : "Verbindlich absenden"}
-            </button>
+          </Feld>
+        )}
+
+        {decision && (
+          <div className="mt-6 space-y-3">
+            {/* Fehler — angesagt; er bleibt bis zum naechsten Speichern bzw. Absenden (wie vorher). */}
+            {fehlerMeldung && (
+              <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen>
+                {fehlerMeldung}
+              </Hinweis>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-3">
+              <p role="status" className="mr-auto flex items-center gap-1.5 text-sm text-ink-2">
+                {gespeichert && (
+                  <>
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-ok" />
+                    {msg}
+                  </>
+                )}
+              </p>
+              {decision === "UEBERNAHME" && (
+                <Button variante="secondary" onClick={zwischenspeichern} laedt={saving} aria-disabled={submitting || undefined}>
+                  {saving ? "Speichern…" : "Zwischenspeichern"}
+                </Button>
+              )}
+              <Button variante="primary" onClick={absenden} laedt={submitting} aria-disabled={saving || undefined}>
+                {submitting ? "Wird gesendet…" : decision === "KEINE_UEBERNAHME" ? "Nicht-Übernahme melden" : "Verbindlich absenden"}
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -644,5 +680,69 @@ export default function VertragFormularPage() {
         Danach ist keine Änderung mehr möglich.
       </BestaetigungsDialog>
     </FormularRahmen>
+  );
+}
+
+/** Eine der beiden Antworten auf die Frage nach der Weiterbeschaeftigung. */
+function EntscheidungsWahl({
+  gewaehlt,
+  onWaehlen,
+  titel,
+  text,
+}: {
+  gewaehlt: boolean;
+  onWaehlen: () => void;
+  titel: string;
+  text: string;
+}) {
+  const id = useId();
+  return (
+    <label className={cn(auswahlZeile(gewaehlt), "items-start p-4")}>
+      <input
+        type="radio"
+        name="entscheidung"
+        checked={gewaehlt}
+        onChange={onWaehlen}
+        aria-labelledby={`${id}-titel`}
+        aria-describedby={`${id}-text`}
+        className="mt-0.5 h-4 w-4 shrink-0 accent-action"
+      />
+      <span className="min-w-0">
+        <span id={`${id}-titel`} className="block text-sm font-bold text-ink">
+          {titel}
+        </span>
+        <span id={`${id}-text`} className="mt-1 block text-xs text-ink-2">
+          {text}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Auswahlknopf mit Beschriftung, 44 px hoch. */
+function Wahl({ children }: { children: ReactNode }) {
+  return <label className="flex min-h-11 items-center gap-3 text-sm text-ink">{children}</label>;
+}
+
+/** Ankreuzfeld mit Beschriftung im Raster der Felder, 44 px hoch, unten buendig. */
+function Kreuz({
+  checked,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  onChange: (wert: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 self-end text-sm font-semibold text-ink">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-4 w-4 shrink-0 accent-action"
+      />
+      {children}
+    </label>
   );
 }
