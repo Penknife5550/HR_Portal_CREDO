@@ -190,6 +190,114 @@ Ein 400 (etwa ein geleerter Pflichtname, eine halbe IBAN) lässt die bemängelte
 schickt den Rest; geprüft werden sie bei „Weiter“. „Weiter“ verwirft Gesammeltes und wartet eine
 laufende Sendung ab, damit nie ein älterer Stand nach einem neueren ankommt. Modalitäten folgen.
 
+### 4.7 U5c im Einzelnen (Feinplan vom 14.12.2026)
+
+**Seiten:** die Aufgabenseite der Abteilungen (`/onboarding-tasks/[token]` und
+`/offboarding-tasks/[token]`, eine Komponente `src/components/abteilungsaufgaben/aufgaben-seite.tsx`)
+und die Upload-Seite „Unterlagen nachreichen“ (`/unterlagen/[token]`,
+`src/components/unterlagen/upload-seite.tsx`). Laden und Fehler stehen seit U5a im Rahmen; U5c baut
+die Arbeitsansicht. Branch `ux-u5c` (von `main`).
+
+**Was bleibt (Leitplanke):** jeder Aufruf und seine Reihenfolge, Bremsen, Datenzuschnitt, die
+Behandlung je Statuscode, Fokusführung, die Texte und die `data-*`-Kennungen, an denen die Tests
+hängen. Es ändern sich Anordnung, Bausteine und Farben — und als einziges Verhalten, wie lange ein
+Fehler auf der Aufgabenseite steht (F5).
+
+**Beide Seiten:**
+
+- Die Arbeitsansicht steht im `FormularRahmen` (Breite `normal`). Kopf: Titel („Aufgaben für Ihre
+  Abteilung“ bzw. „Unterlagen nachreichen“), Unterzeile Name · Einrichtung, rechts `kopfZusatz`
+  („3 / 5 erledigt“ — Wortlaut wie bisher — bzw. die Vorgangsnummer). Der eigene klebende Kopf mit „HR-Portal“ entfällt;
+  die `h1` bleibt im Inhalt.
+- **Ein Satz für die Töne:** `info` = die Person auf der Seite ist dran, `wait` = die
+  Personalabteilung ist dran, `critical` = überfällig, abgewiesen, eilt, `ok` = erledigt,
+  angenommen, `neutral` = entfällt (wie im Vertragsende: `info` = wer die Seite sieht, ist dran).
+  Keine CI-Farbe als Zustand (E1): „Eilt“ verliert `credo-rot`, die grünen Knöpfe werden `action`.
+- Knöpfe aus `Button`, Felder mit `FELD_KLASSE` bzw. `Textfeld`, Symbole aus `lucide-react`,
+  Hinweise in einer Zeile als `ZeilenHinweis`, über der Arbeit als `Hinweis`.
+- Die Fußzeile (Gültigkeit, verantwortliche Stelle, Datenschutz, ©) steht als letzter Block im
+  Inhalt, Wortlaut unverändert.
+
+**Aufgabenseite:**
+
+- `Gruppe` „Vorgang“ mit `Zeile`n (Person, Einrichtung mit „Arbeitsort: …“ darunter, Bezugsdatum,
+  Countdown),
+  `Gruppe` „Nur für <Abteilung>“ (Zusatzfelder, Angaben, Hinweis der Führungskraft), darunter der
+  Fortschritt als Balken in `action` auf `neutral-soft` wie im Baustein `Fortschritt`.
+- Offene Aufgaben je Kategorie eine `Gruppe` (Kategorie als Titel, `ebene` 3 unter der `h2`
+  „Offene Aufgaben (n)“), je Aufgabe eine `Zeile`: Haken, Titel (`h4`), Fälligkeit als
+  `Statuspille` (`info` „Fällig TT.MM.JJJJ“, `critical` „Überfällig seit …“), „Eilt“ `critical`,
+  „Entfällt“ `neutral`, darunter Hinweis aus der Vorlage, Bemerkung, Übergabe bzw. Rücknahme,
+  Kommentar. Erledigte und entfallene Aufgaben je eine `Gruppe`.
+- Der Haken bleibt ein Knopf mit `aria-pressed`: Rand `ink-2`, gesetzt `action` mit `Check`
+  (statt Inline-SVG in Grün), entfallen `Minus` auf `neutral-soft`. Das kurze Aufleuchten nach dem
+  Abhaken nur mit `motion-safe`, in `ok`.
+- „Alle Aufgaben erledigt“ als ruhiger Block mit Haken in `ok` (wie `LinkZustand` „fertig“) statt
+  des grünen Kastens. „Nur lesen“ als `Hinweis` `info` („Nur noch zum Nachlesen“).
+- Fehler einer Aktion als `Hinweis` `critical` mit `ansagen` („Das hat nicht geklappt“); er **bleibt stehen bis zur nächsten
+  Aktion**, statt nach fünf Sekunden zu verschwinden (F5).
+- Die Unterbausteine (F6): `BemerkungKasten`, `EiltKennzeichen`, `EntfaelltKennzeichen`,
+  `AngabenEintraege` (`src/components/ausstattung/link-seite-teile.tsx` — die beiden Kennzeichen
+  zeigt auch der Reiter Checkliste im Portal über `aufgabe-zusatz.tsx`), `AusgabeVermerk` und
+  `RuecknahmeAuswahl` (`src/components/ausgaben/`) auf Tokens und Bausteine.
+
+**Upload-Seite:**
+
+- `Gruppe` „Angeforderte Unterlagen“ mit einer `Zeile` je Unterlage: Bezeichnung als `h3` (bleibt
+  Fokusziel nach „Entfernen“), Stand als `Statuspille` (OFFEN und BEREIT `info`, ZURUECKGEWIESEN
+  `critical`, UEBERMITTELT `wait`, ANGENOMMEN `ok`, ENTFAELLT `neutral`). Der farbige Kreis mit
+  „+ ! ✓ –“ entfällt, die Pille sagt den Stand in Worten.
+- Original, Begründung der Zurückweisung, „Unterlage voll“ und Fehler als `ZeilenHinweis` (Fehler
+  weiter mit `role="alert"`); Dateiliste in der Zeile, „Entfernen“ als `Button` `ghost` `sm`. Das
+  Dateifeld bleibt ein verstecktes `input` mit sichtbarem Label (Kamera UND Dateiauswahl am
+  Handy), gezeichnet wie ein `Button` `secondary`.
+- Frist als `Hinweis` `info` (Titel „Frist“, Satz vom Server mit hervorgehobenem Datum, Countdown);
+  „alles übermittelt“ als `Hinweis` `wait`; „alles geprüft“ (nur lesen) und die Bestätigung nach dem
+  Übermitteln als ruhiger Erledigt-Block, Fokus wie bisher.
+- Der Balken mit „Unterlagen übermitteln“ klebt (`sticky bottom-0`) in der Inhaltsspalte statt
+  `fixed` über die ganze Breite: kein Schatten (Schatten nur für Dialog, Toast, Menü), kein
+  Freiraum `pb-52` mehr; der Knopf ist `Button` `primary`.
+- Die Datenschutzhinweise bleiben `<details>`, Wortlaut unverändert (Abstimmung mit dem DSB).
+
+**Tests:** `aufgaben-seite.test.tsx` und `unterlagen-upload-seite.test.tsx` bleiben die Messlatte
+(Abläufe, Texte, `data-*`), nur Klassenprüfungen ziehen nach. Neu je Seite axe über die
+Arbeitsansicht (offen, erledigt, nur lesen, Fehler) und die Tabelle der Töne je Stand (exportiert,
+im Kontrasttest — der Wächter verlangt es). Die Sperrklinke sinkt; Ziel in beiden Dateien 0.
+
+**Testdaten und Browserprobe:** Abteilungslinks liefern `scripts/onboarding-testdaten.js` und
+`scripts/offboarding-testdaten.js` schon. Für die Upload-Seite gibt es keine: `onboarding-testdaten.js`
+bekommt eine Lage mit Nachforderung (je Stand eine Unterlage); den Link gibt das Skript nur auf der
+Konsole aus, weil die Datenbank nur den Hash des Tokens kennt. Bilder in 375, 768 und 1440 px nach
+`docs/module/ux-ui/screenshots/u5/`, Tastatur von Hand.
+
+**Wie gebaut (14.12.2026) — Abweichungen von oben:**
+
+- **Kopf des Rahmens am Handy.** Neben dem Logo blieben für den Titel rund 70 px, sobald rechts ein
+  Zusatz stand („Vorgang 2026-…“), und er brach Buchstabe für Buchstabe um (Befund der Bilder in
+  375 px). `FormularRahmen` stellt Speicherstand bzw. Zusatz deshalb unter 640 px unter die
+  Unterzeile, ab 640 px bleibt alles wie in U5a. Trifft auch Fragebogen, Modalitäten (Speicherstand)
+  und Elternzeit-Leitung (Vorgangsnummer).
+- **Fokus nicht unter dem Balken (WCAG 2.4.11).** Solange der Balken der Upload-Seite steht, hält
+  `scroll-padding-bottom` an der Wurzel seine Höhe frei (wie `scroll-padding-top` der klebenden
+  Prozessleiste); das unsichtbare Dateifeld sitzt an der Unterkante seines Knopfs. Vorher (auch mit dem
+  festen Balken) lag der Fokus auf „Datei hinzufügen: …“ beim Tabben unter dem Balken.
+- **Unterlage als Abschnitt.** Je Unterlage eine `section` mit `h3` in der `Gruppe` statt des
+  Bausteins `Zeile` — sie bleibt eine benannte Region (Tests und Screenreader finden sie über den
+  Namen).
+- **Ebene der Aufgabentitel.** Offene Aufgaben `h4` (unter der Kategorie als `h3`), erledigte und
+  entfallene `h3` (ihre `Gruppe` hat keinen Titel) — sonst meldet axe `heading-order`.
+- **Töne.** `UNTERLAGE_STAND_TON` (Upload-Seite) ordnet nur Töne zu, deren Farben `STATUS_TOENE`
+  schon im Kontrasttest hat; geprüft wird die Zuordnung im Test der Seite. Im Kontrasttest neu:
+  `HAKEN_FARBEN` der Aufgabenseite (Rand, Fläche und Symbol je Zustand ≥ 3:1).
+- **Testdaten.** Lage 12 hat außer der Nachforderung eine informierte IT-Stelle mit überfälliger
+  Aufgabe; das Skript nennt beide Links (Upload- und Aufgabenseite).
+
+**Deploy:** eigener Pull Request und eigener Deploy nach den festen Ankern, nach dem Deploy des
+Listenfilters; ohne Schemaänderung, ohne Mailvorlage. Vorher Bilder ans Personalbüro (Abschnitt 9):
+Die Seiten gehen an Abteilungen und Beschäftigte.
+
+**Aufwand:** 3 Tage (2–3 laut Zuschnitt, dazu die Testdaten der Upload-Seite).
+
 ## 5. Betroffene Dateien (U5a)
 
 - neu: `src/components/oeffentlich/formular-rahmen.tsx`, `link-zustand.tsx`, `fortschritt.tsx`;
@@ -239,7 +347,7 @@ Stand davor ist deshalb ohne Schemaabgleich möglich. Nicht am selben Tag wie Et
 Bekannt machen: Die Seiten gehen an Außenstehende — dem Personalbüro vorher Bilder zeigen, damit
 es Rückfragen einordnen kann.
 
-## 10. Fragen vor dem Bau – entschieden am 02.12.2026
+## 10. Fragen vor dem Bau – entschieden am 02.12.2026 (F1–F4) und 14.12.2026 (F5, F6)
 
 | # | Frage | Entscheidung |
 |---|---|---|
@@ -247,6 +355,8 @@ es Rückfragen einordnen kann.
 | F2 | Antwortadresse (`replyToEmail`) auf öffentlichen Fehlerseiten zeigen? Sie ist dann für jeden mit irgendeinem Link-Format lesbar (es ist das HR-Postfach, kein persönliches). | **ja** |
 | F3 | Statusseite unter dem Fragebogen-Link in U5b, ohne Ablauftext bis das Personalbüro einen liefert? | **ja** |
 | F4 | Feldweises Speichern in Fragebogen und Modalitäten (U5b)? | **ja** |
+| F5 | U5c: Die Fehlermeldung der Aufgabenseite bleibt stehen bis zur nächsten Aktion, statt nach fünf Sekunden zu verschwinden (WCAG 2.2.1; die Upload-Seite macht es schon so)? | **ja** (14.12.2026) |
+| F6 | U5c: Die Unterbausteine der Aufgabenseite (Bemerkung, „Eilt“, „Entfällt“, Angaben, „Übergabe vermerken“, Rücknahme) mit umbauen — „Eilt“ und „Entfällt“ ändern sich dann auch im Reiter Checkliste des Onboardings? | **ja** (14.12.2026) |
 
 ## 11. Fortschritt
 
@@ -262,3 +372,4 @@ es Rückfragen einordnen kann.
 | 03.12.2026 | **U5b, Teil 6 — Modalitäten:** `page.tsx` (1851 Zeilen) reine Verschiebung in `steps/stelle.tsx`, `arbeitszeit.tsx`, `verguetung.tsx`, `zusatz.tsx`, `zusammenfassung.tsx` und `hilfen.tsx` (gemeinsame Hilfen; Seite jetzt 369 Zeilen). Fußleiste `SchrittFuss` in allen Schritten samt „Ausstattung & Zugänge“ (`overflow-hidden` der Karte entfernt, Innenabstand am Handy p-4); bei den Kostenstellen sichtbarer Sperrgrund „Die Anteile der Kostenstellen müssen zusammen genau 100 % ergeben.“; Zusammenfassung „Verbindlich absenden“ ohne Hex-Grün. Feldweises Speichern für Stelle, Arbeitszeit, Vergütung — die Mechanik liegt jetzt EINMAL in `src/components/oeffentlich/entwurf-speicher.ts` (`useEntwurfSpeicher`, `useEntwurf`), der Fragebogen nutzt denselben Baustein (Verhalten unverändert). „Zusätzliche Angaben“ (Kostenstellen-Zeilen, `[]` löscht) und „Ausstattung“ (eigene Tabellen) speichern weiter erst mit „Weiter“. Bekannt, unverändert: Der Sprung zurück über „Alle Schritte“ verwirft in diesen beiden Schritten Ungesendetes ohne Rückfrage (wie vorher). Tests `modalitaeten-entwurf.test.tsx`, Sperrgrund in `modalitaeten-kostenstellen.test.tsx`. Sperrklinke: hexKlasse 151. |
 | 03.12.2026 | **U5b, Teil 7 — Nacharbeit nach der Browserprobe:** Statusseite: Erledigtes als Text mit Haken im Textfluss statt als Pille (am Handy brach „erledigt am …“ in der Pille um), „läuft“ bleibt Pille. Erklärung: Aufzählung in `ink` wie der Fließtext. Kostenstellen der Modalitäten in den Bausteinen (`Textfeld` mit verknüpfter Beschriftung — vorher Beschriftungen ohne `htmlFor` —, `Button`, `Hinweis`, Summe mit Symbol statt nur Farbe, „Entfernen“ nennt die Zeile); `Textfeld` kennt dafür `type="number"`. axe über den Block in `modalitaeten-kostenstellen.test.tsx`. Sperrklinke: palette 1314. Danach die übrigen Felder des Schritts als Gruppe „Vertragliche Regelungen“ (Probezeit mit „Dauer in Monaten“, Urlaubstage als `Textfeld`, Ankreuzfelder in `action` mit Fehler über `aria-describedby`, Zusatzvereinbarungen mit verknüpfter Beschriftung, Sammelfehler als `Hinweis`); axe über den ganzen Schritt. |
 | 03.12.2026 | **U5b, Teil 8 — Befunde aus dem Code-Review des Zweigs:** (1) Feldweises Speichern prüft jedes Feld vor dem Senden gegen das Schema des Schritts (`ungueltigeFelder`): Eine halbe IBAN oder ein geleertes Pflichtfeld geht nie hinaus. Ein schon durchlaufener Schritt speichert nur als Ganzes (`ganzOderGar`), sonst führte ein Sprung an seiner Prüfung vorbei. Ein Sprung bzw. „Zurück“ mit Zurückgehaltenem fragt nach („Eingaben auf dieser Seite gehen verloren“), in Fragebogen und Modalitäten. Was der Server bemängelt, wird lokal zurückgesetzt, der Kopf meldet „Nicht alles gespeichert“; bis zu drei Runden nach einem 400. (2) Ein Generationszähler verhindert, dass ein Wiederholungsversuch von vor „Weiter“ den neueren Stand überschreibt. (3) Entwürfe tragen den Kopf `x-entwurf: 1` und haben eigene Bremsen (`entwurfIpRateLimiter` 120/min vor dem Token, `entwurfLinkRateLimiter` 30/min je Vorgang), damit sie hinter einer gemeinsamen IP „Weiter“ und Absenden nichts wegnehmen; der Server ignoriert `currentStep` bei Entwürfen. (4) BEM-Einwilligung: Knöpfe aus `Button`, Felder ohne `credo-blau`. „Zurück“ in den Modalitäten speichert abhängige Felder (befristet → Ende) wie gehabt für den Schritt, auf dem die Person steht — bewusst. |
+| 14.12.2026 | **U5c gebaut** (Branch `ux-u5c`, Abschnitt 4.7, F5 und F6 entschieden): Aufgabenseite der Abteilungen und Upload-Seite „Unterlagen nachreichen“ im `FormularRahmen` aus den Bausteinen — `Gruppe`/`Zeile`, `Statuspille` (Töne `info`/`wait`/`critical`/`ok`/`neutral` nach Abschnitt 4.7), `Hinweis`, `ZeilenHinweis`, `Button`, `FELD_KLASSE`, `lucide-react`; Unterbausteine (Bemerkung, „Eilt“, „Entfällt“, Angaben, „Übergabe vermerken“, Rücknahme) mit umgebaut, „Eilt“ und „Entfällt“ damit auch im Reiter Checkliste. Fehler der Aufgabenseite bleiben bis zur nächsten Aktion (F5). Balken der Upload-Seite `sticky` statt `fixed`, mit `scroll-padding-bottom`; Kopf des Rahmens am Handy (Abweichungen in 4.7). Tests: axe über beide Arbeitsansichten, Töne je Stand, `HAKEN_FARBEN` im Kontrasttest, F5. Sperrklinke: beide Dateien auf 0 (hexKlasse 125, farbfunktionKlasse 0, palette 1188, svg 111). Testdaten Lage 12 (`onboarding-testdaten.js`), Bilder in 375/768/1440 px unter `screenshots/u5/` (`u5c-…`), Tastaturprobe im Browser. `npm run pruefen` grün (287 Suiten, 9058 Tests). |

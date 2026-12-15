@@ -197,14 +197,16 @@ const MUSTER: Muster[] = [
     zaehle: perRegex(/\[[^\][\s"'`]*#[0-9A-Fa-f]{3,8}(?![0-9A-Fa-f])[^\][\s"'`]*\]/g),
     // 178 seit Paket A4 (S32): Reiter „Rückgaben“ ohne Hex-Klassen (tab-returns.tsx).
     // 151 seit U5b.6 (Modalitaeten: Zusammenfassung ohne Hex-Gruen), 153 seit U5b.3, 159 seit U5b.1, 161 seit U5a: oeffentliche Seiten (BEM-Einwilligung, Vertragsformular) auf Tokens.
-    gesamt: 135,
+    // 125 seit U5c: Aufgabenseite der Abteilungen und Upload-Seite „Unterlagen nachreichen“ auf Tokens.
+    gesamt: 125,
     stattdessen: "Farb-Token aus globals.css (z. B. shadow-[0_3px_0_0] shadow-primary)",
   },
   {
     schluessel: "farbfunktionKlasse",
     name: "Farbfunktion in einer Klasse (rgb, hsl, oklch, color-mix …)",
     zaehle: perRegex(/\[[^\][\s"'`]*(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\([^\]\s"'`]*\]/gi),
-    gesamt: 1,
+    // 0 seit U5c: der Schatten des Balkens der Upload-Seite (Schatten nur fuer Dialog, Toast, Menue).
+    gesamt: 0,
     stattdessen: "Farb-Token aus globals.css",
   },
   {
@@ -221,7 +223,8 @@ const MUSTER: Muster[] = [
     zaehle: perRegex(new RegExp(`\\b(?:${FARB_PRAEFIXE})-(?:${PALETTE})-(?:50|[1-9]00|950)\\b`, "g")),
     // 1371 seit Paket A4 (S32): Schritt „Rückgaben einsammeln“ ohne Palettenfarben (tab-overview.tsx).
     // 1306 seit 03.12.2026 (alte Vertragsende-Ansicht entfernt), 1314 seit U5b.7 (Kostenstellen), 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
-    gesamt: 1266,
+    // 1188 seit U5c: Aufgabenseite der Abteilungen (21) und Upload-Seite (57) mit Statuspillen und Tokens.
+    gesamt: 1188,
     stattdessen: "Farb-Token aus globals.css; Zustaende ueber die Statuspille (Branch ux-umbau)",
   },
   {
@@ -241,7 +244,8 @@ const MUSTER: Muster[] = [
     // hat an anderen Stellen Inline-SVG ersetzt. Die Staende je Datei sind
     // unveraendert — nur die Summe sinkt.
     // 120 seit U5b.4, 121 seit U5b.3, 122 seit U5b.1, 126 seit U5a: Zustandsseiten der oeffentlichen Links ohne Inline-SVG.
-    gesamt: 114,
+    // 111 seit U5c: Haken und „Alle erledigt“ der Aufgabenseite, Dateiknopf der Upload-Seite mit lucide-react.
+    gesamt: 111,
     stattdessen: "Symbol aus lucide-react",
   },
   {

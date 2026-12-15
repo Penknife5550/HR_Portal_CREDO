@@ -39,7 +39,7 @@
  *
  *   onboarding [zielordner]
  *       Dasselbe fuer die Onboarding-Detailseite (Feinplan Onboarding,
- *       Abschnitt 7, Punkt 3): die Testvorgaenge <Jahr>-<Kuerzel>-T01 … T11
+ *       Abschnitt 7, Punkt 3): die Testvorgaenge <Jahr>-<Kuerzel>-T01 … T12
  *       aus scripts/onboarding-testdaten.js, Bilder `onboarding-t01-1440.jpg`
  *       usw. Vorgabe: docs/module/ux-ui/screenshots/onboarding/. Vorher
  *       `node scripts/onboarding-testdaten.js` laufen lassen.

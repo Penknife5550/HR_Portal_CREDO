@@ -69,17 +69,13 @@
     "app/fragebogen/[token]/steps/step6-employment.tsx": 2,
     "app/fragebogen/[token]/steps/step8-education.tsx": 3,
     "app/modalitaeten/[token]/steps/arbeitszeit.tsx": 3,
-    "components/abteilungsaufgaben/aufgaben-seite.tsx": 1,
     "components/hilfe-hinweis.tsx": 6,
     "components/template-generation-section.tsx": 2,
     "components/unterlagen/dialog-rahmen.tsx": 1,
     "components/unterlagen/nachforderung-karte.tsx": 1,
-    "components/unterlagen/upload-seite.tsx": 9,
     "lib/constants.ts": 2
   },
-  "farbfunktionKlasse": {
-    "components/unterlagen/upload-seite.tsx": 1
-  },
+  "farbfunktionKlasse": {},
   "hexStyle": {},
   "palette": {
     "app/(portal)/bem-vorlagen/bem-vorlagen-content.tsx": 1,
@@ -135,7 +131,6 @@
     "app/vertrag-formular/[token]/page.tsx": 1,
     "app/zeugnis-bewertung/[token]/zeugnis-bewertung-form.tsx": 5,
     "components/abteilungsaufgaben/abteilungen-karte.tsx": 4,
-    "components/abteilungsaufgaben/aufgaben-seite.tsx": 21,
     "components/analytics-dashboard.tsx": 5,
     "components/beurteilung-status-stepper.tsx": 6,
     "components/dashboard-kennzahlen.tsx": 13,
@@ -147,7 +142,6 @@
     "components/unterlagen/nachforderung-dialog.tsx": 9,
     "components/unterlagen/nachforderung-karte.tsx": 11,
     "components/unterlagen/pruef-dialoge.tsx": 4,
-    "components/unterlagen/upload-seite.tsx": 57,
     "components/vorgangs-mails/mail-protokoll.tsx": 11,
     "components/zeitplaner/automatische-laeufe-tab.tsx": 38,
     "lib/constants.ts": 76
@@ -209,7 +203,6 @@
     "app/fragebogen/[token]/steps/step9-masern.tsx": 1,
     "app/zeugnis-bewertung/[token]/zeugnis-bewertung-form.tsx": 1,
     "components/abteilungsaufgaben/abteilungen-karte.tsx": 1,
-    "components/abteilungsaufgaben/aufgaben-seite.tsx": 2,
     "components/analytics-dashboard.tsx": 2,
     "components/dashboard-kennzahlen.tsx": 1,
     "components/neue-verbeamtung-modal.tsx": 2,
@@ -221,8 +214,7 @@
     "components/session-timeout-warning.tsx": 1,
     "components/template-generation-section.tsx": 2,
     "components/unterlagen/dialog-rahmen.tsx": 1,
-    "components/unterlagen/nachforderung-karte.tsx": 1,
-    "components/unterlagen/upload-seite.tsx": 1
+    "components/unterlagen/nachforderung-karte.tsx": 1
   },
   "ink3Text": {}
 }

@@ -30,12 +30,17 @@
  * Stück“ (wie im HR-Dialog), bei einem Fehler auf dessen Text (wie
  * `DialogRahmen`). Zeilen des Formulars tragen stabile Schluessel.
  *
- * Nur Farb-Tokens und lucide-react (neue Datei, Stand 0 in der Sperrklinke),
- * Texte im „Sie“ (Link-Seite ohne Anmeldung).
+ * Nur Farb-Tokens und lucide-react (Stand 0 in der Sperrklinke), Texte im
+ * „Sie“ (Link-Seite ohne Anmeldung). Seit U5c (F6) mit den Bausteinen:
+ * Knoepfe aus `Button`, Felder mit `FELD_KLASSE`, Fehlertext in der Farbe
+ * von `TEXTFELD_FARBEN.fehler`. Die Knoepfe bleiben echt `disabled`, solange
+ * etwas laeuft — die Fokusfuehrung oben prueft genau das.
  */
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { FELD_KLASSE, TEXTFELD_FARBEN } from "@/components/ui/textfeld";
 import {
   AUSGABE_GRENZEN,
   MELDUNGEN_AUSGABEN,
@@ -44,6 +49,7 @@ import {
   type LinkAusgabe,
 } from "@/lib/ausgaben";
 import { heuteInBerlin } from "@/lib/kalendertag";
+import { cn } from "@/lib/utils";
 
 /** Woerter je Art: ein Gegenstand wird uebergeben, ein Zugang eingerichtet (G4). */
 export const VERMERK_TEXTE: Readonly<
@@ -219,7 +225,7 @@ export function AusgabeVermerk({
     <div
       ref={blockRef}
       tabIndex={-1}
-      className="mt-2 rounded-lg border border-border bg-card px-3 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="mt-2 rounded-lg border border-hairline px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
       data-ausgabe-vermerk={aufgabeId}
     >
       {ausgabe.stuecke.length > 0 && (
@@ -229,22 +235,22 @@ export function AusgabeVermerk({
             return (
               <li
                 key={s.id}
-                className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground"
+                className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink"
                 data-ausgabe-stueck={s.id}
               >
-                <span className="min-w-0 break-words">{text}</span>
+                <span className="min-w-0 wrap-break-word">{text}</span>
                 {s.entfernbar && (
-                  <button
-                    type="button"
+                  <Button
+                    variante="ghost"
+                    groesse="sm"
                     onClick={() => entfernen(s.id, entfernbare.indexOf(s.id))}
                     disabled={aus}
                     data-ausgabe-entfernen={s.id}
                     aria-label={`Vermerk „${text}“ entfernen`}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <X className="h-3 w-3" aria-hidden="true" />
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
                     Entfernen
-                  </button>
+                  </Button>
                 )}
               </li>
             );
@@ -253,40 +259,40 @@ export function AusgabeVermerk({
       )}
 
       {ausgabe.stuecke.length === 0 && erledigt && (
-        <p className="text-xs font-medium text-foreground" data-vermerk-fehlt>
+        <p className="text-xs font-medium text-ink" data-vermerk-fehlt>
           {texte.fehlt}
         </p>
       )}
 
       {fehler && (
-        <p ref={fehlerRef} tabIndex={-1} role="alert" className="mt-1 text-xs font-medium text-destructive outline-none">
+        <p
+          ref={fehlerRef}
+          tabIndex={-1}
+          role="alert"
+          className={cn("mt-1 text-xs font-medium outline-none", TEXTFELD_FARBEN.fehler)}
+        >
           {fehler}
         </p>
       )}
 
       {ausgabe.moeglich && !offen && (
-        <button
-          ref={vermerkenRef}
-          type="button"
-          onClick={oeffnen}
-          disabled={aus}
-          className="mt-1 text-xs text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
-        >
+        <Button ref={vermerkenRef} groesse="sm" onClick={oeffnen} disabled={aus} className="mt-2">
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {texte.titel}
-        </button>
+        </Button>
       )}
 
       {ausgabe.moeglich && offen && (
         <form id={formId} onSubmit={speichern} className="mt-2 space-y-2" aria-label={texte.titel}>
-          <p className="text-xs font-semibold text-foreground">{texte.titel}</p>
+          <p className="text-xs font-semibold text-ink">{texte.titel}</p>
           {zeilen.map((z, i) => {
             const kennungId = `${formId}-kennung-${z.nr}`;
             const datumId = `${formId}-datum-${z.nr}`;
             const stueck = zeilen.length > 1 ? ` – Stück ${i + 1}` : "";
             return (
               <div key={z.nr} className="flex flex-wrap items-end gap-2" data-vermerk-zeile={i}>
-                <div className="min-w-0 flex-1">
-                  <label htmlFor={kennungId} className="block text-xs text-muted-foreground">
+                <div className="min-w-0 flex-1 basis-40">
+                  <label htmlFor={kennungId} className="block text-xs text-ink-2">
                     {`${ausgabe.kennungLabel}${stueck} (optional)`}
                   </label>
                   <input
@@ -296,11 +302,11 @@ export function AusgabeVermerk({
                     maxLength={AUSGABE_GRENZEN.kennung}
                     onChange={(e) => zeileSetzen(z.nr, { kennung: e.target.value })}
                     autoFocus={i === zeilen.length - 1}
-                    className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-base text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring sm:text-sm"
+                    className={cn(FELD_KLASSE, "mt-1 text-base sm:text-sm")}
                   />
                 </div>
                 <div>
-                  <label htmlFor={datumId} className="block text-xs text-muted-foreground">
+                  <label htmlFor={datumId} className="block text-xs text-ink-2">
                     {`${texte.datum}${stueck}`}
                   </label>
                   <input
@@ -309,57 +315,49 @@ export function AusgabeVermerk({
                     value={z.datum}
                     max={tag}
                     onChange={(e) => zeileSetzen(z.nr, { datum: e.target.value })}
-                    className="rounded-lg border border-input bg-background px-2 py-1.5 text-base text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring sm:text-sm"
+                    className={cn(FELD_KLASSE, "mt-1 w-auto text-base sm:text-sm")}
                   />
                 </div>
                 {zeilen.length > 1 && (
-                  <button
-                    type="button"
+                  <Button
+                    variante="ghost"
+                    groesse="sm"
                     onClick={() => weglassen(z.nr)}
                     disabled={aus}
                     aria-label={`Stück ${i + 1} weglassen`}
-                    className="mb-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                    className="mb-1 px-2"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </Button>
                 )}
               </div>
             );
           })}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {zeilen.length < AUSGABE_GRENZEN.stueckJeVermerk ? (
-              <button
+              <Button
                 ref={weiterRef}
-                type="button"
+                variante="ghost"
+                groesse="sm"
                 onClick={() => {
                   const neu = leereZeile();
                   setZeilen((prev) => [...prev, neu]);
                 }}
                 disabled={aus}
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
               >
-                <Plus className="h-3 w-3" aria-hidden="true" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 weiteres Stück
-              </button>
+              </Button>
             ) : (
               <span />
             )}
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={schliessen}
-                disabled={laeuft}
-                className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-              >
+              <Button variante="ghost" groesse="sm" onClick={schliessen} disabled={laeuft}>
                 Abbrechen
-              </button>
-              <button
-                type="submit"
-                disabled={aus}
-                className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
-              >
+              </Button>
+              <Button type="submit" variante="primary" groesse="sm" disabled={aus}>
                 {laeuft ? "Wird gespeichert …" : texte.speichern}
-              </button>
+              </Button>
             </div>
           </div>
         </form>

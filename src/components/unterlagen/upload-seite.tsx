@@ -52,15 +52,31 @@
  *      nicht mehr. Scheitert das Laden, bleibt die Seite wenigstens auf „nur
  *      lesen".
  *
- * Kopf, Ladezustand, Fehlerseite und CREDO-Linie folgen
- * src/components/abteilungsaufgaben/aufgaben-seite.tsx.
+ * Oberflaeche (UX-Umbau U5c, Feinplan U5, 4.7): Laden und Fehlerseite stehen
+ * seit U5a als `LinkZustand` im Rahmen, die Arbeitsansicht seit U5c im
+ * `FormularRahmen` (Kopf mit der Vorgangsnummer). Je Unterlage eine Zeile der
+ * Gruppe „Angeforderte Unterlagen“ mit dem Stand als `Statuspille`
+ * (`UNTERLAGE_STAND_TON`: die Person ist dran `info`, die Personalabteilung
+ * `wait`, zurueckgewiesen `critical`, angenommen `ok`, entfaellt `neutral`);
+ * Frist als `Hinweis`, Original, Begruendung und „voll“ als `ZeilenHinweis`.
+ * Der Balken mit „Unterlagen übermitteln“ klebt am unteren Rand der Spalte
+ * (`sticky`), statt fest ueber der ganzen Breite zu liegen. Aufrufe, Texte,
+ * Fokusfuehrung und `data-*`-Kennungen sind unveraendert.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import Image from "next/image";
-import { CredoLinie } from "@/components/credo-linie";
+import { Check, Plus, X } from "lucide-react";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { BUTTON_FARBEN, Button } from "@/components/ui/button";
+import { Gruppe } from "@/components/ui/gruppe";
+import { Hinweis } from "@/components/ui/hinweis";
+import { Leerzustand } from "@/components/ui/leerzustand";
+import { Statuspille, type StatusTon } from "@/components/ui/statuspille";
+import { FELD_KLASSE, TEXTFELD_FARBEN } from "@/components/ui/textfeld";
+import { Textverweis } from "@/components/ui/textverweis";
+import { ZEILEN_HINWEIS_TOENE, ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { cn } from "@/lib/utils";
 import type { LinkGrund } from "@/lib/oeffentliche-links";
 import { formatBytes } from "@/lib/format";
 import { formatKalendertagLang, heuteInBerlin, istKalendertag, tageZwischen } from "@/lib/kalendertag";
@@ -190,28 +206,25 @@ export const DATENSCHUTZ_ABSCHNITTE: readonly DatenschutzAbschnitt[] = [
  * ist per Tastatur bedienbar.
  */
 function DatenschutzHinweise({ verantwortlicheStelle }: { verantwortlicheStelle: string }) {
-  const ueberschrift = "font-semibold text-foreground";
+  const ueberschrift = "font-semibold text-ink";
   return (
-    <details data-fusszeile="datenschutz" className="rounded-lg border bg-background px-3 py-2">
-      <summary className="cursor-pointer font-medium text-foreground">{DATENSCHUTZ_KONTAKT.UEBERSCHRIFT}</summary>
+    <details data-fusszeile="datenschutz" className="rounded-lg bg-card px-3 py-2 ring-1 ring-hairline">
+      <summary className="cursor-pointer rounded-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action">
+        {DATENSCHUTZ_KONTAKT.UEBERSCHRIFT}
+      </summary>
       <div className="mt-3 space-y-3">
         <section data-datenschutz="verantwortlicher">
           <h2 className={ueberschrift}>Verantwortlicher</h2>
           <p>{verantwortlicheStelle}</p>
           <p>
-            E-Mail:{" "}
-            <a className="underline underline-offset-2" href={`mailto:${DATENSCHUTZ_KONTAKT.EMAIL}`}>
-              {DATENSCHUTZ_KONTAKT.EMAIL}
-            </a>
+            E-Mail: <Textverweis href={`mailto:${DATENSCHUTZ_KONTAKT.EMAIL}`}>{DATENSCHUTZ_KONTAKT.EMAIL}</Textverweis>
           </p>
         </section>
         <section data-datenschutz="dsb">
           <h2 className={ueberschrift}>Datenschutzbeauftragter</h2>
           <p>
             {DATENSCHUTZ_KONTAKT.DSB_NAME}, Tel.{" "}
-            <a className="underline underline-offset-2" href={DATENSCHUTZ_KONTAKT.DSB_TELEFON_LINK}>
-              {DATENSCHUTZ_KONTAKT.DSB_TELEFON}
-            </a>
+            <Textverweis href={DATENSCHUTZ_KONTAKT.DSB_TELEFON_LINK}>{DATENSCHUTZ_KONTAKT.DSB_TELEFON}</Textverweis>
           </p>
         </section>
         {DATENSCHUTZ_ABSCHNITTE.map((abschnitt) => (
@@ -408,15 +421,35 @@ function istOffen(p: OeffentlichePosition): boolean {
   return p.stand === "OFFEN" || p.stand === "ZURUECKGEWIESEN" || p.stand === "BEREIT";
 }
 
-/** Farben wie im Mockup (P:1352-1375): zurueckgewiesen rot, bereit gelb, uebermittelt blau. */
-const AUSSEHEN: Readonly<Record<PersonenStand, { karte: string; kreis: string; pille: string; zeichen: string }>> = {
-  OFFEN: { karte: "border-border bg-card", kreis: "bg-amber-100 text-amber-700", pille: "bg-gray-100 text-gray-700", zeichen: "+" },
-  ZURUECKGEWIESEN: { karte: "border-red-200 bg-red-50/60", kreis: "bg-red-100 text-red-700", pille: "bg-red-100 text-red-700", zeichen: "!" },
-  BEREIT: { karte: "border-amber-300 bg-amber-50/60", kreis: "bg-amber-100 text-amber-700", pille: "bg-amber-100 text-amber-800", zeichen: "+" },
-  UEBERMITTELT: { karte: "border-[#009AC6]/30 bg-[#009AC6]/5", kreis: "bg-[#009AC6]/15 text-[#00789a]", pille: "bg-blue-100 text-blue-700", zeichen: "✓" },
-  ANGENOMMEN: { karte: "border-green-200 bg-green-50", kreis: "bg-green-100 text-green-700", pille: "bg-green-100 text-green-700", zeichen: "✓" },
-  ENTFAELLT: { karte: "border-border bg-muted", kreis: "bg-gray-100 text-gray-500", pille: "bg-gray-100 text-gray-600", zeichen: "–" },
+/**
+ * Ton der Statuspille je Stand (U5c): `info` = die Person ist dran, `wait` =
+ * die Personalabteilung prueft, `critical` = zurueckgewiesen, `ok` =
+ * angenommen, `neutral` = entfaellt. Den Text sagt der Server (`standText`).
+ */
+export const UNTERLAGE_STAND_TON: Readonly<Record<PersonenStand, StatusTon>> = {
+  OFFEN: "info",
+  BEREIT: "info",
+  ZURUECKGEWIESEN: "critical",
+  UEBERMITTELT: "wait",
+  ANGENOMMEN: "ok",
+  ENTFAELLT: "neutral",
 };
+
+/** Abstand ueber dem Balken, den `scroll-padding-bottom` zusaetzlich freihaelt. */
+const BALKEN_LUFT = 8;
+
+/**
+ * Das Dateifeld ist unsichtbar, sein Label ist der Knopf — gezeichnet wie ein
+ * `Button` `secondary` (dieselben Farben aus `BUTTON_FARBEN`), dazu 44 px
+ * Tippflaeche und der Fokusring des Feldes.
+ */
+const DATEI_KNOPF = cn(
+  "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-2 text-center text-sm font-semibold transition-colors sm:w-auto",
+  BUTTON_FARBEN.secondary.ruhe,
+  BUTTON_FARBEN.secondary.hover,
+  "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-action",
+  "peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
+);
 
 /** Ids der Kachel — die Fokusfuehrung nach „Entfernen" und Übermitteln greift darauf zu. */
 const kachelIds = (positionId: string) => ({
@@ -458,38 +491,27 @@ function PositionKachel({
 }: KachelProps) {
   const ids = kachelIds(position.id);
   const offen = istOffen(position) && !nurLesen;
-  const aussehen = AUSSEHEN[position.stand] ?? AUSSEHEN.OFFEN;
   const platzFrei = position.entwuerfe.length < grenzen.maxDateienJePosition;
+  const FehlerSymbol = ZEILEN_HINWEIS_TOENE.critical.symbol;
 
   return (
-    <section
-      aria-labelledby={ids.titel}
-      className={`rounded-xl border p-4 shadow-sm sm:p-5 ${aussehen.karte}`}
-      data-position={position.id}
-    >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${aussehen.kreis}`}
+    <section aria-labelledby={ids.titel} className="px-4 py-4" data-position={position.id}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        {/* tabIndex -1: letzter Halt der Fokusfuehrung nach „Entfernen". */}
+        <h3
+          id={ids.titel}
+          tabIndex={-1}
+          className="min-w-0 rounded-sm text-base font-semibold text-ink wrap-break-word focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         >
-          {aussehen.zeichen}
-        </span>
-        <div className="min-w-0 flex-1">
-          {/* tabIndex -1: letzter Halt der Fokusfuehrung nach „Entfernen". */}
-          <h2 id={ids.titel} tabIndex={-1} className="break-words text-base font-semibold text-foreground outline-none">
-            {position.bezeichnung}
-          </h2>
-          <span
-            className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${aussehen.pille}`}
-            data-stand={position.stand}
-          >
-            {position.standText}
-          </span>
-        </div>
+          {position.bezeichnung}
+        </h3>
+        <Statuspille ton={UNTERLAGE_STAND_TON[position.stand] ?? "info"} className="shrink-0" data-stand={position.stand}>
+          {position.standText}
+        </Statuspille>
       </div>
 
       {position.hinweis && (
-        <p className="mt-3 whitespace-pre-line break-words text-sm text-muted-foreground" data-hinweis>
+        <p className="mt-2 whitespace-pre-line text-sm text-ink-2 wrap-break-word" data-hinweis>
           {position.hinweis}
         </p>
       )}
@@ -497,37 +519,41 @@ function PositionKachel({
       {/* Immer, ausser die Unterlage entfaellt (P:1457): Auch nach dem Übermitteln
           und nach der Annahme fehlt das Original noch — das Portal verfolgt es nicht. */}
       {position.originalErforderlich && position.stand !== "ENTFAELLT" && (
-        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-original>
+        <ZeilenHinweis ton="info" className="mt-3 text-sm" data-original>
           {UPLOAD_SEITE_TEXTE.ORIGINAL}
-        </p>
+        </ZeilenHinweis>
       )}
 
       {/* Die Begruendung steht auch dann noch da, wenn schon neue Dateien bereitliegen. */}
       {position.begruendung && offen && (
-        <div className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" data-begruendung>
-          <p>{UPLOAD_SEITE_TEXTE.ZURUECKGEWIESEN}</p>
-          <p className="mt-1 whitespace-pre-line break-words italic">{position.begruendung}</p>
-        </div>
+        <ZeilenHinweis ton="critical" className="mt-3 text-sm" data-begruendung>
+          {UPLOAD_SEITE_TEXTE.ZURUECKGEWIESEN}
+          <span className="mt-1 block whitespace-pre-line italic wrap-break-word">{position.begruendung}</span>
+        </ZeilenHinweis>
       )}
 
       {position.entwuerfe.length > 0 && (
-        <ul className="mt-3 divide-y rounded-lg border bg-card" aria-label={`Bereit zum Übermitteln: ${position.bezeichnung}`}>
+        <ul
+          className="mt-3 divide-y divide-hairline rounded-lg ring-1 ring-hairline"
+          aria-label={`Bereit zum Übermitteln: ${position.bezeichnung}`}
+        >
           {position.entwuerfe.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-3 py-1 pl-3 pr-1" data-datei={d.id}>
-              <span className="min-w-0 break-all text-sm text-foreground">
-                {d.name} <span className="whitespace-nowrap text-xs text-muted-foreground">· {formatBytes(d.groesse)}</span>
+              <span className="min-w-0 break-all text-sm text-ink">
+                {d.name} <span className="whitespace-nowrap text-xs text-ink-2">· {formatBytes(d.groesse)}</span>
               </span>
               {offen && (
-                <button
+                <Button
                   id={entfernenKnopfId(d.id)}
-                  type="button"
+                  variante="ghost"
                   onClick={() => onEntfernen(d)}
                   disabled={beschaeftigt}
                   aria-label={`${d.name} entfernen`}
-                  className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                  className="min-h-11 shrink-0"
                 >
+                  <X className="h-4 w-4" aria-hidden="true" />
                   Entfernen
-                </button>
+                </Button>
               )}
             </li>
           ))}
@@ -536,7 +562,7 @@ function PositionKachel({
 
       {position.fristpflichtig && offen && (
         <div className="mt-3">
-          <label htmlFor={ids.fristFeld} className="mb-1 block text-sm font-medium text-foreground">
+          <label htmlFor={ids.fristFeld} className="mb-1 block text-sm font-semibold text-ink">
             {UPLOAD_SEITE_TEXTE.GUELTIG_BIS_LABEL}
           </label>
           <input
@@ -547,16 +573,24 @@ function PositionKachel({
             onBlur={(e) => onGueltigBisVerlassen(e.currentTarget.value)}
             aria-invalid={datumFehler ? true : undefined}
             aria-describedby={datumFehler ? `${ids.fristFehler} ${ids.fristHinweis}` : ids.fristHinweis}
-            className={`min-h-11 w-full rounded-lg border bg-background px-3 py-2 text-base text-foreground outline-none focus:ring-1 sm:w-auto sm:text-sm ${
-              datumFehler ? "border-red-400 focus:border-red-500 focus:ring-red-500" : "border-input focus:border-ring focus:ring-ring"
-            }`}
+            className={cn(
+              FELD_KLASSE,
+              "min-h-11 text-base sm:w-auto sm:text-sm",
+              datumFehler && TEXTFELD_FARBEN.fehlerRand,
+            )}
           />
           {datumFehler && (
-            <p id={ids.fristFehler} role="alert" className="mt-1 break-words text-sm text-red-800" data-datum-fehler>
+            <p
+              id={ids.fristFehler}
+              role="alert"
+              className={cn("mt-1 flex items-start gap-1.5 text-sm font-medium wrap-break-word", TEXTFELD_FARBEN.fehler)}
+              data-datum-fehler
+            >
+              <FehlerSymbol aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
               {datumFehler}
             </p>
           )}
-          <p id={ids.fristHinweis} className="mt-1 text-xs text-muted-foreground">
+          <p id={ids.fristHinweis} className="mt-1 text-xs text-ink-2">
             {UPLOAD_SEITE_TEXTE.GUELTIG_BIS_HINWEIS}
           </p>
         </div>
@@ -565,15 +599,18 @@ function PositionKachel({
       {/* Voll: Statt des Dateifelds steht da, warum keins mehr da ist — auch
           nach einem Neuladen, nicht nur nach einer abgewiesenen elften Datei. */}
       {offen && !platzFrei && (
-        <p className="mt-3 rounded-lg border border-border bg-muted px-3 py-2 text-sm text-muted-foreground" data-voll>
+        <ZeilenHinweis ton="info" className="mt-3 text-sm" data-voll>
           {MELDUNGEN.ZU_VIELE_DATEIEN_POSITION} {UPLOAD_SEITE_TEXTE.VOLL_ENTFERNEN}
-        </p>
+        </ZeilenHinweis>
       )}
 
       {/* Das Feld selbst ist unsichtbar, das Label ist der Knopf. Kein `capture`:
           So bietet das Handy Kamera UND Dateiauswahl an (5.4). */}
+      {/* `relative` + `bottom-0`: Das unsichtbare Feld sitzt an der Unterkante
+          seines Knopfs — rollt der Browser es in den Fokus, landet der ganze
+          Knopf ueber dem klebenden Balken (scroll-padding-bottom der Seite). */}
       {offen && platzFrei && (
-        <div className="mt-3">
+        <div className="relative mt-3">
           <input
             id={ids.dateiFeld}
             type="file"
@@ -585,25 +622,21 @@ function PositionKachel({
               e.target.value = "";
               onDateien(dateien);
             }}
-            className="peer sr-only"
+            className="peer sr-only bottom-0 left-0"
           />
-          <label
-            htmlFor={ids.dateiFeld}
-            className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-center text-sm font-semibold text-white transition-colors hover:bg-amber-700 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 sm:w-auto sm:justify-start"
-          >
-            <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-            <span className="break-words">{dateiFeldLabel(position.bezeichnung)}</span>
+          <label htmlFor={ids.dateiFeld} className={DATEI_KNOPF}>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="wrap-break-word">{dateiFeldLabel(position.bezeichnung)}</span>
           </label>
         </div>
       )}
 
       {fehler.length > 0 && (
-        <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" data-fehler>
-          <ul className="space-y-1">
+        <div role="alert" className={cn("mt-3 flex items-start gap-2 text-sm", ZEILEN_HINWEIS_TOENE.critical.text)} data-fehler>
+          <FehlerSymbol aria-hidden="true" className={cn("mt-0.5 h-4 w-4 shrink-0", ZEILEN_HINWEIS_TOENE.critical.farbe)} />
+          <ul className="min-w-0 flex-1 space-y-1">
             {fehler.map((f, i) => (
-              <li key={i} className="break-words">
+              <li key={i} className="wrap-break-word">
                 {f}
               </li>
             ))}
@@ -711,6 +744,26 @@ export function UploadSeite({ token }: UploadSeiteProps) {
   // gewinnt). Erst NACH der Aktion: Solange sie laeuft, sind Knoepfe und
   // Dateifeld gesperrt und nehmen keinen Fokus an.
   const fokusDanachRef = useRef<string[] | null>(null);
+
+  // Solange der Balken steht, haelt `scroll-padding-bottom` an der Wurzel seine
+  // Hoehe frei (WCAG 2.4.11): Sonst rollte der Browser ein fokussiertes Feld
+  // nur bis an die Unterkante des Fensters — unter den klebenden Balken.
+  // Callback-Ref, weil der Balken erst mit den Daten erscheint.
+  const balkenFreihalten = useCallback((balken: HTMLDivElement | null) => {
+    if (!balken) return;
+    const wurzel = document.documentElement;
+    const vorher = wurzel.style.scrollPaddingBottom;
+    const setzen = () => {
+      wurzel.style.scrollPaddingBottom = `${balken.offsetHeight + BALKEN_LUFT}px`;
+    };
+    setzen();
+    const groesse = typeof ResizeObserver !== "undefined" ? new ResizeObserver(setzen) : null;
+    groesse?.observe(balken);
+    return () => {
+      groesse?.disconnect();
+      wurzel.style.scrollPaddingBottom = vorher;
+    };
+  }, []);
 
   useEffect(() => {
     aktivRef.current = true;
@@ -1087,64 +1140,51 @@ export function UploadSeite({ token }: UploadSeiteProps) {
     !daten.linkGueltigBis && istKalendertag(daten.frist) ? fristCountdown(tageZwischen(heute, daten.frist)) : null;
   const hervorgehoben = daten.linkGueltigBis ? formatKalendertagLang(daten.linkGueltigBis) : daten.fristLang;
   const einrichtung = daten.einrichtung.trim();
+  const FehlerSymbol = ZEILEN_HINWEIS_TOENE.critical.symbol;
 
   return (
-    <div className={`flex min-h-screen flex-col bg-muted ${zeigeBalken ? "pb-52 sm:pb-32" : ""}`}>
-      {/* Kopf */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Image src="/credo_logo.svg" alt="CREDO" width={100} height={33} priority />
-            <div className="hidden sm:block">
-              <p className="text-sm font-bold text-foreground">HR-Portal</p>
-              <p className="text-xs text-muted-foreground">Unterlagen nachreichen</p>
-            </div>
-          </div>
-          {daten.vorgangsnummer && (
-            <span
-              className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground"
-              data-vorgangsnummer
-            >
-              Vorgang <span className="font-mono">{daten.vorgangsnummer}</span>
-            </span>
-          )}
-        </div>
-        <CredoLinie height={2} />
-      </header>
-
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">
-        <h1 className="text-xl font-bold text-foreground sm:text-2xl">Unterlagen nachreichen</h1>
-        {kopfzeile && (
-          <p className="mt-1 break-words text-sm text-muted-foreground" data-kopfzeile>
-            {kopfzeile}
-          </p>
-        )}
+    <FormularRahmen
+      titel={TITEL}
+      unterzeile={kopfzeile ? <span data-kopfzeile>{kopfzeile}</span> : undefined}
+      kopfZusatz={
+        daten.vorgangsnummer ? (
+          <span className="text-xs font-medium text-ink-2" data-vorgangsnummer>
+            Vorgang <span className="font-mono">{daten.vorgangsnummer}</span>
+          </span>
+        ) : undefined
+      }
+    >
+      <div className="space-y-6">
+        <h1 className="text-xl font-semibold text-ink wrap-break-word">Unterlagen nachreichen</h1>
 
         {nurLesen && (
-          <div role="status" className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-800">
-            {daten.meldung ?? MELDUNGEN.ALLES_GEPRUEFT}
+          <div role="status" className="flex items-start gap-3 rounded-xl bg-card px-4 py-4 ring-1 ring-hairline">
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok"
+            >
+              <Check className="h-4 w-4" />
+            </span>
+            <p className="self-center text-sm font-medium text-ink">{daten.meldung ?? MELDUNGEN.ALLES_GEPRUEFT}</p>
           </div>
         )}
 
         {/* Ist nichts mehr offen, gibt es auch keine Frist mehr zu nennen — nur den Stand. */}
         {!nurLesen && !zeigeBalken && !bestaetigung && (
-          <p
-            className="mt-4 rounded-xl border border-[#009AC6]/30 bg-[#009AC6]/5 px-4 py-3 text-sm text-foreground"
-            data-alles-uebermittelt
-          >
-            {UPLOAD_SEITE_TEXTE.ALLES_UEBERMITTELT}
-          </p>
+          <Hinweis ton="wait" titel="Alles übermittelt">
+            <p data-alles-uebermittelt>{UPLOAD_SEITE_TEXTE.ALLES_UEBERMITTELT}</p>
+          </Hinweis>
         )}
 
         {zeigeBalken && (
-          <div className="mt-4 rounded-xl border border-[#FBC900]/60 bg-[#FBC900]/10 px-4 py-3" data-fristkasten>
-            <p className="text-sm text-foreground">{mitHervorhebung(daten.fristSatz, hervorgehoben)}</p>
+          <Hinweis ton="info" titel="Frist" data-fristkasten>
+            <p>{mitHervorhebung(daten.fristSatz, hervorgehoben)}</p>
             {countdown && (
-              <p className="mt-0.5 text-xs text-muted-foreground" data-countdown>
+              <p className="mt-0.5 text-xs" data-countdown>
                 {countdown}
               </p>
             )}
-          </div>
+          </Hinweis>
         )}
 
         {bestaetigung && (
@@ -1152,47 +1192,52 @@ export function UploadSeite({ token }: UploadSeiteProps) {
             ref={bestaetigungRef}
             tabIndex={-1}
             aria-labelledby="bestaetigung-titel"
-            className="mt-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900 outline-none focus-visible:ring-2 focus-visible:ring-green-600"
+            className="flex items-start gap-3 rounded-xl bg-card px-4 py-4 text-sm text-ink ring-1 ring-hairline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
             data-bestaetigung
           >
-            <h2 id="bestaetigung-titel" className="text-base font-bold text-green-800">
-              {bestaetigung.nichtsNeues
-                ? "Ihre Unterlagen sind bereits übermittelt."
-                : "Vielen Dank – Ihre Unterlagen sind übermittelt."}
-            </h2>
-            {bestaetigung.uebermittelt.length > 0 && (
-              <p className="mt-1 break-words">Übermittelt: {bestaetigung.uebermittelt.join(", ")}.</p>
-            )}
-            {/* Wer den Scan uebermittelt hat, haelt sich sonst genau hier fuer fertig. */}
-            {bestaetigung.original.length > 0 && (
-              <p className="mt-1 break-words font-medium" data-original-bestaetigung>
-                {originalBestaetigungText(bestaetigung.original)}
-              </p>
-            )}
-            {bestaetigung.offen.length > 0 ? (
-              <p className="mt-1 break-words" data-noch-offen>
-                Noch offen: {bestaetigung.offen.join(", ")}. Diese Unterlagen können Sie später über denselben Link
-                hochladen und übermitteln.
-              </p>
-            ) : (
-              <p className="mt-1">{UPLOAD_SEITE_TEXTE.PRUEFUNG}</p>
-            )}
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok"
+            >
+              <Check className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id="bestaetigung-titel" className="text-base font-semibold text-ink">
+                {bestaetigung.nichtsNeues
+                  ? "Ihre Unterlagen sind bereits übermittelt."
+                  : "Vielen Dank – Ihre Unterlagen sind übermittelt."}
+              </h2>
+              {bestaetigung.uebermittelt.length > 0 && (
+                <p className="mt-1 wrap-break-word">Übermittelt: {bestaetigung.uebermittelt.join(", ")}.</p>
+              )}
+              {/* Wer den Scan uebermittelt hat, haelt sich sonst genau hier fuer fertig. */}
+              {bestaetigung.original.length > 0 && (
+                <p className="mt-1 font-semibold wrap-break-word" data-original-bestaetigung>
+                  {originalBestaetigungText(bestaetigung.original)}
+                </p>
+              )}
+              {bestaetigung.offen.length > 0 ? (
+                <p className="mt-1 text-ink-2 wrap-break-word" data-noch-offen>
+                  Noch offen: {bestaetigung.offen.join(", ")}. Diese Unterlagen können Sie später über denselben Link
+                  hochladen und übermitteln.
+                </p>
+              ) : (
+                <p className="mt-1 text-ink-2">{UPLOAD_SEITE_TEXTE.PRUEFUNG}</p>
+              )}
+            </div>
           </section>
         )}
 
         {daten.nachricht && (
-          <section aria-labelledby="nachricht-titel" className="mt-4 rounded-xl border bg-card p-4 shadow-sm">
-            <h2 id="nachricht-titel" className="text-sm font-semibold text-foreground">
-              Nachricht der Personalabteilung
-            </h2>
-            <p className="mt-1 whitespace-pre-line break-words text-sm text-foreground" data-nachricht>
+          <Gruppe titel="Nachricht der Personalabteilung">
+            <p className="whitespace-pre-line px-4 py-3 text-sm text-ink wrap-break-word" data-nachricht>
               {daten.nachricht}
             </p>
-          </section>
+          </Gruppe>
         )}
 
         {zeigeBalken && (
-          <p className="mt-4 text-sm text-muted-foreground" data-erklaerung>
+          <p className="text-sm text-ink-2" data-erklaerung>
             Sie können zu jeder Unterlage mehrere Dateien hochladen, zum Beispiel Vorder- und Rückseite – als PDF,
             JPG, PNG oder WebP, höchstens {formatBytes(daten.grenzen.maxDateiBytes)} je Datei. Die
             Personalabteilung sieht Ihre Dateien erst, wenn Sie „{UPLOAD_SEITE_TEXTE.UEBERMITTELN}“ wählen. Bis
@@ -1202,12 +1247,12 @@ export function UploadSeite({ token }: UploadSeiteProps) {
 
         {/* Ohne Balken (nach einem Neuladen ist nichts mehr offen) steht die Meldung hier. */}
         {seitenMeldung && !zeigeBalken && (
-          <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen>
             {seitenMeldung}
-          </p>
+          </Hinweis>
         )}
 
-        <div className="mt-4 space-y-3">
+        <Gruppe titel="Angeforderte Unterlagen">
           {daten.positionen.map((p) => (
             <PositionKachel
               key={p.id}
@@ -1228,18 +1273,55 @@ export function UploadSeite({ token }: UploadSeiteProps) {
               onGueltigBisVerlassen={(wert) => gueltigBisVerlassen(p, wert)}
             />
           ))}
-          {daten.positionen.length === 0 && (
-            <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-              Es sind keine Unterlagen angefordert.
-            </p>
-          )}
-        </div>
-      </main>
+          {daten.positionen.length === 0 && <Leerzustand symbol={Check} titel="Es sind keine Unterlagen angefordert." />}
+        </Gruppe>
 
-      {/* Fusszeile: verantwortliche Stelle, Datenschutz, Hinweise zum Link */}
-      <footer className="border-t bg-card px-4 py-6">
-        <div className="mx-auto max-w-2xl space-y-2 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground" data-fusszeile="hinweise">
+        {/* Balken: Stand und „Unterlagen übermitteln“ — klebt am unteren Rand der
+            Spalte, bis die Fusszeile kommt (kein Schatten: der gehoert nur
+            Dialog, Toast und Menue). */}
+        {zeigeBalken && (
+          <div
+            ref={balkenFreihalten}
+            className="sticky bottom-0 z-10 -mx-4 border-t border-hairline bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:rounded-xl sm:border-t-0 sm:ring-1 sm:ring-hairline"
+            data-balken
+          >
+            {seitenMeldung && (
+              <p
+                role="alert"
+                className={cn("mb-2 flex items-start gap-2 text-sm font-medium wrap-break-word", ZEILEN_HINWEIS_TOENE.critical.text)}
+              >
+                <FehlerSymbol aria-hidden="true" className={cn("mt-0.5 h-4 w-4 shrink-0", ZEILEN_HINWEIS_TOENE.critical.farbe)} />
+                {seitenMeldung}
+              </p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p aria-live="polite" className="text-sm font-medium text-ink" data-balken-stand>
+                  {warteHinweis ?? fortschritt ?? bereitText(anzahlBereit)}
+                </p>
+                {/* Übermitteln ist fuer diese Unterlagen endgueltig — deshalb die Namen VOR dem Tippen. */}
+                {anzahlBereit > 0 && (
+                  <p id="balken-bereit" className="mt-0.5 text-xs text-ink-2 wrap-break-word" data-balken-bereit>
+                    {bereitNamenText(bereiteNamen)}
+                  </p>
+                )}
+              </div>
+              <Button
+                variante="primary"
+                onClick={uebermitteln}
+                aria-describedby={anzahlBereit > 0 ? "balken-bereit" : undefined}
+                disabled={beschaeftigt || anzahlBereit === 0}
+                className="min-h-11 sm:shrink-0"
+              >
+                {UPLOAD_SEITE_TEXTE.UEBERMITTELN}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Fusszeile: verantwortliche Stelle, Datenschutz, Hinweise zum Link */}
+        <footer className="space-y-2 border-t border-hairline pt-6 text-xs text-ink-2">
+          <p className="font-medium text-ink" data-fusszeile="hinweise">
             {UPLOAD_SEITE_TEXTE.LINK_PERSOENLICH} {UPLOAD_SEITE_TEXTE.KEINE_EMAIL}
           </p>
           <p data-fusszeile="verantwortliche-stelle">Verantwortliche Stelle: {daten.verantwortlicheStelle}.</p>
@@ -1248,43 +1330,8 @@ export function UploadSeite({ token }: UploadSeiteProps) {
             © {heute.slice(0, 4)}
             {einrichtung ? ` ${einrichtung}` : ""}
           </p>
-        </div>
-      </footer>
-
-      {/* Fester Balken unten: Stand und „Unterlagen übermitteln" */}
-      {zeigeBalken && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-card shadow-[0_-2px_8px_rgba(0,0,0,0.06)]" data-balken>
-          <div className="mx-auto max-w-2xl px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
-            {seitenMeldung && (
-              <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                {seitenMeldung}
-              </p>
-            )}
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p aria-live="polite" className="text-sm font-medium text-foreground" data-balken-stand>
-                  {warteHinweis ?? fortschritt ?? bereitText(anzahlBereit)}
-                </p>
-                {/* Übermitteln ist fuer diese Unterlagen endgueltig — deshalb die Namen VOR dem Tippen. */}
-                {anzahlBereit > 0 && (
-                  <p id="balken-bereit" className="mt-0.5 break-words text-xs text-muted-foreground" data-balken-bereit>
-                    {bereitNamenText(bereiteNamen)}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={uebermitteln}
-                aria-describedby={anzahlBereit > 0 ? "balken-bereit" : undefined}
-                disabled={beschaeftigt || anzahlBereit === 0}
-                className="min-h-11 rounded-lg bg-credo-gruen px-5 text-sm font-semibold text-white transition-colors hover:bg-[#5a9420] disabled:opacity-50 sm:shrink-0"
-              >
-                {UPLOAD_SEITE_TEXTE.UEBERMITTELN}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+        </footer>
+      </div>
+    </FormularRahmen>
   );
 }

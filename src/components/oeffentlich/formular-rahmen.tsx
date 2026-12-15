@@ -18,6 +18,9 @@
  *   - Der Speicherstand ist eine Statusmeldung (`role="status"`); er nennt die
  *     Uhrzeit in deutscher Zeit, nie nur einen Haken.
  *   - Keine Anrede, keine Fachbegriffe des Portals im Kopf.
+ *   - Speicherstand bzw. Zusatz stehen ab 640 px rechts, darunter unter der
+ *     Unterzeile (U5c): Neben dem Logo blieben am Handy sonst nur rund 70 px
+ *     fuer den Titel, und er braeche Buchstabe fuer Buchstabe um.
  *   - Farben nur aus Tokens; das Logo ist eines (`credo_logo.svg`).
  */
 import type { ReactNode } from "react";
@@ -76,24 +79,26 @@ export function FormularRahmen({
       <header className={cn("bg-card", kopfKlebt && "sticky top-0 z-20")}>
         <div className={cn("mx-auto flex w-full items-center gap-3 px-4 py-3", BREITE[breite])}>
           <Image src="/credo_logo.svg" alt="CREDO" width={96} height={32} priority className="h-8 w-auto shrink-0" />
-          <div className="min-w-0 flex-1 border-l border-hairline pl-3">
-            <p className="text-sm font-semibold text-ink wrap-break-word">{titel}</p>
-            {unterzeile && <p className="text-xs text-ink-2 wrap-break-word">{unterzeile}</p>}
+          <div className="min-w-0 flex-1 border-l border-hairline pl-3 sm:flex sm:items-center sm:gap-3">
+            <div className="min-w-0 sm:flex-1">
+              <p className="text-sm font-semibold text-ink wrap-break-word">{titel}</p>
+              {unterzeile && <p className="text-xs text-ink-2 wrap-break-word">{unterzeile}</p>}
+            </div>
+            {speicherstand ? (
+              <p
+                role="status"
+                data-speicherstand={speicherstand.art}
+                className={cn(
+                  "mt-0.5 text-xs sm:mt-0 sm:shrink-0",
+                  speicherstand.art === "fehler" ? "font-medium text-critical" : "text-ink-2",
+                )}
+              >
+                {speicherstandText(speicherstand)}
+              </p>
+            ) : (
+              kopfZusatz && <div className="mt-0.5 sm:mt-0 sm:shrink-0">{kopfZusatz}</div>
+            )}
           </div>
-          {speicherstand ? (
-            <p
-              role="status"
-              data-speicherstand={speicherstand.art}
-              className={cn(
-                "shrink-0 text-xs",
-                speicherstand.art === "fehler" ? "font-medium text-critical" : "text-ink-2",
-              )}
-            >
-              {speicherstandText(speicherstand)}
-            </p>
-          ) : (
-            kopfZusatz && <div className="shrink-0">{kopfZusatz}</div>
-          )}
         </div>
         <CredoLinie height={3} />
       </header>

@@ -5,7 +5,7 @@
  * Fuer die Abnahme der neuen Detailseite braucht jede Lage des Adapters
  * (Feinplan 3.2) und jeder Hinweis (3.3) einen Vorgang, an dem man sie sieht —
  * vom Fragebogen in Arbeit ueber den abgelaufenen Link bis zur Absage. Das
- * Skript legt elf solche Vorgaenge in einer LOKALEN Datenbank an. Alle Daten
+ * Skript legt zwoelf solche Vorgaenge in einer LOKALEN Datenbank an. Alle Daten
  * liegen relativ zu HEUTE, damit Fristen, Waechter und „Jetzt dran" stimmen, an
  * welchem Tag man es auch laufen laesst.
  *
@@ -13,8 +13,8 @@
  *   - Jede Person ist erfunden: Nachname beginnt mit „Test", Adresse auf
  *     `@beispiel.invalid` (die Domain gibt es nie). Auch Fuehrungskraft und
  *     Abteilungslink haben eine solche Adresse.
- *   - Vorgangsnummern `<Jahr>-<Kuerzel>-T01` … `-T11` (echte Nummern enden auf
- *     drei Ziffern), laufende Nummer 9001 … 9011.
+ *   - Vorgangsnummern `<Jahr>-<Kuerzel>-T01` … `-T12` (echte Nummern enden auf
+ *     drei Ziffern), laufende Nummer 9001 … 9012.
  *   - Vor dem Anlegen loescht das Skript nur, was es selbst angelegt hat:
  *     Onboarding-Vorgaenge mit einer Adresse auf `@beispiel.invalid` UND einer
  *     Nummer `…-T<NN>`. Mit ihnen fallen in derselben Transaktion das
@@ -50,8 +50,16 @@
  *   - Die Abteilungslinks der Lage 11 zeigen auf `.invalid`; „Absage senden"
  *     scheitert in der Entwicklung am fehlenden Mailserver, wie im Betrieb bei
  *     einem Ausfall.
+ *   - Lage 12 (UX-Umbau U5c) hat eine laufende Nachforderung mit je einer
+ *     Unterlage pro Stand der Upload-Seite (offen, zurueckgewiesen, bereit,
+ *     uebermittelt, angenommen, entfaellt) und eine informierte IT-Stelle mit
+ *     einer ueberfaelligen Aufgabe. Den Link der Upload-Seite gibt das Skript
+ *     NUR auf der Konsole aus — die Datenbank kennt nur den Hash des Tokens.
+ *     Darunter steht der Link der IT-Stelle (Aufgabenseite). Beide Seiten
+ *     schreiben beim Oeffnen nichts; Hochladen, Abhaken und Kommentieren
+ *     veraendern nur diesen Testvorgang.
  */
-const { randomUUID } = require("crypto");
+const { createHash, randomUUID } = require("crypto");
 const fs = require("fs");
 const path = require("path");
 
@@ -323,7 +331,7 @@ function nachweis(z, typ, gueltigIn) {
 }
 
 /**
- * Die elf Lagen (Feinplan 3.2 und die Hinweise aus 3.3).
+ * Die zwoelf Lagen (Feinplan 3.2 und die Hinweise aus 3.3; Lage 12 fuer U5c).
  * `angelegtVor` = Alter des Vorgangs in Tagen.
  */
 function lagenBauen(z, kontoId) {
@@ -493,7 +501,168 @@ function lagenBauen(z, kontoId) {
       checkliste: { faelligIn: 5 },
       stelleInformiertVor: 6,
     },
+    {
+      nr: 12,
+      titel: "Unterlagen nachgefordert, IT informiert",
+      vorname: "Lena",
+      nachname: "Testgrund",
+      angelegtVor: 20,
+      felder: {
+        status: "SUPERVISOR_SUBMITTED",
+        ...modalitaetenLink(z, { gesendetVor: 18 }),
+        submittedAt: z.vor(10),
+        supervisorSubmittedAt: z.vor(9),
+      },
+      fragebogen: { schritt: 8, abgegebenVor: 10, mitTitel: true },
+      modalitaeten: { abgegeben: true, beginnIn: 14 },
+      nachweise: [nachweis(z, "MASERNSCHUTZ"), nachweis(z, "KK_BESCHEINIGUNG")],
+      checkliste: { faelligIn: -1 },
+      stelleInformiertVor: 2,
+      nachforderung: true,
+    },
   ];
+}
+
+/**
+ * Nachforderung der Lage 12: je Stand der Upload-Seite eine Unterlage. Gibt
+ * den Klartext-Token zurueck (gespeichert wird nur der Hash) und die Pfade
+ * der Platzhalter-Dateien, die nach dem Commit geschrieben werden.
+ */
+async function nachforderungAnlegen(tx, z, { vorgangId, email, kontoId, dokumentJeTyp }) {
+  const nfId = randomUUID();
+  const token = randomUUID();
+  const frist = 9;
+  const sha = createHash("sha256").update(PLATZHALTER_PDF).digest("hex");
+  const dateien = [];
+  const datei = (positionId, status, name, extra = {}) => {
+    const id = randomUUID();
+    const relativ = `uploads/unterlagen/${nfId}/${id}.pdf`;
+    if (extra.speicherPfad !== null) dateien.push(path.join(process.cwd(), relativ));
+    return {
+      id,
+      positionId,
+      nachforderungId: nfId,
+      status,
+      anzeigeName: name,
+      speicherPfad: relativ,
+      mimeType: "application/pdf",
+      groesse: PLATZHALTER_PDF.length,
+      sha256: sha,
+      ...extra,
+    };
+  };
+
+  await tx.unterlagenNachforderung.create({
+    data: {
+      id: nfId,
+      modul: MODUL,
+      onboardingId: vorgangId,
+      laufendSchluessel: `${MODUL}:${vorgangId}`,
+      empfaenger: email,
+      empfaengerVorgang: email,
+      frist: z.tag(frist),
+      nachricht: "Bitte reichen Sie die fehlenden Nachweise bis zur Frist nach. Bei Fragen melden Sie sich gern.",
+      angefordertVonId: kontoId,
+      angefordertAm: z.vor(5),
+      uploadsGesamt: 4,
+      createdAt: z.vor(5),
+    },
+  });
+  await tx.unterlagenLink.create({
+    data: {
+      nachforderungId: nfId,
+      tokenHash: createHash("sha256").update(token, "utf8").digest("hex"),
+      gueltigBis: z.tag(frist + 14),
+      anlass: "ANFORDERUNG",
+      empfaenger: email,
+      mailStatus: "SENT",
+      gesendetAm: z.vor(5),
+      erstelltVonId: kontoId,
+      createdAt: z.vor(5),
+    },
+  });
+
+  const positionen = [
+    { typ: "AUFENTHALTSTITEL", bezeichnung: "Aufenthaltstitel", sensibel: true, fristpflichtig: true, hinweis: "Bitte Vorder- und Rückseite." },
+    {
+      typ: "MASERNSCHUTZ",
+      bezeichnung: "Masernschutz-Nachweis",
+      sensibel: true,
+      status: "ZURUECKGEWIESEN",
+      einreichungen: 1,
+      uebermitteltAm: z.vor(3),
+      begruendung: "Auf dem Foto ist das Impfdatum nicht lesbar.",
+      entschiedenAm: z.vor(2),
+      entschiedenVonId: kontoId,
+      dateien: (id) => [
+        datei(id, "ZURUECKGEWIESEN", "masernschutz.pdf", {
+          einreichungNr: 1,
+          hochgeladenAm: z.vor(3),
+          uebermitteltAm: z.vor(3),
+          entschiedenAm: z.vor(2),
+          begruendung: "Auf dem Foto ist das Impfdatum nicht lesbar.",
+          loeschenAb: z.nach(28),
+        }),
+      ],
+    },
+    {
+      typ: "SV_AUSWEIS",
+      bezeichnung: "Sozialversicherungsausweis",
+      dateien: (id) => [datei(id, "ENTWURF", "sv-ausweis.pdf", { hochgeladenAm: z.vor(0.5) })],
+    },
+    {
+      typ: "GEBURTSURKUNDE_EIGEN",
+      bezeichnung: "Geburtsurkunde",
+      originalErforderlich: true,
+      status: "EINGEREICHT",
+      einreichungen: 1,
+      uebermitteltAm: z.vor(1),
+      dateien: (id) => [
+        datei(id, "EINGEREICHT", "geburtsurkunde.pdf", { einreichungNr: 1, hochgeladenAm: z.vor(1), uebermitteltAm: z.vor(1) }),
+      ],
+    },
+    {
+      typ: "KK_BESCHEINIGUNG",
+      bezeichnung: "Mitgliedsbescheinigung der Krankenkasse",
+      status: "ANGENOMMEN",
+      einreichungen: 1,
+      uebermitteltAm: z.vor(4),
+      entschiedenAm: z.vor(2),
+      entschiedenVonId: kontoId,
+      // Angenommen: die Datei ist als Dokument des Vorgangs uebernommen.
+      dateien: (id) => [
+        datei(id, "ANGENOMMEN", "krankenkasse.pdf", {
+          einreichungNr: 1,
+          speicherPfad: null,
+          hochgeladenAm: z.vor(4),
+          uebermitteltAm: z.vor(4),
+          entschiedenAm: z.vor(2),
+          uebernahmeZiel: "DOCUMENT",
+          uebernommenId: dokumentJeTyp.KK_BESCHEINIGUNG ?? null,
+          uebernommenAm: z.vor(2),
+        }),
+      ],
+    },
+    {
+      typ: null,
+      bezeichnung: "Nachweis über die Lehrbefähigung",
+      status: "ENTFAELLT",
+      entfaelltNotiz: "Liegt bereits vor.",
+      entschiedenAm: z.vor(2),
+      entschiedenVonId: kontoId,
+    },
+  ];
+
+  for (const [reihenfolge, { dateien: dateienBauen, ...position }] of positionen.entries()) {
+    const positionId = randomUUID();
+    await tx.unterlagenPosition.create({
+      data: { id: positionId, nachforderungId: nfId, reihenfolge, angefordertAm: z.vor(5), ...position },
+    });
+    for (const d of dateienBauen ? dateienBauen(positionId) : []) {
+      await tx.unterlagenDatei.create({ data: d });
+    }
+  }
+  return { token, dateien };
 }
 
 // =============================================
@@ -622,8 +791,10 @@ function lagenBauen(z, kontoId) {
             select: { id: true, displayId: true },
           });
 
+          const dokumentJeTyp = {};
           for (const n of lage.nachweise ?? []) {
             const id = randomUUID();
+            dokumentJeTyp[n.typ] = id;
             // Wie der Bestand: relativ zum Arbeitsverzeichnis, immer mit „/"
             // (Download-Route: path.resolve(cwd, filePath)).
             const relativ = `uploads/${vorgang.id}/${id}.pdf`;
@@ -646,15 +817,17 @@ function lagenBauen(z, kontoId) {
             neueDateien.push(path.join(process.cwd(), relativ));
           }
 
+          const links = {};
           if (lage.stelleInformiertVor !== undefined) {
             const gesendet = z.vor(lage.stelleInformiertVor);
+            links.stelle = randomUUID();
             await tx.offboardingDepartmentLink.create({
               data: {
                 onboardingId: vorgang.id,
                 departmentKey: "IT",
                 departmentName: "IT",
                 email: STELLE_IT,
-                token: randomUUID(),
+                token: links.stelle,
                 expiresAt: z.nach(20),
                 sentAt: gesendet,
                 lastSentAt: gesendet,
@@ -675,7 +848,13 @@ function lagenBauen(z, kontoId) {
             },
           });
 
-          angelegt.push({ lage, vorgang });
+          if (lage.nachforderung) {
+            const nf = await nachforderungAnlegen(tx, z, { vorgangId: vorgang.id, email, kontoId: konto.id, dokumentJeTyp });
+            links.upload = nf.token;
+            neueDateien.push(...nf.dateien);
+          }
+
+          angelegt.push({ lage, vorgang, links });
         }
 
         return { geloescht: alteIds.length, anhaengsel, dateien, verzeichnisse, fremde, angelegt, neueDateien };
@@ -700,8 +879,11 @@ function lagenBauen(z, kontoId) {
     );
     for (const s of bilanz.stehen) console.log(`  Nicht gelöscht: ${s.art}, ${s.ordner}: ${s.grund}`);
     console.log("");
-    for (const { lage, vorgang } of ergebnis.angelegt) {
+    for (const { lage, vorgang, links } of ergebnis.angelegt) {
       console.log(`${vorgang.displayId}  Lage ${String(lage.nr).padStart(2, " ")} · ${lage.titel} (${lage.vorname} ${lage.nachname})  /vorgaenge/onboarding/${vorgang.id}`);
+      // Nur hier sichtbar: Die Datenbank kennt vom Upload-Link nur den Hash.
+      if (links.upload) console.log(`      Upload-Seite: /unterlagen/${links.upload}`);
+      if (links.upload && links.stelle) console.log(`      Aufgabenseite IT: /onboarding-tasks/${links.stelle}`);
     }
     if (ergebnis.fremde > 0) {
       console.log("");

@@ -27,10 +27,13 @@
  * true, zustand }` an den PATCH der Aufgabe und uebernimmt die Antwort.
  *
  * Link-Seite ohne Anmeldung: Texte im „Sie“ bzw. ohne Anrede. Nur Farb-Tokens
- * und lucide-react (neue Datei, Stand 0 in der Sperrklinke).
+ * und lucide-react (Stand 0 in der Sperrklinke). Seit U5c (F6) mit den
+ * Bausteinen: die drei Knoepfe sind `Button`s, der gewaehlte Zustand ist
+ * `primary` mit Haken (`aria-pressed`), die uebrigen `secondary`.
  */
 
 import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   linkStueckText,
   type LinkAusgabe,
@@ -104,11 +107,11 @@ export function RuecknahmeAuswahl({ ausgabe, erledigt, readOnly, gesperrt, onWah
     : true;
 
   return (
-    <div className="mt-2 rounded-lg border border-border bg-card px-3 py-2" data-ruecknahme={ruecknahme ? ruecknahme.art : "FOLGE"}>
-      <p className="break-words text-xs text-foreground" data-ruecknahme-stueck>
+    <div className="mt-2 rounded-lg border border-hairline px-3 py-2" data-ruecknahme={ruecknahme ? ruecknahme.art : "FOLGE"}>
+      <p className="text-xs text-ink wrap-break-word" data-ruecknahme-stueck>
         {kennung ? (
           <>
-            <span className="text-muted-foreground">{`${ausgabe.kennungLabel}: `}</span>
+            <span className="text-ink-2">{`${ausgabe.kennungLabel}: `}</span>
             <span className="font-medium">{kennung}</span>
           </>
         ) : null}
@@ -116,7 +119,7 @@ export function RuecknahmeAuswahl({ ausgabe, erledigt, readOnly, gesperrt, onWah
         {datum}
       </p>
       {zeigeZustand && (
-        <p className="mt-0.5 text-xs font-medium text-foreground" data-ruecknahme-zustand>
+        <p className="mt-0.5 text-xs font-medium text-ink" data-ruecknahme-zustand>
           {RUECKNAHME_TEXTE.zustand(ausgabe.zustandLabel)}
         </p>
       )}
@@ -126,26 +129,23 @@ export function RuecknahmeAuswahl({ ausgabe, erledigt, readOnly, gesperrt, onWah
             {knoepfe.map((k) => {
               const gewaehlt = erledigt && ruecknahme?.zustand === k.zustand;
               return (
-                <button
+                <Button
                   key={k.zustand}
-                  type="button"
+                  variante={gewaehlt ? "primary" : "secondary"}
                   aria-pressed={gewaehlt}
                   disabled={gesperrt}
                   onClick={() => {
                     if (!gewaehlt) onWahl?.(k.zustand);
                   }}
                   data-wahl={k.zustand}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                    gewaehlt ? "border-primary bg-muted" : "border-border bg-card hover:bg-muted"
-                  }`}
                 >
                   {gewaehlt && <Check className="h-4 w-4" aria-hidden="true" />}
                   {k.label}
-                </button>
+                </Button>
               );
             })}
           </div>
-          {!erledigt && <p className="mt-1 text-xs text-muted-foreground">{RUECKNAHME_TEXTE.hilfe}</p>}
+          {!erledigt && <p className="mt-1 text-xs text-ink-2">{RUECKNAHME_TEXTE.hilfe}</p>}
         </>
       )}
     </div>

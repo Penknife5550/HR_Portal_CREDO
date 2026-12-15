@@ -13,10 +13,15 @@
  *
  * Was hier steht, hat der Server schon zugeschnitten (nur die eigene Stelle
  * und die fuer sie freigegebenen Angaben); die Bausteine zeigen nur, was
- * ankommt, und rechnen nichts. Nur Farb-Tokens (Sperrklinke Stand 0), Texte
- * im „Sie“ (Link-Seite ohne Anmeldung).
+ * ankommt, und rechnen nichts. Texte im „Sie“ (Link-Seite ohne Anmeldung).
+ *
+ * UX-Umbau U5c (F6): Die beiden Kennzeichen sind `Statuspille`n — „Eilt“
+ * `critical`, „Entfällt“ `neutral` (keine CI-Farbe als Zustand, E1). Sie
+ * stehen auch im Reiter Checkliste des Portals (aufgabe-zusatz.tsx): eine
+ * Optik fuer dieselbe Aussage. Bemerkung und Angaben nur mit Tokens.
  */
 
+import { Statuspille } from "@/components/ui/statuspille";
 import { HINWEIS_ANGABE_LABEL } from "@/lib/ausstattung";
 
 /** Bemerkung an einer Aufgabe (Mockup 6.5: „Bemerkung der Führungskraft“). */
@@ -24,9 +29,9 @@ export function BemerkungKasten({ bemerkung }: { bemerkung: { text: string; labe
   const text = bemerkung?.text?.trim();
   if (!bemerkung || !text) return null;
   return (
-    <div className="mt-2 rounded-lg border-l-2 border-primary bg-muted px-3 py-2" data-bemerkung>
-      <p className="text-xs font-semibold text-foreground">{bemerkung.label}</p>
-      <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-foreground">{text}</p>
+    <div className="mt-2 rounded-lg border-l-2 border-ink-2 bg-surface px-3 py-2" data-bemerkung>
+      <p className="text-xs font-semibold text-ink">{bemerkung.label}</p>
+      <p className="mt-0.5 whitespace-pre-wrap text-xs text-ink wrap-break-word">{text}</p>
     </div>
   );
 }
@@ -34,25 +39,23 @@ export function BemerkungKasten({ bemerkung }: { bemerkung: { text: string; labe
 /** Kennzeichen „Eilt“ neben der Faelligkeit einer offenen Aufgabe. */
 export function EiltKennzeichen() {
   return (
-    <span
-      className="shrink-0 rounded-full border border-credo-rot/40 bg-credo-rot/10 px-2.5 py-0.5 text-xs font-semibold text-foreground"
+    <Statuspille
+      ton="critical"
+      className="shrink-0"
       title="Die Frist wurde auf den Tag der Benachrichtigung vorgezogen."
       data-kennzeichen="eilt"
     >
       Eilt
-    </span>
+    </Statuspille>
   );
 }
 
 /** Kennzeichen „Entfällt“ an einer gestrichenen Aufgabe. */
 export function EntfaelltKennzeichen() {
   return (
-    <span
-      className="shrink-0 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-      data-kennzeichen="entfaellt"
-    >
+    <Statuspille ton="neutral" className="shrink-0" data-kennzeichen="entfaellt">
       Entfällt
-    </span>
+    </Statuspille>
   );
 }
 
@@ -62,9 +65,10 @@ export const ENTFAELLT_TEXT =
 
 /**
  * Angaben (z. B. „Unterrichtsfächer“) und der Hinweis an diese Stelle als
- * Eintraege einer Beschreibungsliste — fuer den Block „Nur für …“. Der
- * Hinweis steht ueber die ganze Breite (bis 1000 Zeichen, mehrzeilig) und
- * traegt dieselbe Beschriftung wie im Infokasten der Mail.
+ * Zeilen einer Beschreibungsliste — fuer die Gruppe „Nur für …“: Beschriftung
+ * links, Wert rechts wie bei `Zeile`; der Hinweis steht ueber die ganze
+ * Breite (bis 1000 Zeichen, mehrzeilig) und traegt dieselbe Beschriftung wie
+ * im Infokasten der Mail.
  */
 export function AngabenEintraege({
   angaben,
@@ -77,17 +81,17 @@ export function AngabenEintraege({
   const text = hinweis?.trim();
   if (liste.length === 0 && !text) return null;
   return (
-    <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3" data-angaben>
+    <dl className="divide-y divide-hairline text-sm" data-angaben>
       {liste.map((a) => (
-        <div key={a.label} data-angabe={a.label}>
-          <dt className="text-xs text-muted-foreground">{a.label}</dt>
-          <dd className="whitespace-pre-wrap break-words font-medium text-foreground">{a.wert}</dd>
+        <div key={a.label} className="flex items-baseline justify-between gap-4 px-4 py-3" data-angabe={a.label}>
+          <dt className="max-w-[50%] text-ink-2 wrap-break-word">{a.label}</dt>
+          <dd className="min-w-0 whitespace-pre-wrap text-right font-medium text-ink wrap-anywhere">{a.wert}</dd>
         </div>
       ))}
       {text && (
-        <div className="sm:col-span-3" data-stellen-hinweis>
-          <dt className="text-xs text-muted-foreground">{HINWEIS_ANGABE_LABEL}</dt>
-          <dd className="whitespace-pre-wrap break-words text-foreground">{text}</dd>
+        <div className="px-4 py-3" data-stellen-hinweis>
+          <dt className="text-ink-2">{HINWEIS_ANGABE_LABEL}</dt>
+          <dd className="mt-1 whitespace-pre-wrap text-ink wrap-break-word">{text}</dd>
         </div>
       )}
     </dl>
