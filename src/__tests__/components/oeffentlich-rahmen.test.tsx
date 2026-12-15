@@ -193,5 +193,15 @@ describe("SchrittFuss", () => {
     render(<SchrittFuss sperrGrund="  " />);
     expect(screen.getByRole("button", { name: "Weiter" })).not.toHaveAttribute("aria-disabled");
   });
+
+  it("haelt ihre Hoehe per scroll-padding-bottom frei und gibt den alten Wert zurueck", () => {
+    document.documentElement.style.scrollPaddingBottom = "12px";
+    const { unmount } = render(<SchrittFuss />);
+    // jsdom kennt kein Layout: offsetHeight ist 0, es bleibt die Luft.
+    expect(document.documentElement.style.scrollPaddingBottom).toBe("8px");
+    unmount();
+    expect(document.documentElement.style.scrollPaddingBottom).toBe("12px");
+    document.documentElement.style.scrollPaddingBottom = "";
+  });
 });
 

@@ -41,6 +41,7 @@ import { HINWEIS_TOENE, type HinweisTon } from "@/components/ui/hinweis";
 import { TEXTFELD_FARBEN } from "@/components/ui/textfeld";
 import { ZEILEN_HINWEIS_TOENE, type ZeilenHinweisTon } from "@/components/ui/zeilen-hinweis";
 import { HAKEN_FARBEN } from "@/components/abteilungsaufgaben/aufgaben-seite";
+import { SKALA_FARBEN } from "@/components/oeffentlich/bewertungsskala";
 
 /** Tokenname aus der ersten Klasse mit diesem Praefix (`bg-ok-soft` → `ok-soft`). */
 function farbeAus(
@@ -374,15 +375,52 @@ describe("Haken der Aufgabenseite (U5c): HAKEN_FARBEN", () => {
   });
 });
 
+describe("Bewertungsskala (U5d.1): SKALA_FARBEN", () => {
+  // Die Skala steht auf einer Karte; gerechnet wird auch auf dem Seitengrund.
+  it("Zahl in Ruhe: Text lesbar, Rand als Grenze des Bedienelements", () => {
+    const text = farbeAus(SKALA_FARBEN.ruhe, "text")!;
+    const grund = farbeAus(SKALA_FARBEN.ruhe, "bg")!;
+    const rand = farbeAus(SKALA_FARBEN.ruhe, "border")!;
+    expect(kontrast(token(text), token(grund))).toBeGreaterThanOrEqual(AA_TEXT);
+    for (const flaeche of FLAECHEN) expect(kontrast(token(rand), token(flaeche))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+  });
+
+  it("Zahl beim Ueberfahren: Text auf der getoenten Flaeche lesbar", () => {
+    const text = farbeAus(SKALA_FARBEN.ruhe, "text")!;
+    const grund = farbeAus(SKALA_FARBEN.ueberfahren, "hover:bg")!;
+    for (const flaeche of FLAECHEN) expect(kontrastAuf(text, grund, flaeche)).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
+  it("Zahl gewaehlt: Text auf der Flaeche lesbar, die Flaeche hebt sich ab", () => {
+    const text = farbeAus(SKALA_FARBEN.gewaehlt, "text")!;
+    const grund = farbeAus(SKALA_FARBEN.gewaehlt, "bg")!;
+    expect(kontrast(token(text), token(grund))).toBeGreaterThanOrEqual(AA_TEXT);
+    for (const flaeche of FLAECHEN) expect(kontrast(token(grund), token(flaeche))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+  });
+
+  it("Sterne: leer und voll heben sich als Grafik ab", () => {
+    for (const klassen of [SKALA_FARBEN.sternLeer, SKALA_FARBEN.sternVoll]) {
+      const farbe = farbeAus(klassen, "text")!;
+      for (const flaeche of FLAECHEN) expect(kontrast(token(farbe), token(flaeche))).toBeGreaterThanOrEqual(AA_BEDIENELEMENT);
+    }
+  });
+
+  it("kein ink-3, kein Filter, keine Deckkraft", () => {
+    expect(Object.values(SKALA_FARBEN).join(" ")).not.toMatch(/\bink-3\b|brightness|opacity|\/\d/);
+  });
+});
+
 describe("Waechter: keine Farbtabelle ohne Rechnung", () => {
   it("jede exportierte Farbtabelle eines Bausteins wird in einem Kontrasttest gelesen", () => {
     // Eine Tabelle, die niemand rechnet, ist nur eine Behauptung. Gesucht wird
-    // jedes `export const …_FARBEN`/`…_TOENE` unter src/components/ui/ und im
+    // jedes `export const …_FARBEN`/`…_TOENE` unter src/components/ui/, unter
+    // src/components/oeffentlich/ (Bausteine der Link-Seiten, seit U5d) und im
     // Kopf des Portals; sein Name muss in einer der Testdateien stehen, die mit
     // den Tokens aus `hilfen/farb-tokens.ts` rechnen.
     const wurzel = join(__dirname, "..", "..");
     const bausteine = [
       ...readdirSync(join(wurzel, "components", "ui")).map((d) => join(wurzel, "components", "ui", d)),
+      ...readdirSync(join(wurzel, "components", "oeffentlich")).map((d) => join(wurzel, "components", "oeffentlich", d)),
       join(wurzel, "components", "rahmen", "portal-kopf.tsx"),
     ].filter((d) => d.endsWith(".tsx"));
     const tabellen = bausteine.flatMap((datei) =>

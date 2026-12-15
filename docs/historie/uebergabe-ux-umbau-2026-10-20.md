@@ -65,9 +65,15 @@
    `offboarding-dashboard-content.tsx`), Etappe 2 von S0.
 7. **U5c gebaut am 14.12.2026** im Zweig `ux-u5c` (Logbuch, 14.12.2026; Feinplan U5, Abschnitt 4.7):
    Aufgabenseite der Abteilungen und Upload-Seite „Unterlagen nachreichen“ auf den Bausteinen, Bilder
-   unter `docs/module/ux-ui/screenshots/u5/`. Als Nächstes: Bilder ans Personalbüro, Pull Request,
-   Deploy erst nach dem Deploy des Listenfilters (Ablaufplan in PR #37), ohne Schemaänderung und ohne
-   Mailvorlage. Danach U5d, U4, Etappe 2 von S0.
+   unter `docs/module/ux-ui/screenshots/u5/`. Pull Request #38 ist offen. Als Nächstes: Bilder ans
+   Personalbüro, Merge, Deploy erst nach dem Deploy des Listenfilters (Ablaufplan in PR #37), ohne
+   Schemaänderung und ohne Mailvorlage. Danach U5d, U4, Etappe 2 von S0.
+8. **U5d geplant und U5d.1 gebaut am 14.12.2026** (Feinplan U5, Abschnitt 4.8; Logbuch, 14.12.2026):
+   die zwölf übrigen Link-Seiten in vier Teilstufen mit je eigenem Zweig und PR (F7) — U5d.1
+   Exit-Interview und Zeugnis-Bewertung (Zweig `ux-u5d1` auf `ux-u5c`, gebaut), U5d.2 Elternzeit, U5d.3
+   BEM, Konto, Vertrag, U5d.4 Verbeamtung und Prüfseite. Je Stufe zuerst Charakterisierungstests der
+   alten Seite. Der PR von `ux-u5d1` erst nach dem Merge von PR #38. Offen: ein Altfehler der
+   Zeugnis-Seite (Berufsgruppe, Feinplan 4.8).
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

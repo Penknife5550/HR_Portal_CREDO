@@ -298,6 +298,137 @@ Die Seiten gehen an Abteilungen und Beschäftigte.
 
 **Aufwand:** 3 Tage (2–3 laut Zuschnitt, dazu die Testdaten der Upload-Seite).
 
+### 4.8 U5d im Einzelnen (Feinplan vom 14.12.2026)
+
+**Seiten:** die zwölf übrigen Link-Seiten (Nummern 3–13 und 17 aus Abschnitt 2). U5a hat nur ihre
+Zustände (Laden, Fehler, Fertig) in den Rahmen geholt; die Arbeitsansicht ist noch Eigenbau.
+Je Teilstufe ein Zweig (`ux-u5d1` … `ux-u5d4`); `ux-u5d1` liegt auf `ux-u5c` (braucht den Kopf des
+Rahmens am Handy aus U5c), sein Pull Request erst, wenn PR #38 in `main` ist.
+
+**Inventur vom 14.12.2026:**
+
+| Seite | Dateien (Zeilen) | Altmuster (Sperrklinke) | Kopf heute | Speichern |
+|---|---|---|---|---|
+| Exit-Interview | `exit-interview-form.tsx` (951) | palette 25, svg 3 | eigener, `h1` „HR-Portal“ | je Schritt (PUT), Absenden (POST) |
+| Zeugnis-Bewertung | `zeugnis-bewertung-form.tsx` (779) | palette 5, svg 1, datum 1 | eigener, `h1` „HR-Portal“ | je Note entprellt, Absenden |
+| Verbeamtung: Antrag | `application-form.tsx` (738) | palette 30, svg 3 | eigener; Fuß `fixed` | je Feld entprellt, Absenden |
+| Verbeamtung: Beurteilung | `assessment-form.tsx`, `reference-form.tsx`, `steps/*` (1.855) | palette 1, svg 1 | eigener | je Feld entprellt, Absenden |
+| Verbeamtung: Kenntnisnahme | `acknowledgement-form.tsx` (511) | palette 1 | eigener | einmal |
+| Prüfseite (QR im PDF) | `audit-view.tsx`, `page.tsx` (661) | palette 76 | eigener, `h1` mit Prüfcode | nur lesen |
+| Elternzeit: Antrag | `elternzeit-antrag-form.tsx` (658) | — | eigener | einmal |
+| Elternzeit: endgültiger Antrag | `elternzeit-antrag-endg-form.tsx` (443) | svg 1 | eigener | Upload + einmal |
+| Elternzeit: Leitung | `page.tsx` (201) | datum 2 | Rahmen (U5a) | einmal |
+| BEM-Einwilligung | `einwilligung-content.tsx` (264) | — | Rahmen (U5a) | einmal |
+| Kontoeinrichtung | `setup-content.tsx` (181) | — | Rahmen (U5a) | einmal |
+| Vertragsformular | `page.tsx` (648) | palette 1, datum 1 | Rahmen (U5a) | „Zwischenspeichern“, Absenden |
+
+Zusammen palette 139, svg 9, datum 4 (`toLocaleDateString`) — dazu rund 450 alte Tokens
+(`text-foreground`, `text-muted-foreground`, `bg-primary` …), die die Sperrklinke nicht zählt.
+
+**Befunde, die U5d behebt:**
+
+- Acht Arbeitsansichten zeichnen ihren Kopf selbst; zwei davon (Exit-Interview, Zeugnis) tragen
+  „HR-Portal“ als `h1`, die eigentliche Überschrift ist eine `h2`.
+- Eine Fehlermeldung verschwindet nach 5 s: Exit-Interview, Zeugnis, Beurteilung (wie die
+  Aufgabenseite vor F5).
+- Bewertungsknöpfe zeigen die Auswahl nur über Farbe und Größe: Sterne und Punkte (0–10) im
+  Exit-Interview, Noten 1–6 in der Zeugnis-Bewertung. Ein Screenreader hört nicht, was gewählt ist;
+  die Noten und die Punkte in der Zusammenfassung sind zudem ampelfarbig (Palette).
+- Ersatzschreibungen in sichtbaren Texten, vor allem im Verbeamtungsantrag („Antrag auf
+  Uebernahme ins Planstelleninhaberverhaeltnis“, „pruefen“, „koennen“) und in der Elternzeit
+  („Uebertragung“, „waehrend“, „Bestaetigung & Absenden“), vereinzelt in BEM, Konto, Vertrag.
+- Der Fuß des Verbeamtungsantrags liegt `fixed` über der ganzen Breite (wie der Balken der
+  Upload-Seite vor U5c).
+- **Für keine der zwölf Seiten gibt es einen Komponententest** — nur ihre Zustände hält der
+  Wächter `oeffentliche-links-waechter.test.ts`.
+
+**Zuschnitt in vier Teilstufen** (je eigener Zweig und Pull Request, jede für sich deploybar):
+
+| Stufe | Seiten | Wer sie sieht | Aufwand |
+|---|---|---|---|
+| U5d.1 | Exit-Interview, Zeugnis-Bewertung | Ausscheidende, Führungskräfte | 2 Tage |
+| U5d.2 | Elternzeit: Antrag, endgültiger Antrag, Leitung | Beschäftigte, Einrichtungsleitung | 1,5 Tage |
+| U5d.3 | BEM-Einwilligung, Kontoeinrichtung, Vertragsformular | BEM-Person, neue Konten, Führungskraft | 1 Tag |
+| U5d.4 | Verbeamtung: Antrag, Beurteilung (fünf Schritte, Referenz), Kenntnisnahme; Prüfseite | Lehrkraft, Schulleitung, jeder mit dem QR-Code | 3 Tage |
+
+Dazu je Stufe ein halber Tag für die Tests vorab: zusammen etwa **9–10 Tage** statt 3–4 aus
+Abschnitt 3 (die Inventur kannte Umfang und fehlende Tests noch nicht). Reihenfolge nach
+Häufigkeit und Risiko: zuerst die Seiten, die viele Außenstehende sehen, zuletzt die Verbeamtung
+mit Rechtstexten und öffentlicher Prüfseite. Frage F7: **so entschieden** (14.12.2026).
+
+**Was bleibt (Leitplanke wie U5c):** jeder Aufruf und seine Reihenfolge, die Entprellung des
+Speicherns, Datenzuschnitt, Behandlung je Statuscode, Fokusführung, `data-*`-Kennungen und der
+**Wortlaut** — mit einer Ausnahme: Umlaute statt Ersatzschreibung (Ziel des U5, Abschnitt 1).
+Rechtstexte (Belehrungen, Einwilligungen, Datenschutz, `legal-box.tsx` der Beurteilung) bleiben
+Wort für Wort, auch wo sie Ersatzschreibungen haben — sie ändern sich nur nach Rücksprache.
+
+**Je Seite dasselbe Rezept wie U5c:**
+
+- Arbeitsansicht im `FormularRahmen` (Speicherstand, wo die Seite speichert); der eigene Kopf
+  entfällt, die Überschrift des Schritts bzw. der Seite ist die `h1` im Inhalt.
+- Mehrschrittige Formulare (Exit-Interview, Beurteilung) mit `Fortschritt` und `SchrittFuss` wie der
+  Fragebogen; Zähler-Formulare (Zeugnis „n von m bewertet“, Antrag „Voraussetzungen“) mit
+  `Fortschritt` als Anzahl. Feste Füße werden `sticky` mit `scroll-padding-bottom` (wie U5c).
+- `Gruppe`/`Zeile`, `Textfeld` bzw. `FELD_KLASSE` (Datum und Auswahl ohne neuen Baustein, wie die
+  Upload-Seite), `Button`, `Hinweis`/`ZeilenHinweis`, `Statuspille`, `lucide-react`; Datum aus
+  `formatDatumDE`.
+- **Bewertungsskalen** (Frage F9, **entschieden 14.12.2026: neutral, ohne Ampel**): ein Baustein `Bewertungsskala` in `src/components/oeffentlich/` —
+  eine Auswahlgruppe (`radiogroup`, Pfeiltasten wie `Segment`), die gewählte Stufe in `action` und in
+  Worten („Note 2: gut“, „4 von 5 Sternen“); für Sterne, Punkte 0–10 und Noten 1–6. Ohne Ampelfarben:
+  Zahl und Wort tragen den Wert, Zustandsfarben bleiben Zuständen vorbehalten (E1).
+- Fehler einer Aktion als angesagter `Hinweis` `critical`, der bis zur nächsten Aktion stehen bleibt
+  (Frage F8, wie F5; **entschieden 14.12.2026**).
+
+**Tests:**
+
+1. **Vor dem Umbau** je Seite ein Charakterisierungstest mit nachgebautem `fetch`: Laden, der
+   Hauptweg bis zum Absenden (Adresse, Methode und Body jedes Aufrufs), Fehler der Schnittstelle,
+   „bereits abgegeben“. Eigener Commit vor dem Umbau; danach muss er unverändert grün sein — nur
+   Strukturprüfungen ziehen nach (wie in U5c).
+2. Danach axe über die Arbeitsansicht (offen, Fehler, Zusammenfassung bzw. nur lesen), die Tabellen
+   der Töne, `Bewertungsskala` in der Musterprüfung der Bausteine; Sperrklinke je Datei auf 0.
+
+**Testdaten und Bilder:** Für diese Seiten gibt es kein Testdaten-Skript. Je Stufe eines nach dem
+Muster `vertragsende-testdaten.js` (nur lokale Datenbank, nur `@beispiel.invalid` mit Testnummer,
+Links nur auf der Konsole). Bilder in 375, 768 und 1440 px nach `screenshots/u5/` (`u5d-…`),
+Tastaturprobe im Browser.
+
+**Deploy:** je Stufe ohne Schemaänderung und ohne Mailvorlage; ob einzeln oder gesammelt, wird beim
+Deploy entschieden (feste Anker wie immer). Vor dem ersten Deploy die Bilder ans Personalbüro
+(Abschnitt 9).
+
+**Wie gebaut: U5d.1 (14.12.2026) — Abweichungen von oben.** Exit-Interview und Zeugnis-Bewertung im
+`FormularRahmen`, Baustein `Bewertungsskala` (`src/components/oeffentlich/bewertungsskala.tsx`).
+
+- **Zähler der Zeugnis-Bewertung im Inhalt**, nicht als `Fortschritt`: „n von m Kriterien bewertet“
+  mit Balken über den Kategorien; der Kopf trägt den Speicherstand. `Fortschritt` kennt nur Schritte —
+  eine Anzahl-Art kommt erst mit dem zweiten Aufrufer (Antrag der Verbeamtung, U5d.4).
+- **Sperrgrund unter „Weiter“ im Exit-Interview** (neue Sätze): „Bitte stimmen Sie zuerst dem
+  Datenschutzhinweis zu.“ bzw. „Noch offen: Frage 1, Frage 2“ — `SchrittFuss` sperrt nie ohne Grund;
+  vorher war der Knopf nur grau.
+- **Speicherstand im Kopf des Exit-Interviews** (vorher keiner); die Unterzeile nennt die Einrichtung
+  statt „HR-Portal“.
+- **Zeugnis-Bewertung:** der Kopf einer Kategorie ist eine `h2` mit Knopf (`aria-expanded`), Schnitt und
+  Zähler darin mit Wort für Screenreader; die Beschreibung steht unter dem Knopf. „Kommentar …“ ist ein
+  Knopf mit `aria-expanded`, das Feld heißt „Kommentar zu <Kriterium>“. Einreichen ist bis zur letzten
+  Note `aria-disabled` mit dem Hinweis als Beschreibung.
+- **Skala ohne Rundlauf**: Pfeiltasten wählen die nächste bzw. vorige Stufe, an den Enden bleibt sie
+  (anders als das `Segment`). Sterne voll in `action`, leer in `ink-2` — kein Gelb.
+- **Datenschutztext des Exit-Interviews** im Kasten per Tastatur erreichbar (`tabIndex`, Bereich mit
+  Namen), sonst ließe er sich ohne Maus nicht rollen.
+- **Wächter der Farbtabellen** (`ui-kontrast.test.ts`) schaut jetzt auch in `src/components/oeffentlich/`.
+- **`SchrittFuss` hält seine Höhe per `scroll-padding-bottom` frei** (wie der Balken der Upload-Seite):
+  Die Tastaturprobe fand im Exit-Interview Ankreuzfelder unter der klebenden Leiste. Die Änderung sitzt
+  im Baustein und gilt damit auch für Fragebogen und Modalitäten (U5b). Ankreuzfragen tragen ihren
+  Abstand außen am `fieldset` (innen läge er unter der `legend`).
+- **Testdaten:** `scripts/offboarding-testdaten.js` gibt Lage A02 ein Exit-Interview und eine
+  Zeugnis-Bewertung (Schnappschuss aus den Vorlagen der Datenbank, wie die Routen ihn bauen; Links nur
+  auf der Konsole).
+- **Befund (Bestand, nicht behoben):** Die Zeugnis-Seite schreibt bei der Berufsgruppe „Pädagogisch“
+  nur für den Wert `PAEDAGOGISCH`, den das Enum `ZeugnisJobGroup` nicht kennt (`LEHRKRAFT`, `ERZIEHER`,
+  `VERWALTUNG`, `SCHULLEITUNG`, `SONSTIGES`) — bei echten Daten steht dort immer „Nicht-Pädagogisch“.
+  Das Portal nimmt `ZEUGNIS_JOB_GROUP_LABELS` (`src/lib/constants.ts`). Seit der ersten Fassung so.
+
 ## 5. Betroffene Dateien (U5a)
 
 - neu: `src/components/oeffentlich/formular-rahmen.tsx`, `link-zustand.tsx`, `fortschritt.tsx`;
@@ -347,7 +478,7 @@ Stand davor ist deshalb ohne Schemaabgleich möglich. Nicht am selben Tag wie Et
 Bekannt machen: Die Seiten gehen an Außenstehende — dem Personalbüro vorher Bilder zeigen, damit
 es Rückfragen einordnen kann.
 
-## 10. Fragen vor dem Bau – entschieden am 02.12.2026 (F1–F4) und 14.12.2026 (F5, F6)
+## 10. Fragen vor dem Bau – entschieden am 02.12.2026 (F1–F4) und 14.12.2026 (F5–F9)
 
 | # | Frage | Entscheidung |
 |---|---|---|
@@ -357,6 +488,9 @@ es Rückfragen einordnen kann.
 | F4 | Feldweises Speichern in Fragebogen und Modalitäten (U5b)? | **ja** |
 | F5 | U5c: Die Fehlermeldung der Aufgabenseite bleibt stehen bis zur nächsten Aktion, statt nach fünf Sekunden zu verschwinden (WCAG 2.2.1; die Upload-Seite macht es schon so)? | **ja** (14.12.2026) |
 | F6 | U5c: Die Unterbausteine der Aufgabenseite (Bemerkung, „Eilt“, „Entfällt“, Angaben, „Übergabe vermerken“, Rücknahme) mit umbauen — „Eilt“ und „Entfällt“ ändern sich dann auch im Reiter Checkliste des Onboardings? | **ja** (14.12.2026) |
+| F7 | U5d: Zuschnitt in vier Teilstufen mit eigenem PR (U5d.1 Exit-Interview + Zeugnis, U5d.2 Elternzeit, U5d.3 BEM + Konto + Vertrag, U5d.4 Verbeamtung + Prüfseite)? | **ja**, in dieser Reihenfolge (14.12.2026) |
+| F8 | U5d: Fehler in Exit-Interview, Zeugnis und Beurteilung bleiben bis zur nächsten Aktion stehen (wie F5)? | **ja** (14.12.2026) |
+| F9 | U5d: Bewertungsskalen als Auswahlgruppe, gewählte Stufe in `action`, Wert in Zahl und Wort, ohne Ampelfarben? | **ja** (14.12.2026) |
 
 ## 11. Fortschritt
 
@@ -373,3 +507,5 @@ es Rückfragen einordnen kann.
 | 03.12.2026 | **U5b, Teil 7 — Nacharbeit nach der Browserprobe:** Statusseite: Erledigtes als Text mit Haken im Textfluss statt als Pille (am Handy brach „erledigt am …“ in der Pille um), „läuft“ bleibt Pille. Erklärung: Aufzählung in `ink` wie der Fließtext. Kostenstellen der Modalitäten in den Bausteinen (`Textfeld` mit verknüpfter Beschriftung — vorher Beschriftungen ohne `htmlFor` —, `Button`, `Hinweis`, Summe mit Symbol statt nur Farbe, „Entfernen“ nennt die Zeile); `Textfeld` kennt dafür `type="number"`. axe über den Block in `modalitaeten-kostenstellen.test.tsx`. Sperrklinke: palette 1314. Danach die übrigen Felder des Schritts als Gruppe „Vertragliche Regelungen“ (Probezeit mit „Dauer in Monaten“, Urlaubstage als `Textfeld`, Ankreuzfelder in `action` mit Fehler über `aria-describedby`, Zusatzvereinbarungen mit verknüpfter Beschriftung, Sammelfehler als `Hinweis`); axe über den ganzen Schritt. |
 | 03.12.2026 | **U5b, Teil 8 — Befunde aus dem Code-Review des Zweigs:** (1) Feldweises Speichern prüft jedes Feld vor dem Senden gegen das Schema des Schritts (`ungueltigeFelder`): Eine halbe IBAN oder ein geleertes Pflichtfeld geht nie hinaus. Ein schon durchlaufener Schritt speichert nur als Ganzes (`ganzOderGar`), sonst führte ein Sprung an seiner Prüfung vorbei. Ein Sprung bzw. „Zurück“ mit Zurückgehaltenem fragt nach („Eingaben auf dieser Seite gehen verloren“), in Fragebogen und Modalitäten. Was der Server bemängelt, wird lokal zurückgesetzt, der Kopf meldet „Nicht alles gespeichert“; bis zu drei Runden nach einem 400. (2) Ein Generationszähler verhindert, dass ein Wiederholungsversuch von vor „Weiter“ den neueren Stand überschreibt. (3) Entwürfe tragen den Kopf `x-entwurf: 1` und haben eigene Bremsen (`entwurfIpRateLimiter` 120/min vor dem Token, `entwurfLinkRateLimiter` 30/min je Vorgang), damit sie hinter einer gemeinsamen IP „Weiter“ und Absenden nichts wegnehmen; der Server ignoriert `currentStep` bei Entwürfen. (4) BEM-Einwilligung: Knöpfe aus `Button`, Felder ohne `credo-blau`. „Zurück“ in den Modalitäten speichert abhängige Felder (befristet → Ende) wie gehabt für den Schritt, auf dem die Person steht — bewusst. |
 | 14.12.2026 | **U5c gebaut** (Branch `ux-u5c`, Abschnitt 4.7, F5 und F6 entschieden): Aufgabenseite der Abteilungen und Upload-Seite „Unterlagen nachreichen“ im `FormularRahmen` aus den Bausteinen — `Gruppe`/`Zeile`, `Statuspille` (Töne `info`/`wait`/`critical`/`ok`/`neutral` nach Abschnitt 4.7), `Hinweis`, `ZeilenHinweis`, `Button`, `FELD_KLASSE`, `lucide-react`; Unterbausteine (Bemerkung, „Eilt“, „Entfällt“, Angaben, „Übergabe vermerken“, Rücknahme) mit umgebaut, „Eilt“ und „Entfällt“ damit auch im Reiter Checkliste. Fehler der Aufgabenseite bleiben bis zur nächsten Aktion (F5). Balken der Upload-Seite `sticky` statt `fixed`, mit `scroll-padding-bottom`; Kopf des Rahmens am Handy (Abweichungen in 4.7). Tests: axe über beide Arbeitsansichten, Töne je Stand, `HAKEN_FARBEN` im Kontrasttest, F5. Sperrklinke: beide Dateien auf 0 (hexKlasse 125, farbfunktionKlasse 0, palette 1188, svg 111). Testdaten Lage 12 (`onboarding-testdaten.js`), Bilder in 375/768/1440 px unter `screenshots/u5/` (`u5c-…`), Tastaturprobe im Browser. `npm run pruefen` grün (287 Suiten, 9058 Tests). |
+| 14.12.2026 | **Feinplan U5d** (Abschnitt 4.8): Inventur der zwölf übrigen Seiten (keine mit Komponententest, acht mit eigenem Kopf, Bewertungsknöpfe ohne Auswahl für Screenreader); F7–F9 entschieden; Zweig `ux-u5d1` auf `ux-u5c`. |
+| 14.12.2026 | **U5d.1 gebaut** (Zweig `ux-u5d1`): Exit-Interview und Zeugnis-Bewertung auf den Bausteinen, `Bewertungsskala`, Fehler bleibt stehen (F8), Skalen ohne Ampel (F9); Charakterisierungstests vor dem Umbau; Bilder `u5d1-…`. |
