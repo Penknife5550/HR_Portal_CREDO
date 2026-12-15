@@ -6,12 +6,23 @@
  * Zeigt den Bewertungsbogen mit allen Kategorien und Kriterien.
  * Noten können per Klick vergeben werden (1-6).
  * Auto-Save bei Änderung, finale Einreichung per Button.
+ *
+ * Seit U5d.1 (Feinplan U5, 4.8) im `FormularRahmen`; die Noten waehlt die
+ * `Bewertungsskala` — neutral, ohne Ampel (F9). Aufrufe, Entprellung und
+ * Wortlaut sind unveraendert (Test `zeugnis-bewertung-seite.test.tsx`); ein
+ * Fehler bleibt stehen, bis die naechste Aktion beginnt (F8).
  */
 
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
-import Image from "next/image";
-import { CredoLinie } from "@/components/credo-linie";
+import { ChevronDown } from "lucide-react";
+import { Bewertungsskala } from "@/components/oeffentlich/bewertungsskala";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { Button } from "@/components/ui/button";
+import { Hinweis } from "@/components/ui/hinweis";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { formatDatumDE } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type {
   ZeugnisBewertungData,
   SnapshotCategory,
@@ -31,24 +42,8 @@ const GRADE_LABELS: Record<number, string> = {
   6: "Ungenügend",
 };
 
-/** Farb-Klassen für die Note (Hintergrund wenn selektiert) */
-function getGradeColor(grade: number, selected: boolean): string {
-  if (!selected) return "bg-muted text-foreground hover:bg-muted/80";
-  switch (grade) {
-    case 1:
-    case 2:
-      return "bg-credo-gruen text-white";
-    case 3:
-      return "bg-credo-gelb text-white";
-    case 4:
-      return "bg-orange-500 text-white";
-    case 5:
-    case 6:
-      return "bg-red-500 text-white";
-    default:
-      return "bg-muted text-foreground";
-  }
-}
+/** Stufen der Skala: die Zahl sichtbar, Zahl und Wort fuer Screenreader. */
+const NOTEN = [1, 2, 3, 4, 5, 6].map((n) => ({ wert: n, name: `Note ${n}: ${GRADE_LABELS[n]}` }));
 
 /** Debounce-Timeout in ms */
 const SAVE_DEBOUNCE_MS = 800;
@@ -215,10 +210,10 @@ export function ZeugnisBewertungForm({
 
       setLastSaved(new Date());
     } catch (err) {
+      // Bleibt stehen, bis die naechste Aktion beginnt (F8) — frueher nach 5 s weg.
       setErrorMessage(
         err instanceof Error ? err.message : "Fehler beim Speichern."
       );
-      setTimeout(() => setErrorMessage(null), 5000);
     } finally {
       setSaving(false);
     }
@@ -414,366 +409,232 @@ export function ZeugnisBewertungForm({
   const getCategoryRatedCount = (category: SnapshotCategory): number =>
     category.criteria.filter((c) => grades[c.id] !== undefined).length;
 
+  const offen = totalCriteria - ratedCriteria;
+
   return (
-    <div className="min-h-screen bg-muted">
-      {/* ===== Sticky Header ===== */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/credo_logo.svg"
-              alt="CREDO"
-              width={100}
-              height={33}
-              priority
-            />
-            <div className="hidden sm:block">
-              <h1 className="text-sm font-bold text-foreground">HR-Portal</h1>
-              <p className="text-xs text-muted-foreground">
-                Zeugnis-Bewertung
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {saving && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <div className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                Speichert...
-              </div>
-            )}
-            {!saving && lastSaved && (
-              <span className="text-xs text-muted-foreground">
-                Gespeichert
-              </span>
-            )}
-            <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-              {ratedCriteria} / {totalCriteria}
-            </span>
-          </div>
+    <FormularRahmen
+      titel="Zeugnis-Bewertung"
+      unterzeile={initialData.employee.organizationName}
+      kopfKlebt
+      speicherstand={saving ? { art: "speichert" } : lastSaved ? { art: "gespeichert", um: lastSaved } : null}
+    >
+      <h1 className="text-xl font-semibold text-ink sm:text-2xl">Zeugnis-Bewertungsbogen</h1>
+      {initialData.supervisorName && (
+        <p className="mt-1 text-sm text-ink-2">Bewerter: {initialData.supervisorName}</p>
+      )}
+
+      {/* Wer bewertet wird */}
+      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-card p-4 text-sm ring-1 ring-hairline sm:grid-cols-4 sm:p-5">
+        <div>
+          <dt className="text-xs text-ink-2">Mitarbeiter/in</dt>
+          <dd className="font-medium text-ink wrap-break-word">{initialData.employee.name}</dd>
         </div>
-
-        {/* Fortschrittsbalken */}
-        <div className="h-1 w-full bg-muted">
-          <div
-            className="h-full bg-credo-gruen transition-all duration-500 ease-out"
-            style={{ width: `${progressPercent}%` }}
-          />
+        <div>
+          <dt className="text-xs text-ink-2">Einrichtung</dt>
+          <dd className="font-medium text-ink wrap-break-word">{initialData.employee.organizationName}</dd>
         </div>
-        <CredoLinie height={2} />
-      </header>
-
-      {/* ===== Content ===== */}
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        {/* Titel */}
-        <h2 className="text-xl font-bold text-foreground sm:text-2xl">
-          Zeugnis-Bewertungsbogen
-        </h2>
-        {initialData.supervisorName && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            Bewerter: {initialData.supervisorName}
-          </p>
-        )}
-
-        {/* Info-Box Mitarbeiter */}
-        <div className="mt-4 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-          <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-            <div>
-              <p className="text-xs text-muted-foreground">Mitarbeiter/in</p>
-              <p className="font-medium text-foreground">
-                {initialData.employee.name}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Einrichtung</p>
-              <p className="font-medium text-foreground">
-                {initialData.employee.organizationName}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Berufsgruppe</p>
-              <p className="font-medium text-foreground">
-                {initialData.jobGroup === "PAEDAGOGISCH"
-                  ? "Pädagogisch"
-                  : "Nicht-Pädagogisch"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">
-                Letzter Arbeitstag
-              </p>
-              <p className="font-medium text-foreground">
-                {new Date(
-                  initialData.employee.lastWorkingDay
-                ).toLocaleDateString("de-DE", {
-                  day: "2-digit",
-                  month: "2-digit",
-                  year: "numeric",
-                })}
-              </p>
-            </div>
-          </div>
+        <div>
+          <dt className="text-xs text-ink-2">Berufsgruppe</dt>
+          <dd className="font-medium text-ink">
+            {initialData.jobGroup === "PAEDAGOGISCH" ? "Pädagogisch" : "Nicht-Pädagogisch"}
+          </dd>
         </div>
+        <div>
+          <dt className="text-xs text-ink-2">Letzter Arbeitstag</dt>
+          <dd className="font-medium text-ink">{formatDatumDE(initialData.employee.lastWorkingDay)}</dd>
+        </div>
+      </dl>
 
-        {/* Fehlermeldung */}
-        {errorMessage && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {errorMessage}
-          </div>
-        )}
+      {/* Fehler des letzten Speicher- oder Einreichversuchs — angesagt, weil er
+          nach dem Klick erscheint; er bleibt bis zur naechsten Aktion (F8). */}
+      {errorMessage && (
+        <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mt-4">
+          {errorMessage}
+        </Hinweis>
+      )}
 
-        {/* ===== Kategorien ===== */}
-        <div className="mt-6 space-y-4">
-          {sortedCategories.map((category) => {
-            const isExpanded = expandedCategories.has(category.id);
-            const catAvg = getCategoryAverage(category);
-            const catRated = getCategoryRatedCount(category);
-            const catTotal = category.criteria.length;
-            const sortedCriteria = [...category.criteria].sort(
-              (a, b) => a.orderIndex - b.orderIndex
-            );
+      {/* Stand in Worten; der Balken ist Zierde */}
+      <div className="mt-6" data-zaehler="">
+        <p className="text-sm font-medium text-ink">
+          {ratedCriteria} von {totalCriteria} Kriterien bewertet
+        </p>
+        <div aria-hidden="true" className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-soft">
+          <div className="h-full rounded-full bg-action transition-[width] duration-500" style={{ width: `${progressPercent}%` }} />
+        </div>
+      </div>
 
-            return (
-              <div
-                key={category.id}
-                className="overflow-hidden rounded-xl border bg-card shadow-sm"
-              >
-                {/* Kategorie-Header (klickbar) */}
+      {/* ===== Kategorien ===== */}
+      <div className="mt-4 space-y-4">
+        {sortedCategories.map((category) => {
+          const isExpanded = expandedCategories.has(category.id);
+          const catAvg = getCategoryAverage(category);
+          const catRated = getCategoryRatedCount(category);
+          const catTotal = category.criteria.length;
+          const sortedCriteria = [...category.criteria].sort((a, b) => a.orderIndex - b.orderIndex);
+          const inhaltId = `kategorie-${category.id}`;
+
+          return (
+            <section key={category.id} className="rounded-xl bg-card ring-1 ring-hairline" data-kategorie={category.id}>
+              {/* Kopf: Ueberschrift mit Knopf darin (Akkordeon), Beschreibung darunter */}
+              <h2>
                 <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  aria-controls={inhaltId}
                   onClick={() => toggleCategory(category.id)}
-                  className="flex w-full items-center justify-between px-4 py-4 text-left transition-colors hover:bg-muted/50 sm:px-5"
+                  className="flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action sm:px-5"
                 >
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-foreground sm:text-base">
-                      {category.name}
-                    </h3>
-                    {category.description && (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {category.description}
-                      </p>
-                    )}
-                  </div>
-                  <div className="ml-3 flex shrink-0 items-center gap-3">
-                    {/* Kategorie-Durchschnitt */}
-                    {catAvg !== null && (
-                      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-ink wrap-break-word sm:text-base">
+                    {category.name}
+                  </span>
+                  {catAvg !== null && (
+                    <>
+                      <span className="sr-only">Schnitt</span>
+                      <span className="shrink-0 rounded-full bg-neutral-soft px-2.5 py-0.5 text-xs font-semibold text-ink">
                         {catAvg.toFixed(1)}
                       </span>
-                    )}
-                    {/* Zähler */}
-                    <span className="text-xs text-muted-foreground">
-                      {catRated}/{catTotal}
-                    </span>
-                    {/* Chevron */}
-                    <svg
-                      className={`h-5 w-5 text-muted-foreground transition-transform duration-200 ${
-                        isExpanded ? "rotate-180" : ""
-                      }`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
-                  </div>
+                    </>
+                  )}
+                  <span className="sr-only">bewertet</span>
+                  <span className="shrink-0 text-xs text-ink-2">
+                    {catRated}/{catTotal}
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn("h-5 w-5 shrink-0 text-ink-2 transition-transform duration-200", isExpanded && "rotate-180")}
+                  />
                 </button>
+              </h2>
+              {category.description && (
+                <p className="-mt-2 px-4 pb-3 text-xs text-ink-2 sm:px-5">{category.description}</p>
+              )}
 
-                {/* Kriterien */}
-                {isExpanded && (
-                  <div className="border-t">
-                    {sortedCriteria.map((criterion, index) => {
-                      const selectedGrade = grades[criterion.id];
-                      const commentExpanded = expandedComments.has(
-                        criterion.id
-                      );
-                      const commentValue = comments[criterion.id] || "";
+              {/* Kriterien */}
+              {isExpanded && (
+                <div id={inhaltId} className="divide-y divide-hairline border-t border-hairline">
+                  {sortedCriteria.map((criterion) => {
+                    const selectedGrade = grades[criterion.id];
+                    const commentExpanded = expandedComments.has(criterion.id);
+                    const commentValue = comments[criterion.id] || "";
+                    const nameId = `kriterium-${criterion.id}`;
+                    const kommentarId = `kommentar-${criterion.id}`;
 
-                      return (
-                        <div
-                          key={criterion.id}
-                          className={`px-4 py-4 sm:px-5 ${
-                            index > 0 ? "border-t" : ""
-                          }`}
-                        >
-                          {/* Kriterium Name + Beschreibung */}
-                          <div className="mb-3">
-                            <p className="text-sm font-medium text-foreground">
-                              {criterion.name}
-                            </p>
-                            {criterion.description && (
-                              <p className="mt-0.5 text-xs text-muted-foreground">
-                                {criterion.description}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Noten-Buttons */}
-                          <div className="flex gap-2">
-                            {[1, 2, 3, 4, 5, 6].map((grade) => {
-                              const isSelected = selectedGrade === grade;
-                              return (
-                                <button
-                                  key={grade}
-                                  onClick={() =>
-                                    handleGradeChange(
-                                      criterion,
-                                      category.id,
-                                      grade
-                                    )
-                                  }
-                                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold transition-all duration-200 sm:h-10 sm:w-10 sm:text-base ${getGradeColor(
-                                    grade,
-                                    isSelected
-                                  )} ${
-                                    isSelected
-                                      ? "scale-110 shadow-md ring-2 ring-offset-1 ring-current/20"
-                                      : "hover:scale-105"
-                                  }`}
-                                  aria-label={`Note ${grade}: ${GRADE_LABELS[grade]}`}
-                                >
-                                  {grade}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {/* Ausgewählte Note Label */}
-                          {selectedGrade !== undefined && (
-                            <p className="mt-1.5 text-xs font-medium text-muted-foreground">
-                              {GRADE_LABELS[selectedGrade]}
-                            </p>
-                          )}
-
-                          {/* Kommentar-Toggle */}
-                          <button
-                            onClick={() => toggleComment(criterion.id)}
-                            className="mt-2 text-xs text-primary hover:underline"
-                          >
-                            {commentExpanded
-                              ? "Kommentar ausblenden"
-                              : commentValue
-                                ? "Kommentar bearbeiten"
-                                : "Kommentar hinzufügen"}
-                          </button>
-
-                          {/* Kommentar-Feld */}
-                          {commentExpanded && (
-                            <div className="mt-2">
-                              <textarea
-                                value={commentValue}
-                                onChange={(e) =>
-                                  handleCommentChange(
-                                    criterion.id,
-                                    category.id,
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Optionaler Kommentar zur Bewertung..."
-                                rows={2}
-                                autoComplete="off"
-                                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring"
-                              />
-                            </div>
+                    return (
+                      <div key={criterion.id} className="px-4 py-4 sm:px-5" data-kriterium={criterion.id}>
+                        <div className="mb-3">
+                          <p id={nameId} className="text-sm font-medium text-ink wrap-break-word">
+                            {criterion.name}
+                          </p>
+                          {criterion.description && (
+                            <p className="mt-0.5 text-xs text-ink-2">{criterion.description}</p>
                           )}
                         </div>
-                      );
-                    })}
+
+                        <Bewertungsskala
+                          stufen={NOTEN}
+                          beschriftungVon={nameId}
+                          wert={selectedGrade ?? null}
+                          onWahl={(grade) => handleGradeChange(criterion, category.id, grade)}
+                        />
+
+                        {selectedGrade !== undefined && (
+                          <p className="mt-1.5 text-xs font-medium text-ink-2">{GRADE_LABELS[selectedGrade]}</p>
+                        )}
+
+                        <Button
+                          variante="ghost"
+                          groesse="sm"
+                          aria-expanded={commentExpanded}
+                          aria-controls={commentExpanded ? kommentarId : undefined}
+                          onClick={() => toggleComment(criterion.id)}
+                          className="-ml-3 mt-2"
+                        >
+                          {commentExpanded
+                            ? "Kommentar ausblenden"
+                            : commentValue
+                              ? "Kommentar bearbeiten"
+                              : "Kommentar hinzufügen"}
+                        </Button>
+
+                        {commentExpanded && (
+                          <textarea
+                            id={kommentarId}
+                            value={commentValue}
+                            onChange={(e) => handleCommentChange(criterion.id, category.id, e.target.value)}
+                            placeholder="Optionaler Kommentar zur Bewertung..."
+                            aria-label={`Kommentar zu ${criterion.name}`}
+                            rows={2}
+                            autoComplete="off"
+                            className={cn(FELD_KLASSE, "mt-2")}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      {/* ===== Gesamtnote ===== */}
+      <section aria-labelledby="gesamtergebnis-titel" className="mt-8 rounded-xl bg-card p-6 text-center ring-1 ring-hairline">
+        <h2 id="gesamtergebnis-titel" className="mb-4 text-sm font-semibold text-ink-2">
+          Gesamtergebnis
+        </h2>
+        {overallGrade !== null ? (
+          <>
+            <p className="text-4xl font-semibold text-ink">{overallGrade.toFixed(2)}</p>
+            <p className="mt-2 text-lg font-medium text-ink-2">{GRADE_LABELS[Math.round(overallGrade)]}</p>
+            <dl className="mx-auto mt-4 max-w-sm space-y-1.5 text-left">
+              {sortedCategories.map((cat) => {
+                const avg = getCategoryAverage(cat);
+                return (
+                  <div key={cat.id} className="flex items-center justify-between gap-3 text-sm">
+                    <dt className="text-ink-2">{cat.name}</dt>
+                    <dd className="font-medium text-ink">{avg !== null ? avg.toFixed(2) : "—"}</dd>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </dl>
+          </>
+        ) : (
+          <p className="text-sm text-ink-2">Bewerten Sie alle Kriterien, um die Gesamtnote zu sehen.</p>
+        )}
+      </section>
 
-        {/* ===== Gesamtnote ===== */}
-        <div className="mt-8 rounded-xl border bg-card p-6 shadow-sm">
-          <h3 className="mb-4 text-center text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-            Gesamtergebnis
-          </h3>
-          {overallGrade !== null ? (
-            <div className="text-center">
-              <span className="text-5xl font-bold text-foreground">
-                {overallGrade.toFixed(2)}
-              </span>
-              <p className="mt-2 text-lg font-medium text-muted-foreground">
-                {GRADE_LABELS[Math.round(overallGrade)]}
-              </p>
-              {/* Kategorie-Übersicht */}
-              <div className="mx-auto mt-4 max-w-sm space-y-1.5">
-                {sortedCategories.map((cat) => {
-                  const avg = getCategoryAverage(cat);
-                  return (
-                    <div
-                      key={cat.id}
-                      className="flex items-center justify-between text-sm"
-                    >
-                      <span className="text-muted-foreground">{cat.name}</span>
-                      <span className="font-medium text-foreground">
-                        {avg !== null ? avg.toFixed(2) : "—"}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <p className="text-center text-sm text-muted-foreground">
-              Bewerten Sie alle Kriterien, um die Gesamtnote zu sehen.
-            </p>
-          )}
-        </div>
+      {/* ===== Einreichen ===== */}
+      <div className="mt-6">
+        <Button
+          variante="primary"
+          onClick={handleSubmit}
+          laedt={submitting}
+          aria-disabled={!allRated || undefined}
+          aria-describedby={!allRated ? "einreichen-hinweis" : undefined}
+          className="h-12 w-full text-base"
+        >
+          {submitting
+            ? "Wird eingereicht..."
+            : allRated
+              ? "Bewertung einreichen"
+              : `Noch ${offen} Bewertung${offen !== 1 ? "en" : ""} offen`}
+        </Button>
+        {!allRated && (
+          <p id="einreichen-hinweis" className="mt-2 text-center text-xs text-ink-2">
+            Bitte bewerten Sie alle Kriterien, bevor Sie die Bewertung einreichen.
+          </p>
+        )}
+      </div>
 
-        {/* ===== Submit ===== */}
-        <div className="mt-6">
-          <button
-            onClick={handleSubmit}
-            disabled={!allRated || submitting}
-            className={`w-full rounded-xl px-6 py-4 text-base font-bold transition-all duration-200 ${
-              allRated && !submitting
-                ? "bg-primary text-primary-foreground shadow-lg hover:shadow-xl active:scale-[0.98]"
-                : "cursor-not-allowed bg-muted text-muted-foreground"
-            }`}
-          >
-            {submitting ? (
-              <span className="flex items-center justify-center gap-2">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
-                Wird eingereicht...
-              </span>
-            ) : allRated ? (
-              "Bewertung einreichen"
-            ) : (
-              `Noch ${totalCriteria - ratedCriteria} Bewertung${
-                totalCriteria - ratedCriteria !== 1 ? "en" : ""
-              } offen`
-            )}
-          </button>
-          {!allRated && (
-            <p className="mt-2 text-center text-xs text-muted-foreground">
-              Bitte bewerten Sie alle Kriterien, bevor Sie die Bewertung
-              einreichen.
-            </p>
-          )}
-        </div>
-      </main>
-
-      {/* ===== Footer ===== */}
-      <footer className="mt-auto border-t bg-card py-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Bei Fragen wenden Sie sich an die Personalabteilung.
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO
-          verarbeitet. Die Bewertung dient ausschließlich zur Erstellung des
-          qualifizierten Arbeitszeugnisses.
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
-        </p>
-      </footer>
-    </div>
+      <p className="mt-8 text-center text-sm text-ink-2">Bei Fragen wenden Sie sich an die Personalabteilung.</p>
+      <p className="mt-2 text-center text-xs text-ink-2">
+        Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO verarbeitet. Die Bewertung dient ausschließlich
+        zur Erstellung des qualifizierten Arbeitszeugnisses.
+      </p>
+      <p className="mt-1 text-center text-xs text-ink-2">
+        &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
+      </p>
+    </FormularRahmen>
   );
 }

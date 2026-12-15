@@ -21,10 +21,15 @@
  *  4. Einreichen: erst, wenn alles bewertet ist; offene Aenderungen gehen vor
  *     dem POST …/submit hinaus. Danach die Zusammenfassung.
  *  5. Fehler: Text des Servers, beim Einreichen bleibt der Bogen stehen.
+ *  6. Nach dem Umbau (U5d.1): eine h1, Kategorien als Akkordeon, Zaehler in
+ *     Worten, Skalen mit dem Kriterium benannt und ohne Ampel, Sperrgrund am
+ *     Knopf, Speicherstand im Kopf, Fehler bleibt bis zum naechsten Speichern
+ *     (F8), axe.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ZeugnisBewertungPage, { type ZeugnisBewertungData } from "@/app/zeugnis-bewertung/[token]/page";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -432,5 +437,106 @@ describe("Fehler", () => {
     expect(screen.getByText("Es fehlen noch Bewertungen für 1 Kriterium(en).")).toBeTruthy();
     expect(screen.getByText("Zeugnis-Bewertungsbogen")).toBeTruthy();
     expect(screen.queryByText("Bewertung eingereicht")).toBeNull();
+  });
+});
+
+// =============================================
+// 6. Bausteine und Barrierefreiheit (U5d.1)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
+  it("eine h1; Kategorien als h2 mit Knopf zum Auf- und Zuklappen", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Zeugnis-Bewertungsbogen"]);
+    const kopf = screen.getByRole("button", { name: /Arbeitsleistung/ });
+    expect(kopf.closest("h2")).toBeTruthy();
+    expect(kopf.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(kopf.getAttribute("aria-controls")!)).toBeTruthy();
+    await klick(kopf);
+    expect(screen.getByRole("button", { name: /Arbeitsleistung/ }).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("zählt in Worten und benennt jede Skala mit dem Kriterium", async () => {
+    await zeigeSeite();
+    expect(screen.getByText("1 von 3 Kriterien bewertet")).toBeTruthy();
+    const skala = screen.getByRole("radiogroup", { name: "Arbeitsqualität" });
+    expect(screen.getByRole("radiogroup", { name: "Fachwissen" })).toBeTruthy();
+    expect(skala.querySelectorAll('[aria-checked="true"]')).toHaveLength(0);
+    await klick(note(1, 2));
+    expect(skala.querySelector('[aria-checked="true"]')?.getAttribute("aria-label")).toBe("Note 2: Gut");
+    expect(screen.getByText("2 von 3 Kriterien bewertet")).toBeTruthy();
+  });
+
+  it("keine Ampel: Noten ohne Zustands- oder Palettenfarbe", async () => {
+    const { container } = render(<ZeugnisBewertungPage />);
+    await ruhe();
+    await klick(note(1, 6));
+    const skalen = [...container.querySelectorAll('[role="radiogroup"]')].map((g) => g.innerHTML).join("");
+    expect(skalen).not.toMatch(/\b(bg|text|border|ring)-(ok|wait|critical|info|green|red|yellow|orange|credo)/);
+  });
+
+  it("sperrt „einreichen“ mit Begründung, solange etwas offen ist", async () => {
+    await zeigeSeite();
+    expect(einreichen().getAttribute("aria-disabled")).toBe("true");
+    const hinweis = document.getElementById(einreichen().getAttribute("aria-describedby")!);
+    expect(hinweis?.textContent).toBe("Bitte bewerten Sie alle Kriterien, bevor Sie die Bewertung einreichen.");
+    await klick(note(1, 1));
+    await klick(note(2, 1));
+    expect(einreichen().getAttribute("aria-disabled")).toBeNull();
+    expect(einreichen().getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("Kommentar: Knopf mit aria-expanded, Feld mit Namen", async () => {
+    await zeigeSeite();
+    const knopf = screen.getByRole("button", { name: "Kommentar bearbeiten" });
+    expect(knopf.getAttribute("aria-expanded")).toBe("false");
+    await klick(knopf);
+    expect(screen.getByRole("button", { name: "Kommentar ausblenden" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("textbox", { name: "Kommentar zu Fachwissen" })).toBeTruthy();
+  });
+
+  it("meldet den Speicherstand im Kopf", async () => {
+    await zeigeSeite();
+    expect(screen.queryByRole("status")).toBeNull();
+    await klick(note(1, 1));
+    await warte(800);
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert \d{2}:\d{2}$/);
+  });
+
+  it("F8: ein Fehler bleibt stehen, bis das nächste Speichern beginnt", async () => {
+    let scheitern = true;
+    sonderfall = (a) => (a.method === "PUT" && scheitern ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    await klick(note(1, 1));
+    await warte(800);
+    expect(screen.getByRole("alert").textContent).toContain("Gerade nicht möglich");
+    await warte(6000);
+    expect(screen.getByText("Gerade nicht möglich")).toBeTruthy();
+    scheitern = false;
+    await klick(note(2, 3));
+    await warte(800);
+    expect(screen.queryByText("Gerade nicht möglich")).toBeNull();
+  });
+
+  it("axe findet nichts: Bogen, Kommentar offen, Fehler, eingereicht", async () => {
+    // axe arbeitet mit Timern — unter der falschen Uhr kaeme es nie zurueck.
+    jest.useRealTimers();
+    sonderfall = (a) => (a.method === "PUT" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    const { container } = render(<ZeugnisBewertungPage />);
+    await ruhe();
+    expect(await axeVerstoesse(container)).toEqual([]);
+    await klick(screen.getByRole("button", { name: "Kommentar bearbeiten" }));
+    await klick(note(1, 1));
+    await act(async () => {
+      await new Promise((fertig) => setTimeout(fertig, 850));
+    });
+    await ruhe();
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(await axeVerstoesse(container)).toEqual([]);
+    sonderfall = null;
+    await klick(note(2, 3));
+    await klick(einreichen());
+    expect(screen.getByText("Bewertung eingereicht")).toBeTruthy();
+    expect(await axeVerstoesse(container)).toEqual([]);
   });
 });

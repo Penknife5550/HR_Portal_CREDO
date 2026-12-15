@@ -19,6 +19,15 @@
  *        Zugang sind offen.
  *   A03  Abgeschlossen: alles erledigt, alle Stuecke zurueck — nur lesen.
  *
+ * Dazu traegt A02 ein Exit-Interview (eingeladen, noch nichts beantwortet) und
+ * eine Zeugnis-Bewertung der Fuehrungskraft (begonnen, ein Kriterium benotet)
+ * — fuer die oeffentlichen Seiten /exit-interview/<token> und
+ * /zeugnis-bewertung/<token> (UX-Umbau U5d.1). Fragen und Kriterien kommen
+ * aus der aktiven Standardvorlage bzw. der Vorlage „Lehrkraft“ der
+ * Datenbank, aufgebaut wie in den Routen; fehlt eine Vorlage, entfaellt nur
+ * dieser Teil. Beide haengen am Austritt (Kaskade) und gehen mit ihm. Die
+ * Links stehen nur auf der Konsole.
+ *
  * Erkennbar und wiederholbar, OHNE den Bestand der anderen Testdaten-Skripte
  * anzufassen:
  *   - Nummern mit „A“: Austritte `OFF-<Jahr>-<Kuerzel>-A<NN>`, Einstellungen
@@ -275,6 +284,7 @@ function lagenBauen(z) {
       lwd: 5,
       angelegtVor: 45,
       zugeordnet: true,
+      mitBefragung: true,
       punkte: vorlagenpunkte(z, 5),
       // Je Stueck: Zustand und ob die Aufgabe (ueber den Link) erledigt ist.
       stuecke: { ipad: "ZURUECK", haupt: "AUSGEGEBEN", mail: "AUSGEGEBEN" },
@@ -312,6 +322,76 @@ function lagenBauen(z) {
 // Ablauf
 // =============================================
 
+/**
+ * Schnappschuesse fuer Exit-Interview und Zeugnis-Bewertung — derselbe Aufbau
+ * wie in POST /api/offboarding/[id]/exit-interview bzw. …/zeugnis-bewertung.
+ * Nur lesend; ohne Vorlage `null`.
+ */
+async function befragungsVorlagenLesen(prisma) {
+  const exit = await prisma.exitInterviewTemplate.findFirst({
+    where: { isDefault: true, isActive: true },
+    include: { categories: { orderBy: { orderIndex: "asc" }, include: { questions: { orderBy: { orderIndex: "asc" } } } } },
+  });
+  const zeugnis = await prisma.zeugnisBewertungTemplate.findFirst({
+    where: { jobGroup: "LEHRKRAFT", isActive: true },
+    include: {
+      categories: { orderBy: { orderIndex: "asc" }, include: { criteria: { orderBy: { orderIndex: "asc" } } } },
+      formulierungen: true,
+    },
+  });
+  return {
+    exit: exit && {
+      templateId: exit.id,
+      name: exit.name,
+      description: exit.description,
+      version: exit.version,
+      introText: exit.introText,
+      dsgvoText: exit.dsgvoText,
+      categories: exit.categories.map((k) => ({
+        id: k.id,
+        name: k.name,
+        description: k.description,
+        orderIndex: k.orderIndex,
+        questions: k.questions.map((q) => ({
+          id: q.id,
+          questionText: q.questionText,
+          questionType: q.questionType,
+          isRequired: q.isRequired,
+          orderIndex: q.orderIndex,
+          options: q.options,
+          roleFilter: q.roleFilter,
+        })),
+      })),
+    },
+    zeugnis: zeugnis && {
+      templateId: zeugnis.id,
+      templateName: zeugnis.name,
+      version: zeugnis.version,
+      jobGroup: zeugnis.jobGroup,
+      categories: zeugnis.categories.map((k) => ({
+        id: k.id,
+        name: k.name,
+        description: k.description,
+        weight: k.weight,
+        orderIndex: k.orderIndex,
+        criteria: k.criteria.map((c) => ({
+          id: c.id,
+          name: c.name,
+          description: c.description,
+          weight: c.weight,
+          orderIndex: c.orderIndex,
+        })),
+      })),
+      formulierungen: zeugnis.formulierungen.map((f) => ({
+        id: f.id,
+        criterionKey: f.criterionKey,
+        grade: f.grade,
+        formulation: f.formulation,
+      })),
+    },
+  };
+}
+
 (async () => {
   const url = datenbankUrl();
   if (!url) throw new Error("Keine DATABASE_URL (Umgebung, .env.local oder .env).");
@@ -345,6 +425,7 @@ function lagenBauen(z) {
     const austrittsNummer = (nr) => `OFF-${z.jahr}-${kuerzel}-A${nr2(nr)}`;
     const einstellungsNummer = (nr) => `${z.jahr}-${kuerzel}-A${nr2(nr)}`;
     const lagen = lagenBauen(z);
+    const vorlagen = await befragungsVorlagenLesen(prisma);
 
     const ergebnis = await prisma.$transaction(
       async (tx) => {
@@ -572,6 +653,56 @@ function lagenBauen(z) {
             });
           }
 
+          const links = {};
+          if (lage.mitBefragung) {
+            if (vorlagen.exit) {
+              links.exitInterview = randomUUID();
+              await tx.exitInterview.create({
+                data: {
+                  offboardingId: austritt.id,
+                  token: links.exitInterview,
+                  tokenExpiresAt: z.nach(30),
+                  sendAfterDate: z.vor(1),
+                  recipientEmail: `${lage.vorname}.privat${TEST_DOMAIN}`.toLowerCase(),
+                  status: "INVITED",
+                  sentAt: z.vor(1),
+                  templateSnapshot: vorlagen.exit,
+                },
+              });
+            }
+            if (vorlagen.zeugnis) {
+              links.zeugnis = randomUUID();
+              const ersteKategorie = vorlagen.zeugnis.categories.find((k) => k.criteria.length > 0);
+              await tx.zeugnisBewertung.create({
+                data: {
+                  offboardingId: austritt.id,
+                  supervisorEmail: FUEHRUNGSKRAFT.email,
+                  supervisorName: FUEHRUNGSKRAFT.name,
+                  token: links.zeugnis,
+                  tokenExpiresAt: z.nach(14),
+                  status: "IN_PROGRESS",
+                  sentAt: z.vor(2),
+                  jobGroup: "LEHRKRAFT",
+                  templateSnapshot: vorlagen.zeugnis,
+                  ...(ersteKategorie
+                    ? {
+                        ratings: {
+                          create: [
+                            {
+                              snapshotCategoryId: ersteKategorie.id,
+                              snapshotCriterionId: ersteKategorie.criteria[0].id,
+                              grade: 2,
+                              comment: "Arbeitet sorgfältig und zuverlässig.",
+                            },
+                          ],
+                        },
+                      }
+                    : {}),
+                },
+              });
+            }
+          }
+
           for (const [vorgang, feld, aktion, am] of [
             [einstellung, "onboardingId", "ONBOARDING_CREATED", eingestellt],
             [austritt, "offboardingId", "OFFBOARDING_CREATED", angelegtAm],
@@ -588,7 +719,7 @@ function lagenBauen(z) {
             });
           }
 
-          angelegt.push({ lage, austritt, einstellung });
+          angelegt.push({ lage, austritt, einstellung, links });
         }
 
         return { geloescht: offIds.length + onIds.length, anhaengsel, dateien, verzeichnisse, angelegt };
@@ -608,12 +739,16 @@ function lagenBauen(z) {
     );
     for (const s of bilanz.stehen) console.log(`  Nicht gelöscht: ${s.art}, ${s.ordner}: ${s.grund}`);
     console.log("");
-    for (const { lage, austritt, einstellung } of ergebnis.angelegt) {
+    for (const { lage, austritt, einstellung, links } of ergebnis.angelegt) {
       console.log(
         `${austritt.displayId}  Lage ${lage.nr} · ${lage.titel} (${lage.vorname} ${lage.nachname})  /vorgaenge/offboarding/${austritt.id}` +
           `  · Einstellung ${einstellung.displayId}`,
       );
+      if (links.exitInterview) console.log(`  Exit-Interview: /exit-interview/${links.exitInterview}`);
+      if (links.zeugnis) console.log(`  Zeugnis-Bewertung: /zeugnis-bewertung/${links.zeugnis}`);
     }
+    if (!vorlagen.exit) console.log("Kein Exit-Interview angelegt: keine aktive Standardvorlage (Vorlagen → Exit-Interview).");
+    if (!vorlagen.zeugnis) console.log("Keine Zeugnis-Bewertung angelegt: keine aktive Vorlage für Lehrkräfte (Vorlagen → Zeugnis-Bewertung).");
     console.log("");
   } finally {
     await prisma.$disconnect();

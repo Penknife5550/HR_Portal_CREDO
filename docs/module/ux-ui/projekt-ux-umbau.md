@@ -569,6 +569,10 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Onboarding Nachweise | Feinplan 3.3: „mit einem Knopf („Unterlagen nachfordern …“)“ | Vorrang Dialog → „Zur Nachforderung“ → „Zu den Dokumenten“; „Zur Nachforderung“ entfällt neben dem Dialog | Der Hinweis trägt höchstens einen Knopf; der Dialog führt in den Reiter, in dem die Karte der Nachforderung steht. |
 | Kopf des `FormularRahmen` (U5c) | U5a: Speicherstand bzw. Zusatz rechts neben dem Titel | unter 640 px unter der Unterzeile, ab 640 px unverändert | Neben dem Logo blieben am Handy rund 70 px für den Titel; mit „Vorgang 2026-…“ brach er Buchstabe für Buchstabe um (Bilder U5c in 375 px). |
 | Balken der Upload-Seite (U5c) | U5-Feinplan 4.7: `sticky` statt `fixed` | dazu `scroll-padding-bottom` an der Wurzel, solange der Balken steht; Dateifeld an der Unterkante seines Knopfs | WCAG 2.4.11: Beim Tabben lag der Fokus auf „Datei hinzufügen: …“ unter dem Balken (Tastaturprobe; mit dem festen Balken vorher ebenso). |
+| Sperrgrund im Exit-Interview (U5d.1) | U5-Feinplan 4.8: Wortlaut unverändert | zwei neue Sätze unter „Weiter“: „Bitte stimmen Sie zuerst dem Datenschutzhinweis zu.“, „Noch offen: Frage 1, Frage 2“ | `SchrittFuss` sperrt nie ohne sichtbaren Grund; vorher war „Weiter“ nur grau, und wer eine Pflichtfrage übersehen hatte, fand sie nicht. |
+| Zähler der Zeugnis-Bewertung (U5d.1) | U5-Feinplan 4.8: `Fortschritt` als Anzahl | Satz „n von m Kriterien bewertet“ mit Balken im Inhalt | `Fortschritt` kennt nur Schritte; ein Baustein für Anzahlen erst mit dem zweiten Aufrufer (U5d.4). |
+| Fußleiste `SchrittFuss` (U5d.1) | U5b: `sticky` am unteren Rand | dazu `scroll-padding-bottom` an der Wurzel, solange sie steht — damit auch in Fragebogen und Modalitäten | WCAG 2.4.11: Beim Tabben lagen Ankreuzfelder des Exit-Interviews unter der Leiste (Tastaturprobe); dieselbe Lücke hatte U5c am Balken der Upload-Seite geschlossen. |
+| Bewertungsskala (U5d.1) | `Segment`: Pfeiltasten rundum | an den Enden bleibt die Stufe | Eine Skala hat zwei Enden; von „6“ nach rechts auf „1“ zu springen hieße, die Note ins Gegenteil zu kehren. |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2609,6 +2613,37 @@ F5 (Fehler bleibt bis zur nächsten Aktion) und F6 (Unterbausteine mit umbauen) 
    dem Balken).
 
 Offen: Bilder ans Personalbüro (Feinplan, Abschnitt 9), PR und Deploy nach dem Deploy des Listenfilters.
+
+### 14.12.2026 – U5d.1: Exit-Interview und Zeugnis-Bewertung
+
+Auf `ux-u5d1` (von `ux-u5c` `552cc35`), Feinplan [u5-feinplan.md](u5-feinplan.md), Abschnitt 4.8;
+F7 (vier Teilstufen), F8 (Fehler bleibt bis zur nächsten Aktion) und F9 (Skalen neutral, ohne Ampel)
+am selben Tag entschieden.
+
+1. **Tests vor dem Umbau:** `exit-interview-seite.test.tsx` (18) und `zeugnis-bewertung-seite.test.tsx`
+   (19) beschreiben die alten Seiten — Laden, Hauptweg mit Adresse, Methode und Body jedes Aufrufs,
+   Entprellung, Vorbelegung, Fehler — und laufen nach dem Umbau unverändert.
+2. **Baustein `Bewertungsskala`** (`src/components/oeffentlich/bewertungsskala.tsx`): Auswahlgruppe mit
+   Namen je Stufe, Pfeiltasten ohne Rundlauf, gewählte Stufe in `action` mit fetter Zahl, Sterne mit
+   Vorschau; `SKALA_FARBEN` im Kontrasttest, der Wächter schaut jetzt auch in `components/oeffentlich/`.
+3. **Exit-Interview:** `FormularRahmen` mit Speicherstand, `Fortschritt`, Schrittkarte mit `h1` und
+   `SchrittFuss` (Sperrgrund, Abschnitt 5); Fragen nummeriert, Ankreuzgruppen als `fieldset`, Skalen und
+   Textfeld mit der Frage benannt; Zusammenfassung je Kategorie eine `Gruppe`; Fehler als angesagter
+   `Hinweis`, der stehen bleibt (F8).
+4. **Zeugnis-Bewertung:** `FormularRahmen` mit Speicherstand, Kopfdaten als `dl`, letzter Arbeitstag über
+   `formatDatumDE`, Zähler im Inhalt, Kategorien als Akkordeon (`h2` mit Knopf), Noten über die
+   `Bewertungsskala` ohne Ampel, „Einreichen“ als `Button` `primary` mit Sperrgrund; Fehler wie oben.
+5. **Prüfung:** neu axe über Einwilligung, Kategorie, Zusammenfassung, Fehler (Exit-Interview) und
+   Bogen, Kommentar offen, Fehler, eingereicht (Zeugnis), F8 mit falscher Uhr, Namen der Gruppen.
+   Sperrklinke: beide Dateien 0 (palette 1158, svg 107, datum 48). Tastaturprobe im Browser (375 und
+   1440 px): Fokus immer sichtbar, nach der Änderung an `SchrittFuss` (Abschnitt 5) nie unter der
+   Leiste.
+6. **Testdaten und Bilder:** `scripts/offboarding-testdaten.js` gibt A02 Exit-Interview und
+   Zeugnis-Bewertung; Bilder `u5d1-…` in 375, 768 und 1440 px unter `screenshots/u5/`.
+7. **Befund im Bestand** (Feinplan 4.8): Die Zeugnis-Seite zeigt bei der Berufsgruppe immer
+   „Nicht-Pädagogisch“ — sie vergleicht mit einem Wert, den das Enum nicht kennt.
+
+Offen: Entscheidung zum Befund, PR nach dem Merge von PR #38, Bilder ans Personalbüro.
 
 ## 8. Branches und Commits
 

@@ -22,6 +22,9 @@
  *  4. Fehler: Ein gescheitertes Speichern zeigt den Text des Servers und
  *     wechselt trotzdem den Schritt (Bestand); ein gescheitertes Absenden
  *     zeigt den Text und bleibt auf der Zusammenfassung.
+ *  5. Nach dem Umbau (U5d.1): eine h1 je Schritt, Fortschritt in Worten,
+ *     Sperrgrund unter „Weiter", Skalen und Gruppen mit der Frage benannt,
+ *     Speicherstand im Kopf, Fehler bleibt bis zur naechsten Aktion (F8), axe.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ExitInterviewPage, {
@@ -29,6 +32,7 @@ import ExitInterviewPage, {
   type ExitInterviewResponse,
 } from "@/app/exit-interview/[token]/page";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -429,5 +433,105 @@ describe("Fehler", () => {
     await klick(knopf("Weiter"));
     await klick(knopf("Absenden"));
     expect(screen.getByText("Fehler beim Einreichen")).toBeTruthy();
+  });
+});
+
+// =============================================
+// 5. Bausteine und Barrierefreiheit (U5d.1)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
+  it("eine h1 je Schritt; der Stand steht in Worten im Fortschritt", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Willkommen, Max"]);
+    expect(screen.getByText("Schritt 1 von 4 · Willkommen")).toBeTruthy();
+    await einwilligen();
+    await klick(knopf("Weiter"));
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Arbeitsumfeld"]);
+    expect(screen.getByText("Schritt 2 von 4 · Arbeitsumfeld")).toBeTruthy();
+  });
+
+  it("nennt den Grund, warum „Weiter“ noch nicht geht", async () => {
+    await zeigeSeite();
+    expect(knopf("Weiter").getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Bitte stimmen Sie zuerst dem Datenschutzhinweis zu.")).toBeTruthy();
+    await einwilligen();
+    expect(knopf("Weiter").getAttribute("aria-disabled")).toBeNull();
+    await klick(knopf("Weiter"));
+    expect(screen.getByText("Noch offen: Frage 1, Frage 2")).toBeTruthy();
+    await klick(screen.getByLabelText("4 Sterne"));
+    expect(screen.getByText("Noch offen: Frage 2")).toBeTruthy();
+    await klick(screen.getByLabelText("8 von 10"));
+    expect(screen.queryByText(/^Noch offen/)).toBeNull();
+  });
+
+  it("benennt Skalen, Ankreuzgruppen und Textfeld mit der Frage", async () => {
+    await zeigeSeite();
+    await einwilligen();
+    await klick(knopf("Weiter"));
+    const sterne = screen.getByRole("radiogroup", { name: "Wie zufrieden waren Sie insgesamt?" });
+    expect(screen.getByRole("radiogroup", { name: "Wie wahrscheinlich empfehlen Sie uns weiter?" })).toBeTruthy();
+    await klick(screen.getByRole("radio", { name: "4 Sterne" }));
+    expect(screen.getByRole("radio", { name: "4 Sterne" }).getAttribute("aria-checked")).toBe("true");
+    expect(sterne.getAttribute("data-bewertungsskala")).toBe("stern");
+    await klick(screen.getByRole("radio", { name: "8 von 10" }));
+    await klick(knopf("Weiter"));
+    expect(screen.getByRole("group", { name: /Was hat Ihnen gefallen\?/ })).toBeTruthy();
+    expect(screen.getByRole("group", { name: /Würden Sie wiederkommen\?/ })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Was möchten Sie uns mitgeben?" })).toBeTruthy();
+  });
+
+  it("meldet den Speicherstand im Kopf", async () => {
+    await zeigeSeite();
+    expect(screen.queryByText(/^Gespeichert/)).toBeNull();
+    await einwilligen();
+    await klick(knopf("Weiter"));
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert \d{2}:\d{2}$/);
+  });
+
+  it("F8: ein Fehler bleibt stehen, bis die nächste Aktion beginnt", async () => {
+    jest.useFakeTimers();
+    try {
+      let scheitern = true;
+      sonderfall = (a) => (a.method === "PUT" && scheitern ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+      await zeigeSeite();
+      await einwilligen();
+      await klick(knopf("Weiter"));
+      expect(screen.getByRole("alert").textContent).toContain("Gerade nicht möglich");
+      await act(async () => {
+        jest.advanceTimersByTime(6000);
+      });
+      await ruhe();
+      expect(screen.getByText("Gerade nicht möglich")).toBeTruthy();
+
+      scheitern = false;
+      await klick(screen.getByLabelText("4 Sterne"));
+      await klick(screen.getByLabelText("8 von 10"));
+      expect(screen.getByText("Gerade nicht möglich")).toBeTruthy();
+      await klick(knopf("Weiter"));
+      expect(screen.queryByText("Gerade nicht möglich")).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("axe findet nichts: Einwilligung, Kategorie, Zusammenfassung, Fehler", async () => {
+    sonderfall = (a) => (a.url.endsWith("/submit") ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    const { container } = render(<ExitInterviewPage />);
+    await ruhe();
+    expect(await axeVerstoesse(container)).toEqual([]);
+    await einwilligen();
+    await klick(knopf("Weiter"));
+    await klick(screen.getByLabelText("4 Sterne"));
+    expect(await axeVerstoesse(container)).toEqual([]);
+    await klick(screen.getByLabelText("8 von 10"));
+    await klick(knopf("Weiter"));
+    await klick(screen.getByRole("checkbox", { name: "Team" }));
+    expect(await axeVerstoesse(container)).toEqual([]);
+    await klick(knopf("Weiter"));
+    expect(await axeVerstoesse(container)).toEqual([]);
+    await klick(knopf("Absenden"));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(await axeVerstoesse(container)).toEqual([]);
   });
 });

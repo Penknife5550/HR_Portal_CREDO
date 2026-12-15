@@ -7,16 +7,26 @@
  * Steps 1-N: Kategorien mit Fragen
  * Letzter Step: Zusammenfassung + Absenden
  *
- * Apple-like UX, touch-friendly, responsive.
+ * Seit U5d.1 (Feinplan U5, 4.8) im `FormularRahmen` mit `Fortschritt` und
+ * `SchrittFuss` wie der Personalfragebogen; Sterne und Punkte waehlt die
+ * `Bewertungsskala`. Aufrufe, Reihenfolge und Wortlaut sind unveraendert
+ * (Test `exit-interview-seite.test.tsx`); ein Fehler bleibt stehen, bis die
+ * naechste Aktion beginnt (F8).
  */
 
-import { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import Image from "next/image";
-import { CredoLinie } from "@/components/credo-linie";
+import { useState, useCallback, useMemo, useEffect, useId, type FormEvent } from "react";
+import { Star } from "lucide-react";
+import { Bewertungsskala } from "@/components/oeffentlich/bewertungsskala";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Fortschritt } from "@/components/oeffentlich/fortschritt";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { Hinweis } from "@/components/ui/hinweis";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { cn } from "@/lib/utils";
 import type {
   ExitInterviewData,
-  ExitInterviewResponse,
   TemplateSnapshotCategory,
   TemplateSnapshotQuestion,
 } from "./page";
@@ -38,6 +48,27 @@ interface AnswerState {
   singleChoiceValue?: string | null;
 }
 
+/** Hat die Frage eine Antwort? Dieselbe Regel fuer „Weiter" und die Zusammenfassung. */
+function istBeantwortet(q: TemplateSnapshotQuestion, a: AnswerState | undefined): boolean {
+  if (!a) return false;
+  switch (q.questionType) {
+    case "RATING_5_STAR":
+    case "ENPS":
+      return a.ratingValue != null;
+    case "FREE_TEXT":
+      return a.textValue != null && a.textValue.trim().length > 0;
+    case "MULTIPLE_CHOICE":
+      return a.choiceValues != null && a.choiceValues.length > 0;
+    case "SINGLE_CHOICE":
+      return !!a.singleChoiceValue;
+    default:
+      return false;
+  }
+}
+
+const STERNE = [1, 2, 3, 4, 5].map((n) => ({ wert: n, name: `${n} Stern${n !== 1 ? "e" : ""}` }));
+const PUNKTE = Array.from({ length: 11 }, (_, n) => ({ wert: n, name: `${n} von 10` }));
+
 // =============================================
 // Component
 // =============================================
@@ -45,30 +76,26 @@ interface AnswerState {
 export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps) {
   const { templateSnapshot, employeeFirstName, organizationName } = initialData;
 
-  // -- Filter categories: remove questions where roleFilter doesn't match
+  // -- Kategorien und Fragen nach orderIndex. Eine Rollenauswahl gibt es auf
+  //    der oeffentlichen Seite nicht (die Rolle der Person kommt nicht mit).
   const filteredCategories = useMemo(() => {
-    // employeeRole is not directly in the data from GET, but we have no role info
-    // on the public side. roleFilter filtering happens here if the data had it.
     return templateSnapshot.categories
       .map((cat) => ({
         ...cat,
-        questions: cat.questions
-          .filter(() => true) // No role filtering since employeeRole is not exposed
-          .sort((a, b) => a.orderIndex - b.orderIndex),
+        questions: [...cat.questions].sort((a, b) => a.orderIndex - b.orderIndex),
       }))
       .filter((cat) => cat.questions.length > 0)
       .sort((a, b) => a.orderIndex - b.orderIndex);
   }, [templateSnapshot]);
 
   // Total steps: DSGVO (0) + categories (1..N) + summary (N+1)
-  const totalSteps = filteredCategories.length + 2; // DSGVO + categories + summary
+  const totalSteps = filteredCategories.length + 2;
   const summaryStepIndex = filteredCategories.length + 1;
 
   // -- State
   const [currentStep, setCurrentStep] = useState(0);
   const [dsgvoAccepted, setDsgvoAccepted] = useState(initialData.dsgvoAccepted);
   const [answers, setAnswers] = useState<Record<string, AnswerState>>(() => {
-    // Initialize from existing responses
     const initial: Record<string, AnswerState> = {};
     for (const resp of initialData.responses) {
       initial[resp.snapshotQuestionId] = {
@@ -81,14 +108,13 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     return initial;
   });
   const [saving, setSaving] = useState(false);
+  const [gespeichertUm, setGespeichertUm] = useState<Date | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const mainRef = useRef<HTMLDivElement>(null);
 
-  // Scroll to top on step change
+  // Bei jedem Schrittwechsel nach oben
   useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentStep]);
 
@@ -99,7 +125,6 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     try {
       const answersToSave = stepAnswers || answers;
 
-      // Build responses array from all answers
       const responses: Array<{
         snapshotQuestionId: string;
         ratingValue?: number | null;
@@ -133,9 +158,10 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
         const err = await res.json().catch(() => ({}));
         throw new Error((err as { error?: string }).error || "Fehler beim Speichern");
       }
+      setGespeichertUm(new Date());
     } catch (err) {
+      // Bleibt stehen, bis die naechste Aktion beginnt (F8) — frueher nach 5 s weg.
       setErrorMessage(err instanceof Error ? err.message : "Fehler beim Speichern.");
-      setTimeout(() => setErrorMessage(null), 5000);
     } finally {
       setSaving(false);
     }
@@ -143,7 +169,6 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
 
   // -- Navigation
   const goNext = useCallback(async () => {
-    // Save before navigating
     const saveDsgvo = currentStep === 0 && dsgvoAccepted;
     await saveCurrentStep(answers, saveDsgvo || false);
     setCurrentStep((prev) => Math.min(prev + 1, totalSteps - 1));
@@ -161,7 +186,6 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
       // Final save of all answers
       await saveCurrentStep(answers, false);
 
-      // Submit
       const res = await fetch(`/api/exit-interview/${token}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -191,39 +215,27 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     }));
   }, []);
 
-  // -- Check if current step can proceed
-  const canProceed = useMemo(() => {
-    if (currentStep === 0) return dsgvoAccepted;
-    if (currentStep >= 1 && currentStep <= filteredCategories.length) {
-      const category = filteredCategories[currentStep - 1];
-      // Check all required questions have an answer
-      for (const q of category.questions) {
-        if (!q.isRequired) continue;
-        const answer = answers[q.id];
-        if (!answer) return false;
-        switch (q.questionType) {
-          case "RATING_5_STAR":
-          case "ENPS":
-            if (answer.ratingValue == null) return false;
-            break;
-          case "FREE_TEXT":
-            if (!answer.textValue || answer.textValue.trim().length === 0) return false;
-            break;
-          case "MULTIPLE_CHOICE":
-            if (!answer.choiceValues || answer.choiceValues.length === 0) return false;
-            break;
-          case "SINGLE_CHOICE":
-            if (!answer.singleChoiceValue) return false;
-            break;
-        }
-      }
-      return true;
-    }
-    return true; // summary step
-  }, [currentStep, dsgvoAccepted, answers, filteredCategories]);
+  // -- Was haelt den Schritt noch fest? Nummern der offenen Pflichtfragen (1-basiert).
+  const offenePflichtfragen = useMemo(() => {
+    if (currentStep < 1 || currentStep > filteredCategories.length) return [];
+    return filteredCategories[currentStep - 1].questions
+      .map((q, i) => (q.isRequired && !istBeantwortet(q, answers[q.id]) ? i + 1 : 0))
+      .filter((n) => n > 0);
+  }, [currentStep, answers, filteredCategories]);
 
-  // Progress percentage
-  const progressPercent = Math.round((currentStep / (totalSteps - 1)) * 100);
+  const sperrGrund =
+    currentStep === 0 && !dsgvoAccepted
+      ? "Bitte stimmen Sie zuerst dem Datenschutzhinweis zu."
+      : offenePflichtfragen.length > 0
+        ? `Noch offen: ${offenePflichtfragen.map((n) => `Frage ${n}`).join(", ")}`
+        : null;
+
+  const absenden = (e: FormEvent) => {
+    e.preventDefault();
+    if (sperrGrund || saving || submitting) return;
+    if (currentStep === summaryStepIndex) void handleSubmit();
+    else void goNext();
+  };
 
   // -- Success screen
   if (submitted) {
@@ -238,131 +250,82 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     );
   }
 
-  // =============================================
-  // Render helpers
-  // =============================================
+  const kategorie =
+    currentStep >= 1 && currentStep <= filteredCategories.length ? filteredCategories[currentStep - 1] : null;
+
+  const unterzeile =
+    currentStep === 0
+      ? "Exit-Interview"
+      : kategorie
+        ? kategorie.description
+        : "Bitte prüfen Sie Ihre Antworten, bevor Sie das Interview absenden.";
+
+  const schritte = [
+    { titel: "Willkommen" },
+    ...filteredCategories.map((cat) => ({ titel: cat.name })),
+    { titel: "Zusammenfassung" },
+  ];
 
   return (
-    <div className="min-h-screen bg-muted" ref={mainRef}>
-      {/* Sticky Header */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/credo_logo.svg"
-              alt="CREDO"
-              width={100}
-              height={33}
-              priority
+    <FormularRahmen
+      titel="Exit-Interview"
+      unterzeile={organizationName}
+      kopfKlebt
+      speicherstand={saving ? { art: "speichert" } : gespeichertUm ? { art: "gespeichert", um: gespeichertUm } : null}
+    >
+      <Fortschritt schritte={schritte} aktuell={currentStep} erreicht={currentStep} />
+
+      {/* Fehler des letzten Speicher- oder Absendeversuchs — angesagt, weil er
+          nach dem Klick erscheint; er bleibt bis zur naechsten Aktion (F8). */}
+      {errorMessage && (
+        <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mb-4">
+          {errorMessage}
+        </Hinweis>
+      )}
+
+      <form onSubmit={absenden} noValidate className="rounded-xl bg-card ring-1 ring-hairline">
+        <div className="border-b border-hairline px-4 py-4 sm:px-6">
+          {kategorie && (
+            <p className="text-xs font-medium text-ink-2">
+              Kategorie {currentStep} von {filteredCategories.length}
+            </p>
+          )}
+          <h1 className="text-lg font-semibold text-ink wrap-break-word">
+            {currentStep === 0 ? `Willkommen, ${employeeFirstName}` : kategorie ? kategorie.name : "Zusammenfassung"}
+          </h1>
+          {unterzeile && <p className="mt-0.5 text-sm text-ink-2 wrap-break-word">{unterzeile}</p>}
+        </div>
+
+        <div className="p-4 sm:p-6">
+          {currentStep === 0 && (
+            <DsgvoStep
+              introText={templateSnapshot.introText}
+              dsgvoText={templateSnapshot.dsgvoText}
+              accepted={dsgvoAccepted}
+              onAcceptChange={setDsgvoAccepted}
             />
-            <div className="hidden sm:block">
-              <h1 className="text-sm font-bold text-foreground">HR-Portal</h1>
-              <p className="text-xs text-muted-foreground">Exit-Interview</p>
-            </div>
-          </div>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-            Schritt {currentStep + 1} / {totalSteps}
-          </span>
-        </div>
-        {/* Progress bar */}
-        <div className="h-1 w-full bg-muted">
-          <div
-            className="h-full bg-credo-gruen transition-all duration-500 ease-out"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-        <CredoLinie height={2} />
-      </header>
-
-      {/* Content */}
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        {/* Error banner */}
-        {errorMessage && (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {errorMessage}
-          </div>
-        )}
-
-        {/* Step 0: DSGVO */}
-        {currentStep === 0 && (
-          <DsgvoStep
-            introText={templateSnapshot.introText}
-            dsgvoText={templateSnapshot.dsgvoText}
-            accepted={dsgvoAccepted}
-            onAcceptChange={setDsgvoAccepted}
-            employeeFirstName={employeeFirstName}
-          />
-        )}
-
-        {/* Steps 1..N: Categories */}
-        {currentStep >= 1 && currentStep <= filteredCategories.length && (
-          <CategoryStep
-            category={filteredCategories[currentStep - 1]}
-            answers={answers}
-            onUpdateAnswer={updateAnswer}
-            stepNumber={currentStep}
-            totalCategorySteps={filteredCategories.length}
-          />
-        )}
-
-        {/* Summary step */}
-        {currentStep === summaryStepIndex && (
-          <SummaryStep
-            categories={filteredCategories}
-            answers={answers}
-            templateSnapshot={templateSnapshot}
-          />
-        )}
-
-        {/* Navigation */}
-        <div className="mt-8 flex items-center justify-between gap-4 pb-8">
-          {currentStep > 0 ? (
-            <button
-              onClick={goBack}
-              className="rounded-xl border border-input bg-card px-6 py-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted active:scale-[0.98]"
-            >
-              Zurück
-            </button>
-          ) : (
-            <div />
           )}
 
-          {currentStep < summaryStepIndex ? (
-            <button
-              onClick={goNext}
-              disabled={!canProceed || saving}
-              className="flex items-center gap-2 rounded-xl bg-credo-gruen px-6 py-3 text-sm font-medium text-white shadow-sm transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {saving && (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              )}
-              Weiter
-            </button>
-          ) : (
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="flex items-center gap-2 rounded-xl bg-credo-gruen px-8 py-3 text-sm font-bold text-white shadow-sm transition-all hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {submitting && (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-              )}
-              Absenden
-            </button>
-          )}
-        </div>
-      </main>
+          {kategorie && <CategoryStep category={kategorie} answers={answers} onUpdateAnswer={updateAnswer} />}
 
-      {/* Footer */}
-      <footer className="mt-auto border-t bg-card py-6 text-center">
-        <p className="mt-1 text-xs text-muted-foreground">
-          Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO verarbeitet.
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
-        </p>
-      </footer>
-    </div>
+          {currentStep === summaryStepIndex && <SummaryStep categories={filteredCategories} answers={answers} />}
+
+          <SchrittFuss
+            onZurueck={currentStep > 0 ? goBack : undefined}
+            weiterText={currentStep === summaryStepIndex ? "Absenden" : "Weiter"}
+            laedt={saving || submitting}
+            sperrGrund={sperrGrund}
+          />
+        </div>
+      </form>
+
+      <p className="mt-6 text-center text-xs text-ink-2">
+        Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO verarbeitet.
+      </p>
+      <p className="mt-1 text-center text-xs text-ink-2">
+        &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V.
+      </p>
+    </FormularRahmen>
   );
 }
 
@@ -375,67 +338,55 @@ function DsgvoStep({
   dsgvoText,
   accepted,
   onAcceptChange,
-  employeeFirstName,
 }: {
   introText: string | null;
   dsgvoText: string | null;
   accepted: boolean;
   onAcceptChange: (v: boolean) => void;
-  employeeFirstName: string;
 }) {
+  const titelId = useId();
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground sm:text-2xl">
-          Willkommen, {employeeFirstName}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Exit-Interview
-        </p>
-      </div>
+      {introText && <p className="whitespace-pre-line text-sm leading-relaxed text-ink">{introText}</p>}
 
-      {/* Intro Text */}
-      {introText && (
-        <div className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
-          <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
-            {introText}
-          </p>
-        </div>
-      )}
-
-      {/* DSGVO Text */}
-      <div className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
-        <h3 className="mb-3 text-sm font-bold text-foreground">
+      <section aria-labelledby={titelId}>
+        <h2 id={titelId} className="mb-3 text-sm font-semibold text-ink">
           Datenschutzhinweis (DSGVO)
-        </h3>
-        {dsgvoText ? (
-          <div className="mb-5 max-h-60 overflow-y-auto rounded-lg bg-muted p-4 text-xs leading-relaxed text-muted-foreground">
+        </h2>
+        {/* Der Text kann laenger sein als der Kasten: per Tastatur erreichbar, damit er sich rollen laesst. */}
+        <div
+          tabIndex={dsgvoText ? 0 : undefined}
+          role={dsgvoText ? "region" : undefined}
+          aria-labelledby={dsgvoText ? titelId : undefined}
+          className={cn(
+            "mb-5 rounded-lg bg-surface p-4 text-xs leading-relaxed text-ink-2",
+            dsgvoText && "max-h-60 overflow-y-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action",
+          )}
+        >
+          {dsgvoText ? (
             <p className="whitespace-pre-line">{dsgvoText}</p>
-          </div>
-        ) : (
-          <div className="mb-5 rounded-lg bg-muted p-4 text-xs leading-relaxed text-muted-foreground">
+          ) : (
             <p>
               Ihre Antworten werden vertraulich behandelt und ausschließlich in anonymisierter
               Form zur Verbesserung unserer Arbeitsbedingungen ausgewertet. Die Datenverarbeitung
               erfolgt gemäß DSGVO Art. 6 Abs. 1 lit. a.
             </p>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Consent checkbox */}
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/50">
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg p-4 ring-1 ring-inset ring-hairline hover:bg-surface">
           <input
             type="checkbox"
             checked={accepted}
             onChange={(e) => onAcceptChange(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer rounded border-gray-300 text-credo-gruen accent-credo-gruen"
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-action"
           />
-          <span className="text-sm text-foreground">
+          <span className="text-sm text-ink">
             Ich habe den Datenschutzhinweis gelesen und stimme der Verarbeitung meiner
             Antworten zu den genannten Zwecken zu.
           </span>
         </label>
-      </div>
+      </section>
     </div>
   );
 }
@@ -448,46 +399,28 @@ function CategoryStep({
   category,
   answers,
   onUpdateAnswer,
-  stepNumber,
-  totalCategorySteps,
 }: {
   category: TemplateSnapshotCategory;
   answers: Record<string, AnswerState>;
   onUpdateAnswer: (questionId: string, update: Partial<AnswerState>) => void;
-  stepNumber: number;
-  totalCategorySteps: number;
 }) {
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs font-medium text-muted-foreground">
-          Kategorie {stepNumber} von {totalCategorySteps}
-        </p>
-        <h2 className="mt-1 text-xl font-bold text-foreground sm:text-2xl">
-          {category.name}
-        </h2>
-        {category.description && (
-          <p className="mt-1 text-sm text-muted-foreground">{category.description}</p>
-        )}
-      </div>
-
-      <div className="space-y-4">
-        {category.questions.map((question, idx) => (
-          <QuestionCard
-            key={question.id}
-            question={question}
-            answer={answers[question.id] || {}}
-            onUpdate={(update) => onUpdateAnswer(question.id, update)}
-            index={idx + 1}
-          />
-        ))}
-      </div>
+    <div className="divide-y divide-hairline">
+      {category.questions.map((question, idx) => (
+        <QuestionCard
+          key={question.id}
+          question={question}
+          answer={answers[question.id] || {}}
+          onUpdate={(update) => onUpdateAnswer(question.id, update)}
+          index={idx + 1}
+        />
+      ))}
     </div>
   );
 }
 
 // =============================================
-// Question Card
+// Question
 // =============================================
 
 function QuestionCard({
@@ -501,163 +434,81 @@ function QuestionCard({
   onUpdate: (update: Partial<AnswerState>) => void;
   index: number;
 }) {
-  return (
-    <div className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
-      <div className="mb-4 flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">
-          {index}
-        </span>
-        <div className="flex-1">
-          <p className="text-sm font-medium text-foreground sm:text-base">
-            {question.questionText}
-          </p>
-          {!question.isRequired && (
-            <p className="mt-0.5 text-xs text-muted-foreground">Optional</p>
-          )}
-        </div>
-      </div>
-
-      {question.questionType === "RATING_5_STAR" && (
-        <RatingStars
-          value={answer.ratingValue ?? null}
-          onChange={(v) => onUpdate({ ratingValue: v })}
-        />
-      )}
-
-      {question.questionType === "ENPS" && (
-        <EnpsScale
-          value={answer.ratingValue ?? null}
-          onChange={(v) => onUpdate({ ratingValue: v })}
-        />
-      )}
-
-      {question.questionType === "FREE_TEXT" && (
-        <FreeText
-          value={answer.textValue ?? ""}
-          onChange={(v) => onUpdate({ textValue: v })}
-        />
-      )}
-
-      {question.questionType === "MULTIPLE_CHOICE" && (
-        <MultipleChoice
-          options={question.options || []}
-          value={answer.choiceValues ?? []}
-          onChange={(v) => onUpdate({ choiceValues: v })}
-        />
-      )}
-
-      {question.questionType === "SINGLE_CHOICE" && (
-        <SingleChoice
-          options={question.options || []}
-          value={answer.singleChoiceValue ?? null}
-          onChange={(v) => onUpdate({ singleChoiceValue: v })}
-          questionId={question.id}
-        />
-      )}
-    </div>
-  );
-}
-
-// =============================================
-// Rating 5 Stars
-// =============================================
-
-function RatingStars({
-  value,
-  onChange,
-}: {
-  value: number | null;
-  onChange: (v: number) => void;
-}) {
-  const [hover, setHover] = useState<number | null>(null);
+  const frageId = useId();
+  const auswahl = question.questionType === "MULTIPLE_CHOICE" || question.questionType === "SINGLE_CHOICE";
+  // Ankreuzfelder buendelt ein fieldset mit der Frage als legend; Skala und
+  // Textfeld benennt die Frage ueber ihre Id. Der Abstand sitzt an der Zeile
+  // aussen — im fieldset laege der Innenabstand oben unter der legend.
+  const Huelle = auswahl ? "fieldset" : "div";
+  const Frage = auswahl ? "legend" : "div";
 
   return (
-    <div className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map((star) => {
-        const filled = (hover ?? value ?? 0) >= star;
-        return (
-          <button
-            key={star}
-            type="button"
-            onClick={() => onChange(star)}
-            onMouseEnter={() => setHover(star)}
-            onMouseLeave={() => setHover(null)}
-            className="h-10 w-10 touch-manipulation transition-transform active:scale-110"
-            aria-label={`${star} Stern${star !== 1 ? "e" : ""}`}
+    <div className="py-5 first:pt-0 last:pb-0" data-frage={question.id}>
+      <Huelle className="min-w-0">
+        <Frage className="mb-4 flex w-full items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-neutral-soft text-xs font-semibold text-ink-2"
           >
-            <svg
-              viewBox="0 0 24 24"
-              className={`h-full w-full transition-colors ${
-                filled ? "fill-yellow-400 text-yellow-400" : "fill-none text-gray-300"
-              }`}
-              stroke="currentColor"
-              strokeWidth={1.5}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"
-              />
-            </svg>
-          </button>
-        );
-      })}
-      {value && (
-        <span className="ml-2 text-sm text-muted-foreground">{value}/5</span>
-      )}
-    </div>
-  );
-}
+            {index}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span id={frageId} className="block text-sm font-medium text-ink wrap-break-word sm:text-base">
+              {question.questionText}
+            </span>
+            {!question.isRequired && <span className="mt-0.5 block text-xs text-ink-2">Optional</span>}
+          </span>
+        </Frage>
 
-// =============================================
-// eNPS Scale (0-10)
-// =============================================
+        {question.questionType === "RATING_5_STAR" && (
+          <div className="flex items-center gap-2">
+            <Bewertungsskala
+              art="stern"
+              stufen={STERNE}
+              beschriftungVon={frageId}
+              wert={answer.ratingValue ?? null}
+              onWahl={(v) => onUpdate({ ratingValue: v })}
+            />
+            {answer.ratingValue ? <span className="text-sm text-ink-2">{answer.ratingValue}/5</span> : null}
+          </div>
+        )}
 
-function EnpsScale({
-  value,
-  onChange,
-}: {
-  value: number | null;
-  onChange: (v: number) => void;
-}) {
-  const getColor = (n: number) => {
-    if (n >= 9) return "bg-green-500 text-white";
-    if (n >= 7) return "bg-yellow-400 text-gray-900";
-    return "bg-red-500 text-white";
-  };
+        {question.questionType === "ENPS" && (
+          <div>
+            <Bewertungsskala
+              stufen={PUNKTE}
+              beschriftungVon={frageId}
+              wert={answer.ratingValue ?? null}
+              onWahl={(v) => onUpdate({ ratingValue: v })}
+            />
+            <div className="mt-2 flex justify-between gap-3 text-xs text-ink-2">
+              <span>Überhaupt nicht</span>
+              <span>Sehr wahrscheinlich</span>
+            </div>
+          </div>
+        )}
 
-  const getSelectedColor = (n: number) => {
-    if (n >= 9) return "ring-green-600 bg-green-600 text-white";
-    if (n >= 7) return "ring-yellow-500 bg-yellow-500 text-gray-900";
-    return "ring-red-600 bg-red-600 text-white";
-  };
+        {question.questionType === "FREE_TEXT" && (
+          <FreeText beschriftungVon={frageId} value={answer.textValue ?? ""} onChange={(v) => onUpdate({ textValue: v })} />
+        )}
 
-  return (
-    <div>
-      <div className="flex flex-wrap gap-1.5 sm:gap-2">
-        {Array.from({ length: 11 }, (_, i) => i).map((n) => {
-          const isSelected = value === n;
-          return (
-            <button
-              key={n}
-              type="button"
-              onClick={() => onChange(n)}
-              className={`flex h-10 w-10 touch-manipulation items-center justify-center rounded-lg text-sm font-bold transition-all sm:h-11 sm:w-11 ${
-                isSelected
-                  ? `ring-2 ring-offset-2 ${getSelectedColor(n)} scale-110`
-                  : `${getColor(n)} opacity-70 hover:opacity-100 active:scale-105`
-              }`}
-              aria-label={`${n} von 10`}
-            >
-              {n}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-        <span>Überhaupt nicht</span>
-        <span>Sehr wahrscheinlich</span>
-      </div>
+        {question.questionType === "MULTIPLE_CHOICE" && (
+          <MultipleChoice
+            options={question.options || []}
+            value={answer.choiceValues ?? []}
+            onChange={(v) => onUpdate({ choiceValues: v })}
+          />
+        )}
+
+        {question.questionType === "SINGLE_CHOICE" && (
+          <SingleChoice
+            options={question.options || []}
+            value={answer.singleChoiceValue ?? null}
+            onChange={(v) => onUpdate({ singleChoiceValue: v })}
+            questionId={question.id}
+          />
+        )}
+      </Huelle>
     </div>
   );
 }
@@ -667,13 +518,16 @@ function EnpsScale({
 // =============================================
 
 function FreeText({
+  beschriftungVon,
   value,
   onChange,
 }: {
+  beschriftungVon: string;
   value: string;
   onChange: (v: string) => void;
 }) {
   const maxChars = 2000;
+  const zaehlerId = useId();
 
   return (
     <div>
@@ -682,9 +536,11 @@ function FreeText({
         onChange={(e) => onChange(e.target.value.slice(0, maxChars))}
         rows={4}
         placeholder="Ihre Antwort..."
-        className="w-full rounded-lg border border-input bg-background px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-ring focus:ring-1 focus:ring-ring"
+        aria-labelledby={beschriftungVon}
+        aria-describedby={zaehlerId}
+        className={cn(FELD_KLASSE, "py-3")}
       />
-      <p className="mt-1 text-right text-xs text-muted-foreground">
+      <p id={zaehlerId} className="mt-1 text-right text-xs text-ink-2">
         {value.length} / {maxChars}
       </p>
     </div>
@@ -692,8 +548,16 @@ function FreeText({
 }
 
 // =============================================
-// Multiple Choice (Checkboxes)
+// Multiple Choice (Checkboxes) und Single Choice (Radio)
 // =============================================
+
+/** Eine Antwortzeile: ganze Flaeche klickbar, gewaehlt mit Rand in `action`. */
+function auswahlZeile(gewaehlt: boolean) {
+  return cn(
+    "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 ring-1 ring-inset sm:px-4",
+    gewaehlt ? "bg-action-soft ring-action" : "ring-hairline hover:bg-surface",
+  );
+}
 
 function MultipleChoice({
   options,
@@ -717,31 +581,20 @@ function MultipleChoice({
       {options.map((option) => {
         const checked = value.includes(option);
         return (
-          <label
-            key={option}
-            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors sm:p-4 ${
-              checked
-                ? "border-credo-gruen bg-credo-gruen/5"
-                : "border-input hover:bg-muted/50"
-            }`}
-          >
+          <label key={option} className={auswahlZeile(checked)}>
             <input
               type="checkbox"
               checked={checked}
               onChange={() => toggleOption(option)}
-              className="h-5 w-5 shrink-0 cursor-pointer rounded border-gray-300 accent-credo-gruen"
+              className="h-5 w-5 shrink-0 cursor-pointer accent-action"
             />
-            <span className="text-sm text-foreground">{option}</span>
+            <span className="text-sm text-ink wrap-break-word">{option}</span>
           </label>
         );
       })}
     </div>
   );
 }
-
-// =============================================
-// Single Choice (Radio)
-// =============================================
 
 function SingleChoice({
   options,
@@ -759,22 +612,15 @@ function SingleChoice({
       {options.map((option) => {
         const selected = value === option;
         return (
-          <label
-            key={option}
-            className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors sm:p-4 ${
-              selected
-                ? "border-credo-gruen bg-credo-gruen/5"
-                : "border-input hover:bg-muted/50"
-            }`}
-          >
+          <label key={option} className={auswahlZeile(selected)}>
             <input
               type="radio"
               name={`radio-${questionId}`}
               checked={selected}
               onChange={() => onChange(option)}
-              className="h-5 w-5 shrink-0 cursor-pointer accent-credo-gruen"
+              className="h-5 w-5 shrink-0 cursor-pointer accent-action"
             />
-            <span className="text-sm text-foreground">{option}</span>
+            <span className="text-sm text-ink wrap-break-word">{option}</span>
           </label>
         );
       })}
@@ -789,96 +635,57 @@ function SingleChoice({
 function SummaryStep({
   categories,
   answers,
-  templateSnapshot,
 }: {
   categories: TemplateSnapshotCategory[];
   answers: Record<string, AnswerState>;
-  templateSnapshot: { name: string };
 }) {
-  // Count answered questions
   const totalQuestions = categories.reduce((acc, cat) => acc + cat.questions.length, 0);
-  const answeredQuestions = categories.reduce((acc, cat) => {
-    return (
-      acc +
-      cat.questions.filter((q) => {
-        const a = answers[q.id];
-        if (!a) return false;
-        switch (q.questionType) {
-          case "RATING_5_STAR":
-          case "ENPS":
-            return a.ratingValue != null;
-          case "FREE_TEXT":
-            return a.textValue != null && a.textValue.trim().length > 0;
-          case "MULTIPLE_CHOICE":
-            return a.choiceValues != null && a.choiceValues.length > 0;
-          case "SINGLE_CHOICE":
-            return a.singleChoiceValue != null;
-          default:
-            return false;
-        }
-      }).length
-    );
-  }, 0);
+  const answeredQuestions = categories.reduce(
+    (acc, cat) => acc + cat.questions.filter((q) => istBeantwortet(q, answers[q.id])).length,
+    0,
+  );
+  const anteil = totalQuestions > 0 ? Math.round((answeredQuestions / totalQuestions) * 100) : 0;
+
+  const keineAntwort = <span className="text-ink-2">Keine Antwort</span>;
 
   const renderAnswerPreview = (q: TemplateSnapshotQuestion) => {
     const a = answers[q.id];
-    if (!a) return <span className="text-muted-foreground">Keine Antwort</span>;
+    if (!istBeantwortet(q, a) || !a) return keineAntwort;
 
     switch (q.questionType) {
-      case "RATING_5_STAR": {
-        if (a.ratingValue == null) return <span className="text-muted-foreground">Keine Antwort</span>;
+      case "RATING_5_STAR":
         return (
-          <div className="flex items-center gap-0.5">
+          <span className="flex items-center gap-0.5">
             {[1, 2, 3, 4, 5].map((star) => (
-              <svg
+              <Star
                 key={star}
-                viewBox="0 0 24 24"
-                className={`h-4 w-4 ${
-                  star <= (a.ratingValue ?? 0)
-                    ? "fill-yellow-400 text-yellow-400"
-                    : "fill-none text-gray-300"
-                }`}
-                stroke="currentColor"
+                aria-hidden="true"
                 strokeWidth={1.5}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"
-                />
-              </svg>
+                className={cn("h-4 w-4", star <= (a.ratingValue ?? 0) ? "fill-current text-action" : "text-ink-2")}
+              />
             ))}
-            <span className="ml-1 text-xs text-muted-foreground">{a.ratingValue}/5</span>
-          </div>
+            <span className="ml-1 text-xs text-ink-2">{a.ratingValue}/5</span>
+          </span>
         );
+      case "ENPS":
+        return <span className="font-semibold text-ink">{a.ratingValue}/10</span>;
+      case "FREE_TEXT": {
+        const text = a.textValue ?? "";
+        return <span className="text-ink">{text.length > 120 ? `${text.slice(0, 120)}...` : text}</span>;
       }
-      case "ENPS": {
-        if (a.ratingValue == null) return <span className="text-muted-foreground">Keine Antwort</span>;
-        const color = a.ratingValue >= 9 ? "text-green-600" : a.ratingValue >= 7 ? "text-yellow-600" : "text-red-600";
-        return <span className={`font-bold ${color}`}>{a.ratingValue}/10</span>;
-      }
-      case "FREE_TEXT":
-        if (!a.textValue || a.textValue.trim().length === 0) return <span className="text-muted-foreground">Keine Antwort</span>;
-        return (
-          <p className="text-sm text-foreground">
-            {a.textValue.length > 120 ? `${a.textValue.slice(0, 120)}...` : a.textValue}
-          </p>
-        );
       case "MULTIPLE_CHOICE":
-        if (!a.choiceValues || a.choiceValues.length === 0) return <span className="text-muted-foreground">Keine Antwort</span>;
         return (
-          <div className="flex flex-wrap gap-1.5">
-            {a.choiceValues.map((c) => (
-              <span key={c} className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
+          <span className="flex flex-wrap gap-1.5">
+            {(a.choiceValues ?? []).map((c) => (
+              <span key={c} className="rounded-full bg-neutral-soft px-2.5 py-0.5 text-xs font-medium text-ink">
                 {c}
               </span>
             ))}
-          </div>
+          </span>
         );
       case "SINGLE_CHOICE":
-        if (!a.singleChoiceValue) return <span className="text-muted-foreground">Keine Antwort</span>;
         return (
-          <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">
+          <span className="rounded-full bg-neutral-soft px-2.5 py-0.5 text-xs font-medium text-ink">
             {a.singleChoiceValue}
           </span>
         );
@@ -889,63 +696,33 @@ function SummaryStep({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground sm:text-2xl">
-          Zusammenfassung
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Bitte prüfen Sie Ihre Antworten, bevor Sie das Interview absenden.
+      <div className="rounded-lg bg-surface p-4">
+        <p className="text-xs text-ink-2">Beantwortete Fragen</p>
+        <p className="text-lg font-semibold text-ink">
+          {answeredQuestions} / {totalQuestions}
         </p>
-      </div>
-
-      {/* Stats */}
-      <div className="rounded-xl border bg-card p-5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-muted-foreground">Beantwortete Fragen</p>
-            <p className="text-lg font-bold text-foreground">
-              {answeredQuestions} / {totalQuestions}
-            </p>
-          </div>
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-credo-gruen/10">
-            <svg className="h-6 w-6 text-credo-gruen" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        </div>
-        <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-credo-gruen transition-all duration-500"
-            style={{ width: `${totalQuestions > 0 ? Math.round((answeredQuestions / totalQuestions) * 100) : 0}%` }}
-          />
+        <div aria-hidden="true" className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-neutral-soft">
+          <div className="h-full rounded-full bg-action" style={{ width: `${anteil}%` }} />
         </div>
       </div>
 
-      {/* Answers by category */}
       {categories.map((cat) => (
-        <div key={cat.id} className="rounded-xl border bg-card shadow-sm">
-          <div className="border-b px-5 py-3 sm:px-6">
-            <h3 className="text-sm font-bold text-foreground">{cat.name}</h3>
-          </div>
-          <div className="divide-y">
-            {cat.questions.map((q) => (
-              <div key={q.id} className="px-5 py-3 sm:px-6">
-                <p className="mb-1.5 text-xs text-muted-foreground">
-                  {q.questionText}
-                  {!q.isRequired && " (optional)"}
-                </p>
-                {renderAnswerPreview(q)}
-              </div>
-            ))}
-          </div>
-        </div>
+        <Gruppe key={cat.id} titel={cat.name}>
+          {cat.questions.map((q) => (
+            <Zeile key={q.id}>
+              <p className="mb-1.5 text-xs text-ink-2">
+                {q.questionText}
+                {!q.isRequired && " (optional)"}
+              </p>
+              {renderAnswerPreview(q)}
+            </Zeile>
+          ))}
+        </Gruppe>
       ))}
 
-      <div className="rounded-xl border border-credo-gelb/30 bg-credo-gelb/5 p-4 text-center">
-        <p className="text-sm text-foreground">
-          Mit dem Klick auf <strong>Absenden</strong> werden Ihre Antworten endgültig übermittelt.
-        </p>
-      </div>
+      <p className="rounded-lg bg-surface p-4 text-sm text-ink">
+        Mit dem Klick auf <strong>Absenden</strong> werden Ihre Antworten endgültig übermittelt.
+      </p>
     </div>
   );
 }

@@ -188,7 +188,8 @@ const MUSTER: Muster[] = [
     name: "toLocaleDateString / toLocaleTimeString",
     zaehle: perRegex(/\.toLocale(?:Date|Time)String\(/g),
     // 50 seit 03.12.2026: alte Vertragsende-Ansicht entfernt.
-    gesamt: 49,
+    // 48 seit U5d.1: letzter Arbeitstag der Zeugnis-Bewertung ueber formatDatumDE.
+    gesamt: 48,
     stattdessen: "formatDatumDE aus lib/format (deutsche Zeit, TT.MM.JJJJ)",
   },
   {
@@ -224,7 +225,8 @@ const MUSTER: Muster[] = [
     // 1371 seit Paket A4 (S32): Schritt „Rückgaben einsammeln“ ohne Palettenfarben (tab-overview.tsx).
     // 1306 seit 03.12.2026 (alte Vertragsende-Ansicht entfernt), 1314 seit U5b.7 (Kostenstellen), 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
     // 1188 seit U5c: Aufgabenseite der Abteilungen (21) und Upload-Seite (57) mit Statuspillen und Tokens.
-    gesamt: 1188,
+    // 1158 seit U5d.1: Exit-Interview (25) und Zeugnis-Bewertung (5) auf den Bausteinen, Skalen ohne Ampel.
+    gesamt: 1158,
     stattdessen: "Farb-Token aus globals.css; Zustaende ueber die Statuspille (Branch ux-umbau)",
   },
   {
@@ -245,7 +247,8 @@ const MUSTER: Muster[] = [
     // unveraendert — nur die Summe sinkt.
     // 120 seit U5b.4, 121 seit U5b.3, 122 seit U5b.1, 126 seit U5a: Zustandsseiten der oeffentlichen Links ohne Inline-SVG.
     // 111 seit U5c: Haken und „Alle erledigt“ der Aufgabenseite, Dateiknopf der Upload-Seite mit lucide-react.
-    gesamt: 111,
+    // 107 seit U5d.1: Sterne, Haken und Pfeil von Exit-Interview (3) und Zeugnis-Bewertung (1) aus lucide-react.
+    gesamt: 107,
     stattdessen: "Symbol aus lucide-react",
   },
   {
