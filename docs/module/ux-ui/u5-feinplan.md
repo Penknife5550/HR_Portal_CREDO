@@ -580,7 +580,8 @@ Beurteilung der Schulleitung (fünf Schritte) samt Referenz, Kenntnisnahme durch
   Pille („erfüllt“ `ok`, „wird geprüft“ `wait`, „offen“ `info`); Voraussetzungen als `h2` in einer
   geordneten Liste. Gemeinde und Fächer haben eine Beschriftung, die Platzhalter bleiben (nur Umlaute).
   „Mindestens 75% erforderlich“ steht als Fehler am Feld — erst nach dem Verlassen des Felds bzw. sofort
-  bei einem geladenen Wert unter 75, nicht schon beim Tippen der ersten Ziffer. Die sechs
+  bei einem geladenen Wert unter 75, nicht schon beim Tippen der ersten Ziffer — auch nicht beim Überschreiben eines
+  geladenen Werts; ein stehender Hinweis bleibt beim Tippen unter 75 stehen und verschwindet ab 75. Die sechs
   Selbsterklärungen bleiben Wort für Wort (F10).
 - **Beurteilung:** Die Schrittüberschrift ist die `h1` (vorher `h2`, keine `h1`) und steht auch, wenn
   keine Bewertungsvorlage hinterlegt ist; dann darüber ein `Hinweis` `critical` „Kein
@@ -591,7 +592,8 @@ Beurteilung der Schulleitung (fünf Schritte) samt Referenz, Kenntnisnahme durch
   Einreichen („Noch offen: Befangenheits-Erklärung, Bewertungen …“) und an „Referenz einreichen“ („Noch
   offen: 7 Prüfpunkte, Gemeinde-Referenz.“). In Schritt 3 unter der Begründung „Noch n Zeichen bis zum
   Mindestumfang.“. Zusammenfassung mit Werten in Worten („keine Befangenheit bestätigt“, „nicht
-  bewertet“) statt ✓/✗ und Farbe, Kriterien mit vollem Namen, Datum über `formatZeitpunktDE`.
+  bewertet“) statt ✓/✗ und Farbe, Kriterien mit vollem Namen, Zeitpunkte wie im
+  Feld („TT.MM.JJJJ, HH:MM“, ohne Umrechnung).
   `legal-box.tsx` ist ein `Hinweis` `info` mit Titel „Rechtsgrundlage“ (`h2`), Wortlaut unverändert.
   Fehler bleiben bis zur nächsten Aktion (F8, das Ausblenden nach 5 s ist entfernt).
 - **Kenntnisnahme:** im `FormularRahmen`; Eckdaten, Gesamturteil, Gespräch und Referenz als
@@ -625,7 +627,11 @@ Beurteilung der Schulleitung (fünf Schritte) samt Referenz, Kenntnisnahme durch
   Beurteilung: Das Zwischenspeichern der Referenz schickt den Stand vor der letzten Änderung (veraltete
   Closure, als „(Bestand)“ im Test); der Satz in Schritt 3 „… bevor Sie zum nächsten Schritt
   weitergehen können“ stimmt nicht („Weiter“ ist nie gesperrt); Datumsfelder um die UTC-Verschiebung
-  versetzt (`types.ts`); Einreichen trotz gescheitertem Speichern. Kenntnisnahme: 410 beim Quittieren
+  versetzt (`types.ts`: jedes erneute Öffnen und Speichern macht Termin, Nachbesprechung und
+  Beurteilungsgespräch um den Abstand zur UTC früher, im Winter eine, im Sommer zwei Stunden — bis in
+  Prüfseite und PDF; Code-Review 17.12.2026, zuerst
+  beheben); Einreichen trotz gescheitertem Speichern, auch bei der Referenz (die Fehlermeldung
+  verschwindet dabei). Kenntnisnahme: 410 beim Quittieren
   und „Failed to fetch“ roh; „noch nicht eingereicht“ erscheint als „Link nicht gültig“; die Grenze von
   10.000 Zeichen prüft erst der Server. Prüfseite: Schnitte mit Punkt statt Komma (wie in der
   Zeugnis-Bewertung). Zur Kenntnis (DSB): Wer den QR-Code hat, sieht Personalnummer, Adresse der
@@ -637,6 +643,23 @@ Beurteilung der Schulleitung (fünf Schritte) samt Referenz, Kenntnisnahme durch
   gespeichert“, Überschriften). Dazu je ein Abschnitt „Bausteine und Barrierefreiheit (U5d.4)“ mit axe
   über alle Zustände. Die Prüfungen der Kenntnisnahme, dass ein Fehler auch nach Minuten stehen bleibt,
   stellen die falsche Uhr vor dem Zeichnen um (gegengeprüft: mit einem 5-s-Zeitgeber werden sie rot).
+- **Nach dem Code-Review (17.12.2026), behoben:** (1) Die Zusammenfassung der Beurteilung rechnete die
+  getippten Zeitpunkte über `formatZeitpunktDE` in deutsche Zeit um. Ein `datetime-local`-Wert hat
+  aber keine Zone, das Gerät las ihn in seiner eigenen: Außerhalb der deutschen Zeit stand dort eine
+  andere Uhrzeit als im Feld, am Abend ein anderer Tag (Test in UTC: aus 23:30 wurde „16.03.2027,
+  00:30“). Jetzt wird der Wert nur umgestellt („TT.MM.JJJJ, HH:MM“), wie auf der alten Seite. (2)
+  Derselbe Hinweis bei einem zweiten Versuch wird wieder angesagt (Kontoeinrichtung, BEM-Einwilligung,
+  Vertragsformular, Stellungnahme der Elternzeit-Leitung): erst leeren UND zeichnen (`flushSync`), dann setzen — wie in den Dialogen des
+  Vertragsendes; vorher blieb das Element stehen, und niemand hörte den zweiten Versuch. (3) Der
+  Zähler einer zu langen Stellenbezeichnung (Altbestand) wird nicht mehr bei jedem Tastendruck
+  angesagt: `Feld` kennt dafür `ansagen={false}`, der Fehler bleibt am Feld (`aria-describedby`,
+  `aria-invalid`). (4) Der 75-%-Hinweis meldet sich auch beim Überschreiben eines geladenen Werts erst beim
+  Verlassen; ein schon stehender Hinweis bleibt beim Tippen unter 75 stehen (dasselbe Element, keine
+  neue Ansage) und verschwindet ab 75 — spät melden, früh zurücknehmen. Je Befund ein Test, der ohne
+  die Änderung rot ist (Mutationsprobe, auch für die Grenze 75), danach eine unabhängige Gegenprüfung
+  aus drei Blickwinkeln. Fünf Befunde im Bestand gehören zu F11 (Liste oben). Offen, schon auf `main`
+  (U5c), eigener kleiner Fix: Die Upload-Seite „Unterlagen nachreichen“ sagt dieselbe abgewiesene
+  Datei beim zweiten Versuch nicht an (`upload-seite.tsx`, Vorprüfung setzt dieselbe Liste).
 - **Testdaten:** `scripts/verbeamtung-testdaten.js` (neu) legt fünf Vorgänge an (`PSI-<Jahr>-<Kuerzel>-T01`
   Antrag offen, `T02` Beurteilung in Schritt 2, `T03` Referenz offen, `T04` zur Kenntnisnahme
   freigegeben, `T05` quittiert mit Gegenäußerung) samt Links. Weil die Prüfseite zeigt, wer angefordert
@@ -735,3 +758,4 @@ es Rückfragen einordnen kann.
 | 15.12.2026 | **U5d.2, Befunde aus dem Code-Review:** `DateiAblage` (Ziehen und Ablegen, auch Upload-Seite), `scroll-padding-top` des klebenden Kopfs, hörbare Fragennummer im Exit-Interview, Hochrollen der Elternzeit-Anträge, Sternvorschau, Testdaten-Skript. Offen zur Entscheidung: Enter-Taste in Formularen und sieben Befunde im Bestand (Abschnitt 4.8, „Wie gebaut: U5d.2“). |
 | 15.12.2026 | **U5d.3 gebaut** (Zweig `ux-u5d3` auf `ux-u5d2`): BEM-Einwilligung, Kontoeinrichtung und Vertragsformular auf den Bausteinen, `Feld` mit `hilfe`, `auswahlZeile` geteilt, Fehler am Feld, Entscheidung des Vertrags als Auswahlgruppe; Charakterisierungstests vor dem Umbau; Testdaten `scripts/bem-testdaten.js`; Bilder `u5d3-…`. |
 | 17.12.2026 | **U5d.4 gebaut** (Zweig `ux-u5d4` auf `ux-u5d3`, F10–F13 entschieden): Antrag, Beurteilung samt Referenz, Kenntnisnahme und Prüfseite auf den Bausteinen; Stepper durch `beurteilungStandText` bzw. `Fortschritt` mit `freieWahl` ersetzt; neue Bausteine `Anzahlstand` und `NoteMarke`; Prüfseite mit `not-found.tsx`/`error.tsx`; „Nicht gespeichert“ auch in den U5d.1-Seiten; Absturz der Prüfseite im Bestand behoben (`getClientIp`, seit `86f632b`); Charakterisierungstests vor dem Umbau; Testdaten `scripts/verbeamtung-testdaten.js`; Bilder `u5d4-…`. Durchsicht mit sechs Blickwinkeln, bestätigte Befunde behoben. `npm run pruefen` grün (301 Suiten, 9620 Tests). Damit ist U5d gebaut. |
+| 17.12.2026 | **U5d.4, Befunde aus dem Code-Review:** Zeitpunkte der Zusammenfassung wie im Feld (ohne Umrechnung), derselbe Hinweis bei einem zweiten Versuch wieder angesagt (`flushSync`, auch Elternzeit-Leitung), mitzählender Fehler ohne Ansage (`Feld` mit `ansagen={false}`), 75-%-Hinweis spät melden, früh zurücknehmen. Fünf Befunde im Bestand zu F11 (Abschnitt 4.8); offen die Upload-Seite (U5c, auf `main`). |

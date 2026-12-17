@@ -424,6 +424,18 @@ describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
     expect(screen.queryByText("Das hat nicht geklappt")).toBeNull();
   });
 
+  it("derselbe Hinweis zum Namen bei einem zweiten Versuch wird erneut angesagt (neues Element)", async () => {
+    await zeigeSeite();
+    await klick(knopf(ZUSTIMMEN));
+    const erste = screen.getByRole("alert");
+    await klick(knopf(ABLEHNEN));
+    const zweite = screen.getByRole("alert");
+    expect(zweite.textContent).toBe("Bitte geben Sie Ihren Namen an.");
+    // Angesagt wird eine Meldung, wenn sie erscheint — bliebe das Element
+    // stehen, hoerte beim zweiten Versuch niemand etwas.
+    expect(zweite).not.toBe(erste);
+  });
+
   it("ein Fehler der Schnittstelle wird angesagt", async () => {
     sonderfall = (a) => (a.method === "POST" ? { status: 409, body: { error: "Bereits beantwortet." } } : undefined);
     await zeigeSeite();

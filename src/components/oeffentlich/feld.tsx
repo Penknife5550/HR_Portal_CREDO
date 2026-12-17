@@ -26,6 +26,13 @@
  *   - `fehler` steht als Text unter dem Feld, haengt per `aria-describedby`
  *     am Feld, setzt `aria-invalid` und wird angesagt (`role="alert"`): Er
  *     erscheint nach einer Aktion, und die Seite legt den Fokus nicht um.
+ *     Angesagt wird er, wenn er erscheint — derselbe Text noch einmal muss
+ *     deshalb erst geleert UND gezeichnet werden (`flushSync`), sonst bleibt
+ *     das Element stehen und niemand hoert den zweiten Versuch.
+ *   - `ansagen={false}` nur fuer einen Fehler, der schon beim Laden steht und
+ *     sich beim Tippen aendert (ein Zaehler): Er bleibt am Feld
+ *     (`aria-describedby`, `aria-invalid`), wird aber nicht bei jedem
+ *     Tastendruck angesagt.
  */
 import { useId, type ReactNode } from "react";
 import { TEXTFELD_FARBEN } from "@/components/ui/textfeld";
@@ -45,11 +52,13 @@ export interface FeldProps {
   hilfe?: ReactNode;
   /** Was an der Eingabe falsch ist; leer = kein Fehler. */
   fehler?: string | null;
+  /** Den Fehler ansagen (`role="alert"`); `false` nur fuer einen mitzaehlenden Fehler. */
+  ansagen?: boolean;
   className?: string;
   children: (eigenschaften: FeldEigenschaften) => ReactNode;
 }
 
-export function Feld({ label, pflicht = false, hilfe, fehler, className, children }: FeldProps) {
+export function Feld({ label, pflicht = false, hilfe, fehler, ansagen = true, className, children }: FeldProps) {
   const id = useId();
   const hilfeId = `${id}-hilfe`;
   const fehlerId = `${id}-fehler`;
@@ -79,7 +88,7 @@ export function Feld({ label, pflicht = false, hilfe, fehler, className, childre
         "aria-describedby": beschreibung || undefined,
       })}
       {hatFehler && (
-        <p id={fehlerId} role="alert" className={cn("text-sm wrap-break-word", TEXTFELD_FARBEN.fehler)}>
+        <p id={fehlerId} role={ansagen ? "alert" : undefined} className={cn("text-sm wrap-break-word", TEXTFELD_FARBEN.fehler)}>
           {fehler}
         </p>
       )}

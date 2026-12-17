@@ -15,6 +15,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { flushSync } from "react-dom";
 import { useParams } from "next/navigation";
 import { Feld } from "@/components/oeffentlich/feld";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
@@ -87,14 +88,17 @@ export default function LeiterPage() {
 
   const submit = async (entscheidung: Entscheidung) => {
     if (submitting) return;
-    if (entscheidung === "ABGELEHNT" && grund.trim().length < 10) {
+    // Erst leeren UND zeichnen: Derselbe Hinweis noch einmal waere sonst keine
+    // Aenderung — das Element bliebe stehen, und wer erneut ablehnt, hoerte nichts.
+    flushSync(() => {
       setError(null);
+      setGrundFehler(null);
+    });
+    if (entscheidung === "ABGELEHNT" && grund.trim().length < 10) {
       setGrundFehler(MINDESTLAENGE);
       return;
     }
     setSubmitting(entscheidung);
-    setError(null);
-    setGrundFehler(null);
     try {
       const res = await fetch(`/api/elternzeit-leiter/${token}`, {
         method: "POST",

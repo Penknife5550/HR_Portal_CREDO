@@ -283,7 +283,10 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
   const [missingCriteria, setMissingCriteria] = useState<string[]>([]);
   // Der Hinweis „Mindestens 75%“ erst nach dem Verlassen des Felds — sonst
   // meldete er sich nach der ersten Ziffer von „80“. Ein geladener Wert gilt
-  // als verlassen.
+  // als verlassen. Spaet melden, frueh zuruecknehmen: Eine Eingabe laesst nur
+  // einen schon stehenden Hinweis stehen, solange der Wert unter 75 bleibt;
+  // ab 75 verschwindet er, ein neuer kommt erst wieder beim Verlassen (sonst
+  // meldete er sich beim Ueberschreiben eines geladenen Werts mitten im Tippen).
   const [umfangVerlassen, setUmfangVerlassen] = useState(() =>
     CRITERIA.some((c) => c.type === "number" && typeof values[c.key] === "number")
   );
@@ -611,6 +614,9 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
                           value={typeof values[criterion.key] === "number" ? (values[criterion.key] as number) : ""}
                           onChange={(e) => {
                             const num = e.target.value === "" ? undefined : Number(e.target.value);
+                            const alt = values[criterion.key];
+                            const hinweisSteht = umfangVerlassen && typeof alt === "number" && alt < 75;
+                            setUmfangVerlassen(hinweisSteht && num !== undefined && num < 75);
                             updateValue(criterion.key, num);
                           }}
                           onBlur={() => setUmfangVerlassen(true)}

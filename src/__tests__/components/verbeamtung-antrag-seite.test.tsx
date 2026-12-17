@@ -731,6 +731,9 @@ describe("Voraussetzungen", () => {
     expect(screen.getByText(HINWEIS_75)).toBeTruthy();
     await tippe(feldZu(STELLENUMFANG), "75");
     expect(screen.queryByText(HINWEIS_75)).toBeNull();
+    // Die Grenze: Auch nach dem Verlassen reichen 75.
+    await verlasse(feldZu(STELLENUMFANG));
+    expect(screen.queryByText(HINWEIS_75)).toBeNull();
     expect(pillen(ERFUELLT)).toBe(1);
     await tippe(feldZu(STELLENUMFANG), "");
     expect(screen.queryByText(HINWEIS_75)).toBeNull();
@@ -1341,8 +1344,11 @@ describe("Bausteine und Barrierefreiheit (U5d.4)", () => {
     expect(feld().getAttribute("aria-invalid")).toBe("true");
     expect(feld()).toHaveAccessibleDescription("Mindestens 75% erforderlich");
     expect(screen.getByRole("alert").textContent).toBe("Mindestens 75% erforderlich");
-    // Danach folgt der Hinweis dem Wert.
+    // Ein stehender Hinweis verschwindet, sobald der Wert reicht — auch nach dem Verlassen.
     await tippe(feld(), "80");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(feld().getAttribute("aria-invalid")).toBeNull();
+    await verlasse(feld());
     expect(screen.queryByRole("alert")).toBeNull();
     expect(feld().getAttribute("aria-invalid")).toBeNull();
   });
@@ -1352,6 +1358,43 @@ describe("Bausteine und Barrierefreiheit (U5d.4)", () => {
     await zeigeSeite();
     expect(screen.getByRole("spinbutton", { name: "Stellenumfang" }).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText(HINWEIS_75)).toBeTruthy();
+  });
+
+  it("ein geladener Stellenumfang wird überschrieben: der Hinweis wartet wieder auf das Verlassen", async () => {
+    geladen = daten({ prerequisites: { workloadPercent: 80 } });
+    await zeigeSeite();
+    const feld = () => screen.getByRole("spinbutton", { name: "Stellenumfang" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    // „8“ auf dem Weg zu „85“ — keine Ansage, kein „ungültig“.
+    await tippe(feld(), "8");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(feld().getAttribute("aria-invalid")).toBeNull();
+    await tippe(feld(), "70");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await verlasse(feld());
+    expect(screen.getByRole("alert").textContent).toMatch(HINWEIS_75);
+    expect(feld().getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("ein stehender Hinweis bleibt beim Tippen unter 75 stehen und verschwindet ab 75; ein neuer kommt erst beim Verlassen", async () => {
+    geladen = daten({ prerequisites: { workloadPercent: 50 } });
+    await zeigeSeite();
+    const feld = () => screen.getByRole("spinbutton", { name: "Stellenumfang" });
+    const erste = screen.getByRole("alert");
+    expect(erste.textContent).toMatch(HINWEIS_75);
+    // Pfeil hoch auf 55: Der Hinweis bleibt stehen — dasselbe Element, keine neue Ansage.
+    await tippe(feld(), "55");
+    expect(screen.getByRole("alert")).toBe(erste);
+    expect(feld().getAttribute("aria-invalid")).toBe("true");
+    // Ab 75 ist er sofort weg.
+    await tippe(feld(), "75");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(feld().getAttribute("aria-invalid")).toBeNull();
+    // Wieder darunter: erst beim Verlassen.
+    await tippe(feld(), "70");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await verlasse(feld());
+    expect(screen.getByRole("alert").textContent).toMatch(HINWEIS_75);
   });
 
   it("Sperrgrund: sichtbar unter dem Stand und Beschreibung des Knopfs — dieselben Bedingungen wie vorher", async () => {

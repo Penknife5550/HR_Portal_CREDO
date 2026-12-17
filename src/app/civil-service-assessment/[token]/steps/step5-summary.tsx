@@ -3,8 +3,8 @@
  *
  * Read-Only-Übersicht aller Eingaben als `Gruppe`/`Zeile` (U5d.4): Werte in
  * Worten statt Farbe und Haken, jedes Kriterium mit vollem Namen und Note
- * statt gekuerzter Kaestchen mit Tooltip, Zeitpunkte in deutscher Zeit
- * (`formatZeitpunktDE`). Vorschau des Verifikations-Codes.
+ * statt gekuerzter Kaestchen mit Tooltip, Zeitpunkte so, wie sie im Feld
+ * stehen (`zeitpunkt`). Vorschau des Verifikations-Codes.
  *
  * Rechtsgrundlagen:
  * - § 92 Abs. 1 LBG NRW — Personalakte
@@ -12,13 +12,23 @@
 
 import { useMemo } from "react";
 import { Gruppe, Zeile } from "@/components/ui/gruppe";
-import { formatZeitpunktDE } from "@/lib/format";
 import { LegalBox } from "./legal-box";
 import type { StepProps } from "./types";
 
-/** Zeitpunkt eines Felds in deutscher Zeit; leer bzw. unlesbar → Strich. */
+/**
+ * Zeitpunkt eines Felds als „TT.MM.JJJJ, HH:MM“; leer bzw. unlesbar → Strich.
+ *
+ * Der Wert kommt aus einem `datetime-local`-Feld („JJJJ-MM-TTTHH:MM“, ohne
+ * Zeitzone) und wird nur umgestellt, nie ueber `Date` umgerechnet: Sonst
+ * laese ihn ein Geraet ausserhalb der deutschen Zeit in seiner Zone, und die
+ * Zusammenfassung zeigte eine andere Uhrzeit (am Abend sogar einen anderen
+ * Tag) als das Feld, in das getippt wurde.
+ */
 function zeitpunkt(wert: string): string {
-  return formatZeitpunktDE(wert) || "—";
+  const teile = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(wert);
+  if (!teile) return "—";
+  const [, jahr, monat, tag, stunde, minute] = teile;
+  return `${tag}.${monat}.${jahr}, ${stunde}:${minute}`;
 }
 
 export function Step5Summary({ initialData, formState }: StepProps) {

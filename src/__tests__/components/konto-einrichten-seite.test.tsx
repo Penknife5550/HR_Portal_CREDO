@@ -335,6 +335,19 @@ describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
     expect(feld2()).toHaveAccessibleDescription("Die Passwörter stimmen nicht überein.");
   });
 
+  it("derselbe Hinweis bei einem zweiten Versuch wird erneut angesagt (neues Element)", async () => {
+    await zeigeSeite();
+    await gibEin("Kurz2026", "Kurz2026");
+    await klick(einrichten());
+    const erste = screen.getByRole("alert");
+    await klick(einrichten());
+    const zweite = screen.getByRole("alert");
+    expect(zweite.textContent).toBe("Das Passwort muss mindestens 12 Zeichen lang sein.");
+    // Angesagt wird eine Meldung, wenn sie erscheint — bliebe das Element
+    // stehen, hoerte beim zweiten Versuch niemand etwas.
+    expect(zweite).not.toBe(erste);
+  });
+
   it("ein Fehler der Schnittstelle wird angesagt", async () => {
     sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Link ungültig oder abgelaufen." } } : undefined);
     await zeigeSeite();

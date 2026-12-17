@@ -588,7 +588,7 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Freie Wahl im `Fortschritt` (U5d.4) | U5b: Sprung nur zu erreichten Schritten, alle darunter „erledigt“ | `freieWahl` und `erledigt` je Schritt; Fokus nach jedem Sprung auf „Alle Schritte“ | Die Reiter der Beurteilung ließen jeden Schritt öffnen; ein Bogen über mehrere Sitzungen bräuchte sonst viermal „Weiter“. „Erledigt“ für einen leeren Schritt wäre falsch. |
 | Prozentanzeige der Beurteilung (U5d.4) | alte Seite: „x/n Kriterien bewertet (y %)“ | „x von n Kriterien bewertet“ als `Anzahlstand` | Zahl und Balken sagen dasselbe; die Prozentzahl war ein dritter Weg, es zu sagen. |
 | Ablehnung durch den Server (U5d.4) | alte Seite: nur roter Rahmen an der Voraussetzung | dazu der Satz „Beim Einreichen als nicht erfüllt gemeldet.“ | Ein Rahmen trägt den Zustand nur als Farbe (E1). |
-| 75-%-Hinweis (U5d.4) | alte Seite: roter Satz unter dem Feld, sobald die Zahl unter 75 liegt | Fehler am Feld nach dem Verlassen bzw. sofort bei einem geladenen Wert unter 75 | Beim Tippen von „80“ meldete sich nach der „8“ ein Fehler (Durchsicht). |
+| 75-%-Hinweis (U5d.4) | alte Seite: roter Satz unter dem Feld, sobald die Zahl unter 75 liegt | Fehler am Feld nach dem Verlassen bzw. sofort bei einem geladenen Wert unter 75; ein stehender Hinweis bleibt beim Tippen unter 75 stehen, ein neuer kommt erst beim Verlassen | Beim Tippen von „80“ meldete sich nach der „8“ ein Fehler (Durchsicht), beim Überschreiben eines geladenen Werts ebenso (Code-Review). |
 | Speicherstand nach einem Fehler (U5d.4) | alte Seiten und U5d.1: „Gespeichert HH:MM“ vom letzten Erfolg | „Nicht gespeichert“, bis das nächste Speichern gelingt — auch in Exit-Interview und Zeugnis-Bewertung | Der Kopf meldete einen Stand, den es nicht gab (Durchsicht). |
 | Noten auf Kenntnisnahme und Prüfseite (U5d.4, F9) | alte Seiten: Ampelfarbe, Wort nur im Tooltip | `NoteMarke`: Zahl neutral, Wort sichtbar, ohne Note „nicht bewertet“ | E1 und F9; vorher stand die Note auf beiden Seiten verschieden. |
 | Prüfseite (U5d.4, F13) | U5a: Prüfseite ohne Rahmen (h1 im Kopf mit dem Prüfcode) | `FormularRahmen`, eigene `not-found.tsx` mit Satz für den QR-Code, `error.tsx` mit „Erneut versuchen“, volle Rechtsgrundlage sichtbar | Ein unbekannter Code zeigte die allgemeine 404 mit „Zur Startseite“, ein Ladefehler die Fehlerseite von Next.js. |
@@ -2782,6 +2782,21 @@ Auf `ux-u5d4` (von `ux-u5d3` `c83c558`), Feinplan [u5-feinplan.md](u5-feinplan.m
    über verschiedene Adressen erreichen und je Adresse gezählt wird).
 7. **Testdaten und Bilder:** `scripts/verbeamtung-testdaten.js` (`PSI-…-T01` bis `T05`); 36 Bilder
    `u5d4-…` unter `screenshots/u5/`.
+8. **Code-Review vor dem Push** (17.12.2026, neun Befunde: vier durch den Umbau — ein Fehler, drei
+   Kleinigkeiten —, fünf im Bestand): behoben — die
+   Zusammenfassung der Beurteilung zeigt Zeitpunkte wie im Feld (über `formatZeitpunktDE`
+   umgerechnet stand außerhalb der deutschen Zeit eine andere Uhrzeit da, am Abend ein anderer Tag);
+   derselbe Hinweis bei einem zweiten Versuch wird wieder angesagt (Kontoeinrichtung, BEM-Einwilligung,
+   Vertragsformular, nach der Gegenprüfung auch die Stellungnahme der Elternzeit-Leitung, `flushSync`);
+   der Zähler einer zu langen Stellenbezeichnung wird nicht mehr bei
+   jedem Tastendruck angesagt (`Feld` mit `ansagen={false}`); der 75-%-Hinweis meldet sich
+   erst beim Verlassen, ein stehender bleibt beim Tippen unter 75 stehen (spät melden, früh
+   zurücknehmen). Je Befund ein Test, der ohne die Änderung rot ist (Mutationsprobe), danach eine
+   unabhängige Gegenprüfung aus drei Blickwinkeln; `npm run pruefen` grün (301 Suiten, 9627 Tests). Fünf Befunde im Bestand gehören zu F11 (Liste im
+   Feinplan); zuerst die Datumsfelder der Beurteilung, die bei jedem erneuten Öffnen und Speichern um
+   den Abstand zur UTC früher werden (im Winter eine, im Sommer zwei Stunden). Offen, schon auf `main`:
+   Die Upload-Seite „Unterlagen nachreichen“ (U5c) sagt dieselbe abgewiesene Datei beim zweiten
+   Versuch nicht an — eigener kleiner Fix.
 
 Offen: F11 (Logikfehler im Bestand, Liste im Feinplan) als eigener Fix-PR; PR nach PR #40 und dem von
 `ux-u5d3`; Bilder ans Personalbüro; PR #41 mergen und in den nächsten Deploy (ein Rückfall bringt den

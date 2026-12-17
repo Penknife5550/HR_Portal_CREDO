@@ -1064,15 +1064,16 @@ describe("Zusammenfassung (Schritt 5)", () => {
     expect(wertZu("Name")).toBe("Lena Beispiel");
     expect(wertZu("Schule")).toBe("Gesamtschule Testhausen");
     expect(wertZu("Beurteilung Nr.")).toBe("2. Unterrichtsbesuch");
-    expect(wertZu("Termin")).toMatch(/15\.0?3\.2027/);
+    // Datum UND Uhrzeit wie im Feld (Jest rechnet in UTC, deutsche Zeit waere 10:00)
+    expect(wertZu("Termin")).toBe("15.03.2027, 09:00");
     expect(wertZu("Fach")).toBe("Mathematik");
     expect(wertZu("Klasse / Lerngruppe")).toBe("7b");
     expect(wertZu("Vertrauenslehrkraft")).toBe("Tom Vertrauen");
     expect(wertZu("Befangenheit")).toMatch(/keine Befangenheit best(ä|ae)tigt/);
     expect(wertZu("Anforderungen")).toMatch(/Erf(ü|ue)llt/);
     expect(wertZu("Begründung")).toBe(BEGRUENDUNG);
-    expect(wertZu("Nachbesprechung")).toMatch(/16\.0?3\.2027/);
-    expect(wertZu("Beurteilungsgespräch")).toMatch(/20\.0?3\.2027/);
+    expect(wertZu("Nachbesprechung")).toBe("16.03.2027, 10:00");
+    expect(wertZu("Beurteilungsgespräch")).toBe("20.03.2027, 11:30");
     expect(screen.getByText(/2\s*(\/|von)\s*2 bewertet/)).toBeTruthy();
     expect(screen.getByText(/1\s*(\/|von)\s*1 bewertet/)).toBeTruthy();
     // Vorschau des Verifikations-Codes
@@ -1092,6 +1093,14 @@ describe("Zusammenfassung (Schritt 5)", () => {
     expect(wertZu("Nachbesprechung")).toMatch(/nicht dokumentiert/);
     expect(wertZu("Beurteilungsgespräch")).toMatch(/noch nicht dokumentiert/);
     expect(screen.getByText(/0\s*(\/|von)\s*2 bewertet/)).toBeTruthy();
+  });
+
+  it("ein getippter Zeitpunkt steht da wie im Feld — ohne Umrechnung, auch kurz vor Mitternacht", async () => {
+    await zeigeSeite();
+    await tippe(feldZu(/^Termin Unterrichtsbesuch/), "2027-03-15T23:30");
+    await bisZurZusammenfassung();
+    // Umgerechnet in deutsche Zeit stuende hier „16.03.2027, 00:30“.
+    expect(wertZu("Termin")).toBe("15.03.2027, 23:30");
   });
 
   it("„Nicht erfüllt“, wenn die Anforderungen verneint sind", async () => {
