@@ -32,7 +32,7 @@ import type {
 } from "./page";
 
 // =============================================
-// Types
+// Typen
 // =============================================
 
 interface ExitInterviewFormProps {
@@ -70,7 +70,7 @@ const STERNE = [1, 2, 3, 4, 5].map((n) => ({ wert: n, name: `${n} Stern${n !== 1
 const PUNKTE = Array.from({ length: 11 }, (_, n) => ({ wert: n, name: `${n} von 10` }));
 
 // =============================================
-// Component
+// Komponente
 // =============================================
 
 export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps) {
@@ -88,11 +88,11 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
       .sort((a, b) => a.orderIndex - b.orderIndex);
   }, [templateSnapshot]);
 
-  // Total steps: DSGVO (0) + categories (1..N) + summary (N+1)
+  // Schritte: Datenschutz (0) + Kategorien (1..N) + Zusammenfassung (N+1)
   const totalSteps = filteredCategories.length + 2;
   const summaryStepIndex = filteredCategories.length + 1;
 
-  // -- State
+  // -- Zustand
   const [currentStep, setCurrentStep] = useState(0);
   const [dsgvoAccepted, setDsgvoAccepted] = useState(initialData.dsgvoAccepted);
   const [answers, setAnswers] = useState<Record<string, AnswerState>>(() => {
@@ -118,7 +118,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, [currentStep]);
 
-  // -- Save current step answers via PUT
+  // -- Antworten des Schritts per PUT speichern
   const saveCurrentStep = useCallback(async (stepAnswers?: Record<string, AnswerState>, saveDsgvo?: boolean) => {
     setSaving(true);
     setErrorMessage(null);
@@ -167,7 +167,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     }
   }, [token, answers]);
 
-  // -- Navigation
+  // -- Blaettern
   const goNext = useCallback(async () => {
     const saveDsgvo = currentStep === 0 && dsgvoAccepted;
     await saveCurrentStep(answers, saveDsgvo || false);
@@ -178,12 +178,12 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     setCurrentStep((prev) => Math.max(prev - 1, 0));
   }, []);
 
-  // -- Submit
+  // -- Absenden
   const handleSubmit = useCallback(async () => {
     setSubmitting(true);
     setErrorMessage(null);
     try {
-      // Final save of all answers
+      // Zuletzt alle Antworten speichern
       await saveCurrentStep(answers, false);
 
       const res = await fetch(`/api/exit-interview/${token}/submit`, {
@@ -204,7 +204,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     }
   }, [token, answers, saveCurrentStep]);
 
-  // -- Update answer for a question
+  // -- Antwort einer Frage aendern
   const updateAnswer = useCallback((questionId: string, update: Partial<AnswerState>) => {
     setAnswers((prev) => ({
       ...prev,
@@ -237,7 +237,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     else void goNext();
   };
 
-  // -- Success screen
+  // -- Dank nach dem Absenden
   if (submitted) {
     return (
       <LinkZustand titel="Exit-Interview" unterzeile={organizationName} art="fertig" ueberschrift="Vielen Dank!">
@@ -330,7 +330,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
 }
 
 // =============================================
-// Step 0: DSGVO Consent
+// Schritt 0: Einwilligung zum Datenschutz
 // =============================================
 
 function DsgvoStep({
@@ -392,7 +392,7 @@ function DsgvoStep({
 }
 
 // =============================================
-// Steps 1-N: Category with Questions
+// Schritte 1–N: Kategorie mit ihren Fragen
 // =============================================
 
 function CategoryStep({
@@ -420,7 +420,7 @@ function CategoryStep({
 }
 
 // =============================================
-// Question
+// Frage
 // =============================================
 
 function QuestionCard({
@@ -435,6 +435,8 @@ function QuestionCard({
   index: number;
 }) {
   const frageId = useId();
+  const nummerId = useId();
+  const beschriftung = `${nummerId} ${frageId}`;
   const auswahl = question.questionType === "MULTIPLE_CHOICE" || question.questionType === "SINGLE_CHOICE";
   // Ankreuzfelder buendelt ein fieldset mit der Frage als legend; Skala und
   // Textfeld benennt die Frage ueber ihre Id. Der Abstand sitzt an der Zeile
@@ -453,6 +455,10 @@ function QuestionCard({
             {index}
           </span>
           <span className="min-w-0 flex-1">
+            {/* Die Nummer im Kreis ist Zierde; hoerbar wird sie hier — der
+                Sperrgrund nennt offene Fragen nach Nummer („Noch offen: Frage 2“).
+                Skala und Textfeld nennen sie ueber `beschriftung`. */}
+            <span id={nummerId} className="sr-only">{`Frage ${index}: `}</span>
             <span id={frageId} className="block text-sm font-medium text-ink wrap-break-word sm:text-base">
               {question.questionText}
             </span>
@@ -465,7 +471,7 @@ function QuestionCard({
             <Bewertungsskala
               art="stern"
               stufen={STERNE}
-              beschriftungVon={frageId}
+              beschriftungVon={beschriftung}
               wert={answer.ratingValue ?? null}
               onWahl={(v) => onUpdate({ ratingValue: v })}
             />
@@ -477,7 +483,7 @@ function QuestionCard({
           <div>
             <Bewertungsskala
               stufen={PUNKTE}
-              beschriftungVon={frageId}
+              beschriftungVon={beschriftung}
               wert={answer.ratingValue ?? null}
               onWahl={(v) => onUpdate({ ratingValue: v })}
             />
@@ -489,7 +495,7 @@ function QuestionCard({
         )}
 
         {question.questionType === "FREE_TEXT" && (
-          <FreeText beschriftungVon={frageId} value={answer.textValue ?? ""} onChange={(v) => onUpdate({ textValue: v })} />
+          <FreeText beschriftungVon={beschriftung} value={answer.textValue ?? ""} onChange={(v) => onUpdate({ textValue: v })} />
         )}
 
         {question.questionType === "MULTIPLE_CHOICE" && (
@@ -514,7 +520,7 @@ function QuestionCard({
 }
 
 // =============================================
-// Free Text
+// Freitext
 // =============================================
 
 function FreeText({
@@ -548,7 +554,7 @@ function FreeText({
 }
 
 // =============================================
-// Multiple Choice (Checkboxes) und Single Choice (Radio)
+// Mehrfachauswahl (Ankreuzfelder) und Einfachauswahl (Auswahlknoepfe)
 // =============================================
 
 /** Eine Antwortzeile: ganze Flaeche klickbar, gewaehlt mit Rand in `action`. */
@@ -629,7 +635,7 @@ function SingleChoice({
 }
 
 // =============================================
-// Summary Step
+// Zusammenfassung
 // =============================================
 
 function SummaryStep({

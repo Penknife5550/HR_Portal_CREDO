@@ -145,6 +145,23 @@ describe("Zeichnung", () => {
     expect(voll()).toEqual([true, true, false, false, false]);
   });
 
+  it("stern: eine Wahl per Tastatur beendet die Vorschau (Touch kennt kein mouseleave)", () => {
+    render(<Gesteuert art="stern" stufen={STERNE} start={2} />);
+    const voll = () =>
+      radios().map((r) => (r.querySelector("svg")?.getAttribute("class") ?? "").includes(SKALA_FARBEN.sternVoll));
+    // Tippen: mouseenter und Klick, danach kein mouseleave
+    act(() => {
+      fireEvent.mouseEnter(radios()[1]);
+      fireEvent.click(radios()[1]);
+    });
+    act(() => {
+      fireEvent.keyDown(radios()[1], { key: "ArrowRight" });
+      fireEvent.keyDown(radios()[2], { key: "ArrowRight" });
+    });
+    expect(radios()[3].getAttribute("aria-checked")).toBe("true");
+    expect(voll()).toEqual([true, true, true, true, false]);
+  });
+
   it.each([
     ["zahl", NOTEN],
     ["stern", STERNE],
