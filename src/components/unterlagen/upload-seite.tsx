@@ -26,7 +26,9 @@
  *      Dateiwaehler und saehe die Meldung nie. Ein abgelehntes „Gültig bis"
  *      steht getrennt davon unter seinem Feld (`aria-invalid`) und geht erst,
  *      wenn sich das Feld aendert oder die Speicherung klappt — ein Hochladen
- *      an derselben Unterlage raeumt es nicht ab.
+ *      an derselben Unterlage raeumt es nicht ab. Angesagt wird eine Meldung,
+ *      wenn sie erscheint: Dieselbe Meldung beim naechsten Versuch wird deshalb
+ *      erst geleert UND gezeichnet (`flushSync`), dann neu gesetzt.
  *   4. **„Gültig bis"** speichert beim Verlassen des Feldes und geht beim
  *      Übermitteln noch einmal mit (der Server speichert es in derselben
  *      Transaktion) — sonst ginge ein Datum verloren, das beim Tippen auf
@@ -65,6 +67,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Check, Plus, X } from "lucide-react";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
@@ -909,6 +912,10 @@ export function UploadSeite({ token }: UploadSeiteProps) {
     if (!daten || daten.readOnly || dateien.length === 0) return;
     const grenzen = daten.grenzen;
     void exklusiv("Dateien werden geprüft …", async () => {
+      // Erst leeren UND zeichnen: Dieselbe Datei aus demselben Grund noch einmal
+      // abgewiesen, waere sonst keine Aenderung — die Meldung bliebe stehen, und
+      // niemand hoerte den zweiten Versuch.
+      flushSync(() => fehlerSetzen(position.id, []));
       const fehler: string[] = [];
       const zeigen = () => fehlerSetzen(position.id, [...fehler]);
 
@@ -1023,7 +1030,12 @@ export function UploadSeite({ token }: UploadSeiteProps) {
     // 400 = das Datum selbst: unter das Feld. Alles andere (nicht mehr offen,
     // entfaellt, Verbindung) betrifft die Unterlage.
     if (antwort.status === 400) datumFehlerSetzen(position.id, text);
-    else fehlerSetzen(position.id, [text]);
+    else {
+      // Derselbe Text wie beim letzten Versuch waere keine Aenderung — erst leeren
+      // UND zeichnen, sonst wird er nicht erneut angesagt.
+      flushSync(() => fehlerSetzen(position.id, []));
+      fehlerSetzen(position.id, [text]);
+    }
     if (standVeraltet(antwort.status, f.grund)) await laden(false);
   };
 

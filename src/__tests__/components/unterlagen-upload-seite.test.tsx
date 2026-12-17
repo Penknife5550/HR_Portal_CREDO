@@ -898,6 +898,20 @@ describe("Hochladen", () => {
     await dateienWaehlen("Aufenthaltstitel", [datei("vorne.jpg", "image/jpeg")]);
     expect(within(kachel("Aufenthaltstitel")).queryByRole("alert")).toBeNull();
   });
+
+  it("dieselbe Datei aus demselben Grund ein zweites Mal abgewiesen: die Meldung wird erneut angesagt (neues Element)", async () => {
+    uhrStellen();
+    await zeigeSeite();
+    await dateienWaehlen("Aufenthaltstitel", [datei("scan.pdf", "application/pdf", MAX_DATEI_BYTES + 1)]);
+    const erste = within(kachel("Aufenthaltstitel")).getByRole("alert");
+    await dateienWaehlen("Aufenthaltstitel", [datei("scan.pdf", "application/pdf", MAX_DATEI_BYTES + 1)]);
+    const zweite = within(kachel("Aufenthaltstitel")).getByRole("alert");
+    expect(zweite.textContent).toBe(`scan.pdf: ${MELDUNGEN.DATEI_ZU_GROSS}`);
+    // Angesagt wird eine Meldung, wenn sie erscheint — bliebe das Element
+    // stehen, hoerte beim zweiten Versuch niemand etwas.
+    expect(zweite).not.toBe(erste);
+    expect(uploads()).toHaveLength(0);
+  });
 });
 
 // =============================================
@@ -1012,6 +1026,30 @@ describe("„Gültig bis“", () => {
     expect(within(kachel("Aufenthaltstitel")).getByRole("alert").textContent).toBe(text);
   });
 
+  it("derselbe Fehler beim zweiten Speichern wird erneut angesagt (neues Element)", async () => {
+    uhrStellen();
+    await zeigeSeite();
+    sonderfall = (a) => (a.method === "PATCH" ? { status: 500, body: {} } : undefined);
+    const feld = within(kachel("Aufenthaltstitel")).getByLabelText("Gültig bis (Ablaufdatum)");
+    await act(async () => {
+      fireEvent.change(feld, { target: { value: "2028-01-01" } });
+    });
+    await act(async () => {
+      fireEvent.blur(feld);
+    });
+    await ruhe();
+    const erste = within(kachel("Aufenthaltstitel")).getByRole("alert");
+    // Das Datum ist nicht gespeichert — das naechste Verlassen versucht es erneut.
+    await act(async () => {
+      fireEvent.blur(feld);
+    });
+    await ruhe();
+    const zweite = within(kachel("Aufenthaltstitel")).getByRole("alert");
+    expect(anfragen.filter((a) => a.method === "PATCH")).toHaveLength(2);
+    expect(zweite.textContent).toBe(erste.textContent);
+    expect(zweite).not.toBe(erste);
+  });
+
   describe("abgelehntes Datum", () => {
     const TEXT = "Das Ablaufdatum liegt mehr als 20 Jahre in der Zukunft. Bitte prüfen Sie die Jahreszahl.";
     const feld = () => within(kachel("Aufenthaltstitel")).getByLabelText("Gültig bis (Ablaufdatum)") as HTMLInputElement;
@@ -1076,6 +1114,21 @@ describe("„Gültig bis“", () => {
       });
       await klicken(uebermittelnKnopf());
       expect(uebermittlungen().map((a) => a.json)).toEqual([{ gueltigBis: { "p-titel": "2028-03-31" } }]);
+    });
+
+    it("ein zweites Übermitteln mit abgelehntem Datum sagt die Meldung im Balken erneut an (neues Element)", async () => {
+      uhrStellen();
+      server.positionen = [titel({ entwuerfe: [VORNE] })];
+      await zeigeSeite();
+      await falschesDatumVerlassen();
+      await klicken(uebermittelnKnopf());
+      const balken = () => document.querySelector("[data-balken]") as HTMLElement;
+      const erste = within(balken()).getByRole("alert");
+      await klicken(uebermittelnKnopf());
+      const zweite = within(balken()).getByRole("alert");
+      expect(zweite.textContent).toBe(erste.textContent);
+      expect(zweite).not.toBe(erste);
+      expect(uebermittlungen()).toHaveLength(0);
     });
 
     it("400 beim Übermitteln mit ungespeichertem Datum: der Text auch am Feld, Fokus dort", async () => {
