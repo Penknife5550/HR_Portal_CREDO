@@ -11,8 +11,9 @@
  * und next/image sind ersetzt, die Uhr ist falsch (Entprellung 800 ms). Der
  * Test beschreibt das Verhalten VOR dem Umbau auf die Bausteine (U5d.4) und
  * muss danach unveraendert gelten — er prueft nur, was Nutzer und
- * Schnittstelle sehen. Allein der letzte Abschnitt („Struktur heute") darf
- * beim Umbau angepasst werden.
+ * Schnittstelle sehen. Allein der Abschnitt „Struktur heute" darf beim
+ * Umbau angepasst werden (mit U5d.4 geschehen); danach folgt der Block
+ * „Bausteine und Barrierefreiheit (U5d.4)".
  *
  *  1. Laden: GET auf die Adresse des Tokens; Ladezustand; Fehler als Zustand
  *     aus `LINK_TEXTE` (mit Antwortadresse und „Erneut versuchen", wo der
@@ -43,15 +44,22 @@
  *     letzten Aenderung (Bestand); Einreichen speichert erst, dann POST
  *     …/submit (auch nach gescheitertem PUT, doppelt bei zweitem Klick
  *     waehrend des PUT — beides Bestand).
- *  8. Struktur heute (darf sich beim Umbau aendern): Schrittleiste mit
- *     Sprung zu jedem Schritt, „Zurück" auf Schritt 1 gesperrt.
+ *  8. Struktur heute (seit U5d.4 nachgezogen): „Zurück" fehlt auf Schritt 1; der
+ *     Fortschritt springt zu jedem Schritt (wie vorher die Reiter) und speichert vorher;
+ *     die Ueberschrift des Schritts ist die h1, Kategorien sind h2; die
+ *     gewaehlte Note ist hoerbar (`aria-checked`).
+ *  9. Bausteine und Barrierefreiheit (U5d.4): Ueberschriften, benannte
+ *     Auswahlgruppen, verknuepfte Beschriftungen, Fehler angesagt und
+ *     bleibend (F8), Sperrgrund am Einreichen, Datum, axe.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import Seite, { type AssessmentData, type TemplateSnapshot } from "@/app/civil-service-assessment/[token]/page";
 import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
 import { LEGAL_REFERENCES } from "@/lib/legal-references";
 import { LINK_TEXTE, linkGrund, type LinkGrund } from "@/lib/oeffentliche-links";
 import { REFERENZ_QUESTIONS } from "@/lib/referenz-labels";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -1022,16 +1030,20 @@ describe("Skalen und Bewertungsbogen", () => {
     expect(screen.getByText(/Alle 0 Kriterien bewerten \(0 bisher\)/)).toBeTruthy();
   });
 
-  it("ohne Vorlage zeigen Schritt 3 und 5 keinen Inhalt, nur die Knöpfe (Bestand)", async () => {
+  it("ohne Vorlage haben Schritt 3 und 5 keinen Inhalt, aber ihren Kopf und denselben Hinweis wie Schritt 2", async () => {
+    // Bis U5d.4 standen beide ganz ohne Ueberschrift da (Bestand) — eine Ansicht ohne h1.
     geladen = daten({ templateSnapshot: null });
     await zeigeSeite();
     await weiter();
     await weiter();
     expect(aufSchritt(SCHRITT_3)).toBe(false);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Schritt 3 — Gesamturteil"]);
+    expect(screen.getByText("Kein Beurteilungs-Template hinterlegt — bitte HR kontaktieren.")).toBeTruthy();
     expect(weiterKnopf()).toBeTruthy();
     await weiter();
     await weiter();
-    expect(aufSchritt(SCHRITT_5)).toBe(false);
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Schritt 5 — Zusammenfassung & Einreichen"]);
+    expect(screen.getByText("Kein Beurteilungs-Template hinterlegt — bitte HR kontaktieren.")).toBeTruthy();
     expect(einreichenKnopf()).toBeTruthy();
   });
 });
@@ -1568,7 +1580,7 @@ describe("Referenz", () => {
 });
 
 // =============================================
-// 9. Struktur heute (darf sich beim Umbau aendern)
+// 9. Struktur heute (darf sich beim Umbau aendern; seit U5d.4 nachgezogen)
 // =============================================
 
 describe("Struktur heute (darf beim Umbau angepasst werden)", () => {
@@ -1578,31 +1590,404 @@ describe("Struktur heute (darf beim Umbau angepasst werden)", () => {
     expect(zurueck === null || gesperrt(zurueck)).toBe(true);
   });
 
-  it("die Schrittleiste springt zu jedem Schritt, auch zu noch nicht erreichten, und speichert vorher", async () => {
+  it("der Fortschritt springt zu jedem Schritt, auch zu noch nicht erreichten, und speichert vorher", async () => {
     await zeigeSeite();
     await tippe(feldZu("Fach"), "Chemie");
-    await klick(knopf(/^5\. Einreichen$/));
+    await klick(knopf("Alle Schritte"));
+    await klick(knopf(/^Einreichen/));
     expect(aufSchritt(SCHRITT_5)).toBe(true);
     expect(putAnfragen()).toHaveLength(1);
     expect(putAnfragen()[0].json).toEqual(leererStand({ fach: "Chemie" }));
-    await klick(knopf(/^3\. Gesamturteil$/));
+    await klick(knopf("Alle Schritte"));
+    await klick(knopf(/^Gesamturteil/));
     expect(aufSchritt(SCHRITT_3)).toBe(true);
+    // Der Fokus bleibt bei der Navigation (der gewaehlte Knopf verschwindet mit der Liste).
+    expect(document.activeElement).toBe(knopf("Alle Schritte"));
   });
 
-  it("der Bogen hat keine h1; jeder Schritt eine h2, Abschnitte als h3", async () => {
+  it("„Alle Schritte“ nennt je Schritt „erledigt“ oder „offen“ aus der Prüfung des Schritts, nicht aus dem Besuch", async () => {
     await zeigeSeite();
-    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
-    expect(screen.getByRole("heading", { level: 2, name: /Schritt 1 — Vorbereitung/ })).toBeTruthy();
-    await weiter();
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Unterricht", "Zusammenarbeit"]);
+    await klick(knopf("Alle Schritte"));
+    await klick(knopf(/^Einreichen/));
+    await klick(knopf("Alle Schritte"));
+    // Nach dem Sprung nach vorn ist nichts davor „erledigt“
+    expect(knopf(/^Vorbereitung/).textContent).toMatch(/offen$/);
+    expect(knopf(/^Gespr(ä|ae)ch/).textContent).toMatch(/offen$/);
+    expect(knopf(/^Einreichen/).textContent).toMatch(/aktuell$/);
   });
 
-  it("die gewählte Note ist nur an der Farbe zu erkennen (Bestand)", async () => {
+  it("„Alle Schritte“: fertige Schritte heißen „erledigt“, der offene Rest „offen“ — je Schritt", async () => {
+    geladen = vollstaendig({ beurteilungsgespraechAt: null });
+    await zeigeSeite();
+    await klick(knopf("Alle Schritte"));
+    expect(knopf(/^Vorbereitung/).textContent).toMatch(/aktuell$/);
+    expect(knopf(/^Beobachtung/).textContent).toMatch(/erledigt$/);
+    expect(knopf(/^Gesamturteil/).textContent).toMatch(/erledigt$/);
+    expect(knopf(/^Gespr(ä|ae)ch/).textContent).toMatch(/offen$/);
+    expect(knopf(/^Einreichen/).textContent).toMatch(/offen$/);
+    await klick(knopf(/^Einreichen/));
+    await klick(knopf("Alle Schritte"));
+    expect(knopf(/^Vorbereitung/).textContent).toMatch(/erledigt$/);
+  });
+
+  it("nach einem gescheiterten Speichern sagt der Kopf „Nicht gespeichert“, bis das nächste Speichern gelingt", async () => {
+    await zeigeSeite();
+    await tippe(feldZu("Fach"), "Sport");
+    await warte(800);
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert/);
+    sonderfall = (a) => (a.method === "PUT" ? { status: 500, body: {} } : undefined);
+    await tippe(feldZu("Fach"), "Sport und Spiel");
+    await warte(800);
+    expect(screen.getByRole("status").textContent).toBe("Nicht gespeichert");
+    sonderfall = null;
+    await tippe(feldZu("Fach"), "Sport und Gesundheit");
+    await warte(800);
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert/);
+  });
+
+  it("die Überschrift des Schritts ist die h1; Kategorien stehen als h2 darunter", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Schritt 1 — Vorbereitung"]);
+    await weiter();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Schritt 2 — Beobachtung"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Rechtsgrundlage",
+      "Unterricht",
+      "Zusammenarbeit",
+    ]);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+  });
+
+  it("die gewählte Note ist hörbar: Auswahlknopf mit aria-checked", async () => {
     await zeigeSeite();
     await weiter();
     await klick(note(0, 4));
-    const gewaehlt = note(0, 4);
-    expect(gewaehlt.getAttribute("aria-pressed")).toBeNull();
-    expect(gewaehlt.getAttribute("aria-checked")).toBeNull();
+    expect(note(0, 4).getAttribute("aria-checked")).toBe("true");
+    expect(note(0, 5).getAttribute("aria-checked")).toBe("false");
+    expect(note(1, 4).getAttribute("aria-checked")).toBe("false");
   });
+});
+
+// =============================================
+// 10. Bausteine und Barrierefreiheit (U5d.4)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.4)", () => {
+  function referenz(teil: Partial<AssessmentData> = {}): AssessmentData {
+    return daten({ assessmentType: "REFERENZ", templateSnapshot: null, scaleType: null, ...teil });
+  }
+
+  /** Alle Ueberschriften in Dokumentreihenfolge: genau eine h1 zuerst, danach nie ein Sprung nach unten um mehr als eine Ebene. */
+  function ueberschriftenOhneSprung() {
+    const ebenen = screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+    expect(ebenen.filter((e) => e === 1)).toHaveLength(1);
+    expect(ebenen[0]).toBe(1);
+    for (let i = 1; i < ebenen.length; i++) expect(ebenen[i]).toBeLessThanOrEqual(ebenen[i - 1] + 1);
+  }
+
+  it("genau eine h1 je Ansicht, Ebenen ohne Sprung — alle fünf Schritte, Fehler und Dank", async () => {
+    geladen = vollstaendig();
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    for (const titel of [
+      "Schritt 1 — Vorbereitung",
+      "Schritt 2 — Beobachtung",
+      "Schritt 3 — Gesamturteil",
+      "Schritt 4 — Nachbesprechung & Beurteilungsgespräch",
+    ]) {
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(titel);
+      ueberschriftenOhneSprung();
+      await weiter();
+    }
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Schritt 5 — Zusammenfassung & Einreichen");
+    ueberschriftenOhneSprung();
+    // Fehler: der Hinweis steht unter der h1
+    await klick(einreichenKnopf());
+    expect(screen.getByRole("alert")).toBeTruthy();
+    ueberschriftenOhneSprung();
+    sonderfall = null;
+    await klick(einreichenKnopf());
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Beurteilung eingereicht");
+    ueberschriftenOhneSprung();
+  });
+
+  it("Referenz: genau eine h1, Ebenen ohne Sprung — auch mit Fehler und nach dem Einreichen", async () => {
+    geladen = referenz({ referenceData: Object.fromEntries(REFERENZ_QUESTIONS.map((q) => [q.id, "Ja"])), gemeindeReferenz: "Aktiv im Chor." });
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Referenz für Lena Beispiel");
+    ueberschriftenOhneSprung();
+    await klick(referenzKnopf());
+    expect(screen.getByRole("alert")).toBeTruthy();
+    ueberschriftenOhneSprung();
+    sonderfall = null;
+    await klick(referenzKnopf());
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Referenz eingereicht");
+    ueberschriftenOhneSprung();
+  });
+
+  it("der Stand steht in Worten im Fortschritt; der Status-Stepper im Kopf entfällt (F12)", async () => {
+    await zeigeSeite();
+    expect(screen.getByText("Schritt 1 von 5 · Vorbereitung")).toBeTruthy();
+    expect(screen.queryByLabelText("Workflow-Status")).toBeNull();
+    expect(screen.queryByText("Angefordert")).toBeNull();
+    await weiter();
+    expect(screen.getByText("Schritt 2 von 5 · Beobachtung")).toBeTruthy();
+    expect(screen.getByText("0 von 3 Kriterien bewertet")).toBeTruthy();
+  });
+
+  it("Noten: je Kriterium eine benannte Auswahlgruppe; Zahl und Wort sind hörbar, ohne Ampel", async () => {
+    await zeigeSeite();
+    await weiter();
+    const gruppe = screen.getByRole("radiogroup", { name: "Unterrichtsplanung" });
+    expect(screen.getByRole("radiogroup", { name: "Unterrichtsdurchführung" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Zusammenarbeit im Kollegium" })).toBeTruthy();
+    const namen = within(gruppe).getAllByRole("radio").map((r) => r.getAttribute("aria-label"));
+    expect(namen).toEqual([
+      "Note 5: Übertrifft die Anforderungen in besonderem Maße",
+      "Note 4: Übertrifft die Anforderungen",
+      "Note 3: Entspricht den Anforderungen",
+      "Note 2: Entspricht im Allgemeinen noch den Anforderungen",
+      "Note 1: Entspricht nicht den Anforderungen",
+    ]);
+    await klick(within(gruppe).getByRole("radio", { name: /^Note 2:/ }));
+    expect(within(gruppe).getByRole("radio", { name: /^Note 2:/ }).getAttribute("aria-checked")).toBe("true");
+    // Neutral: keine Ampelfarbe an der gewaehlten Note
+    expect(within(gruppe).getByRole("radio", { name: /^Note 2:/ }).className).not.toMatch(/credo-|orange/);
+    // Je Kategorie der Stand in Worten
+    expect(screen.getByText("1 von 2 bewertet")).toBeTruthy();
+    expect(screen.getByText("0 von 1 bewertet")).toBeTruthy();
+  });
+
+  it("Gesamturteil: benannte Auswahlgruppe Ja/Nein, die Wahl ist hörbar", async () => {
+    await zeigeSeite();
+    await weiter();
+    await weiter();
+    const gruppe = screen.getByRole("group", { name: "Erfüllt die Lehrkraft die Anforderungen für die Verbeamtung?" });
+    const ja = within(gruppe).getByRole("radio", { name: "Ja, erfüllt die Anforderungen" });
+    const nein = within(gruppe).getByRole("radio", { name: "Nein, erfüllt nicht" });
+    expect(ja).toBeRequired();
+    expect((ja as HTMLInputElement).checked).toBe(false);
+    await klick(nein);
+    expect((nein as HTMLInputElement).checked).toBe(true);
+    expect((ja as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("Referenz: je Prüfpunkt eine benannte Auswahlgruppe Ja/Nein/Teilweise mit eigenem Namen", async () => {
+    geladen = referenz();
+    await zeigeSeite();
+    const gruppe = screen.getByRole("group", { name: "1 Regelmäßiger Andachtsbesuch" });
+    expect(within(gruppe).getAllByRole("radio").map((r) => r.getAttribute("name"))).toEqual([
+      "referenz-andachtsbesuch",
+      "referenz-andachtsbesuch",
+      "referenz-andachtsbesuch",
+    ]);
+    const teilweise = within(gruppe).getByRole("radio", { name: "Teilweise" });
+    await klick(teilweise);
+    expect((teilweise as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("group", { name: "12 Mitarbeit in der Gemeinde — welcher Bereich?" })).toBeTruthy();
+  });
+
+  it("Beschriftungen sind mit ihren Feldern verknüpft, Hilfen beschreiben sie", async () => {
+    geladen = daten({ scheduledDate: "2027-03-15T09:00:00.000Z" });
+    await zeigeSeite();
+    expect(screen.getByLabelText("Termin Unterrichtsbesuch")).toHaveAccessibleDescription("(von HR vorgeschlagen — anpassbar)");
+    expect(screen.getByRole("textbox", { name: "Fach" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Klasse / Lerngruppe" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Vertrauenslehrkraft (optional)" })).toHaveAccessibleDescription(
+      "Auf Wunsch der zu beurteilenden Person darf eine Lehrkraft des Vertrauens beim Unterrichtsbesuch und beim Beurteilungsgespräch anwesend sein und Stellung nehmen (BRL Nr. 8.3).",
+    );
+    expect(screen.getByRole("checkbox", { name: /^Befangenheits-Erklärung \(Pflichtfeld\):/ })).toBeRequired();
+    await weiter();
+    await weiter();
+    const begruendung = screen.getByRole("textbox", { name: "Begründung des Gesamturteils" });
+    expect(begruendung).toBeRequired();
+    expect(begruendung).toHaveAccessibleDescription("0/200 Zeichen min.");
+    await tippe(begruendung, "x".repeat(150));
+    expect(begruendung).toHaveAccessibleDescription("150/200 Zeichen min. Noch 50 Zeichen bis zum Mindestumfang.");
+    await weiter();
+    expect(screen.getByLabelText("Datum der Nachbesprechung")).not.toBeRequired();
+    expect(screen.getByRole("textbox", { name: "Inhalt / Stärken / Entwicklungsfelder" })).toBeTruthy();
+    // Der Pflichtstern ist Zierde: im Namen steht er nicht
+    expect(screen.getByRole("textbox", { name: "Vergleich Selbsteinschätzung ↔ Fremdeinschätzung" })).not.toBeRequired();
+    expect(feldZu(/^Datum des Beurteilungsgespr(ä|ae)chs/)).toBeRequired();
+    expect(screen.getByRole("textbox", { name: "Vergleich Selbsteinschätzung ↔ Fremdeinschätzung" })).toBeTruthy();
+  });
+
+  it("Referenz: Gemeinde-Referenz und Bereich sind beschriftet", async () => {
+    geladen = referenz();
+    await zeigeSeite();
+    const gemeinde = screen.getByRole("textbox", { name: "Gemeinde-Referenz" });
+    expect(gemeinde).toBeRequired();
+    expect(gemeinde).toHaveAccessibleDescription(
+      "Bitte geben Sie eine ausführliche Referenz über die Gemeindemitgliedschaft und das Engagement der Lehrkraft ab.",
+    );
+    await klick(auswahl(/^Ja$/)[11]);
+    expect(screen.getByRole("textbox", { name: "Bereich der Mitarbeit" }).getAttribute("placeholder")).toBe("Welcher Bereich?");
+  });
+
+  it("F8: ein Speicherfehler ist angesagt und bleibt stehen, bis die nächste Aktion beginnt", async () => {
+    sonderfall = (a) => (a.method === "PUT" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    await tippe(feldZu("Fach"), "Sport");
+    await warte(800);
+    expect(screen.getByRole("alert").textContent).toContain("Gerade nicht möglich");
+    // Frueher verschwand die Meldung nach 5 s von selbst
+    await warte(6000);
+    expect(screen.getByRole("alert").textContent).toContain("Gerade nicht möglich");
+    // Ein Schrittwechsel mit offener Aenderung speichert — die neue Aktion raeumt die Meldung ab
+    sonderfall = null;
+    await tippe(feldZu("Fach"), "Sport und Gesundheit");
+    await weiter();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("F8 in der Referenz: ein Speicherfehler bleibt angesagt stehen", async () => {
+    geladen = referenz();
+    sonderfall = (a) => (a.method === "PUT" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    await klick(auswahl(/^Ja$/)[0]);
+    await warte(800);
+    expect(screen.getByRole("alert").textContent).toContain("Gerade nicht möglich");
+    await warte(6000);
+    expect(screen.getByRole("alert").textContent).toContain("Gerade nicht möglich");
+  });
+
+  it("Einreichen: der Sperrgrund steht sichtbar da und beschreibt den Knopf — „Weiter“ hat nie einen", async () => {
+    await zeigeSeite();
+    for (let i = 0; i < 4; i++) {
+      expect(weiterKnopf().getAttribute("aria-describedby")).toBeNull();
+      await weiter();
+    }
+    const grund = "Noch offen: Befangenheits-Erklärung, Bewertungen, Gesamturteil und Begründung, Beurteilungsgespräch.";
+    expect(einreichenKnopf().getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText(grund)).toBeTruthy();
+    expect(einreichenKnopf()).toHaveAccessibleDescription(grund);
+  });
+
+  it("Einreichen: der Sperrgrund nennt nur, was fehlt, und verschwindet mit der Sperre", async () => {
+    geladen = vollstaendig({ beurteilungsgespraechAt: null });
+    await zeigeSeite();
+    await bisZurZusammenfassung();
+    expect(einreichenKnopf()).toHaveAccessibleDescription("Noch offen: Beurteilungsgespräch.");
+    await klick(knopf(/Zur(ü|ue)ck/));
+    await tippe(feldZu(/^Datum des Beurteilungsgespr(ä|ae)chs/), "2027-03-20T11:30");
+    await weiter();
+    expect(einreichenKnopf().getAttribute("aria-disabled")).toBeNull();
+    expect(einreichenKnopf().getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText(/^Noch offen/)).toBeNull();
+  });
+
+  it("Referenz: der Sperrgrund nennt offene Prüfpunkte und die Gemeinde-Referenz", async () => {
+    geladen = referenz();
+    await zeigeSeite();
+    expect(referenzKnopf().getAttribute("aria-disabled")).toBe("true");
+    expect(referenzKnopf()).toHaveAccessibleDescription("Noch offen: 12 Prüfpunkte, Gemeinde-Referenz.");
+    for (let i = 0; i < 11; i++) await klick(auswahl(/^Ja$/)[i]);
+    expect(screen.getByText("Noch offen: 1 Prüfpunkt, Gemeinde-Referenz.")).toBeTruthy();
+    await klick(auswahl(/^Nein$/)[11]);
+    expect(referenzKnopf()).toHaveAccessibleDescription("Noch offen: Gemeinde-Referenz.");
+    await tippe(feldZu("Gemeinde-Referenz"), "Engagiert im Lobpreisteam.");
+    expect(referenzKnopf().getAttribute("aria-disabled")).toBeNull();
+    expect(screen.queryByText(/^Noch offen/)).toBeNull();
+  });
+
+  it("Datum in deutscher Schreibweise in der Zusammenfassung", async () => {
+    geladen = vollstaendig({ postReviewAt: "2027-03-16T10:00:00.000Z" });
+    await zeigeSeite();
+    await bisZurZusammenfassung();
+    for (const [label, tag] of [
+      ["Termin", "15.03.2027"],
+      ["Nachbesprechung", "16.03.2027"],
+      ["Beurteilungsgespräch", "20.03.2027"],
+    ]) {
+      expect(wertZu(label)).toMatch(new RegExp(`^${tag.replace(/\./g, "\\.")}, \\d{2}:\\d{2}$`));
+    }
+  });
+
+  it("Zusammenfassung: Werte in Worten statt Haken und Farbe, Kriterien mit vollem Namen und Note", async () => {
+    geladen = vollstaendig({ ratingsData: { u1: 4, u2: 3 } });
+    await zeigeSeite();
+    await bisZurZusammenfassung();
+    expect(wertZu("Befangenheit")).toBe("keine Befangenheit bestätigt");
+    expect(wertZu("Anforderungen")).toBe("Erfüllt");
+    expect(screen.getByText("Unterrichtsdurchführung")).toBeTruthy();
+    expect(screen.getByText("Note 3")).toBeTruthy();
+    expect(screen.getByText("nicht bewertet")).toBeTruthy();
+    expect(seitenText()).not.toMatch(/[✓✗]/);
+  });
+
+  it("die Fußzeile steht im Inhalt, der Datenschutzsatz Wort für Wort", async () => {
+    await zeigeSeite();
+    const satz = screen.getByText("Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO verarbeitet.");
+    expect(satz.closest("main")).toBeTruthy();
+    expect(screen.getByText(/© \d{4} Christlicher Schulverein Minden e\.V\. · CREDO HR-Portal/)).toBeTruthy();
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe findet nichts: die fünf Schritte eines ausgefüllten Bogens", async () => {
+    // axe arbeitet mit Timern — unter der falschen Uhr kaeme es nie zurueck. Die
+    // Zustaende entstehen ohne Entprellung (Vorbelegung, nur „Weiter“).
+    jest.useRealTimers();
+    geladen = vollstaendig({ scheduledDate: "2027-03-15T09:00:00.000Z" });
+    await zeigeSeite();
+    for (let i = 0; i < 4; i++) {
+      expect(await axeVerstoesse(document.body)).toEqual([]);
+      await weiter();
+    }
+    expect(aufSchritt(SCHRITT_5)).toBe(true);
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  }, 30_000);
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe findet nichts: leerer Bogen mit Sperrgrund, Fehler beim Einreichen, Dank", async () => {
+    jest.useRealTimers();
+    await zeigeSeite();
+    await bisZurZusammenfassung();
+    expect(einreichenKnopf().getAttribute("aria-disabled")).toBe("true");
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+    cleanup();
+
+    geladen = vollstaendig();
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    await bisZurZusammenfassung();
+    await klick(einreichenKnopf());
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+
+    sonderfall = null;
+    await klick(einreichenKnopf());
+    expect(screen.getByRole("heading", { level: 1, name: "Beurteilung eingereicht" })).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  }, 30_000);
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe findet nichts: Referenz leer, mit Bereich und Fehler, eingereicht", async () => {
+    jest.useRealTimers();
+    geladen = referenz();
+    await zeigeSeite();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+    cleanup();
+
+    geladen = referenz({
+      referenceData: {
+        ...Object.fromEntries(REFERENZ_QUESTIONS.map((q) => [q.id, "Ja"])),
+        "mitarbeit-gemeinde": "Teilweise",
+        "mitarbeit-gemeinde_detail": "Jugendarbeit",
+      },
+      gemeindeReferenz: "Aktiv im Chor.",
+    });
+    sonderfall = (a) => (a.method === "POST" ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
+    await zeigeSeite();
+    await klick(referenzKnopf());
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Bereich der Mitarbeit" })).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+
+    sonderfall = null;
+    await klick(referenzKnopf());
+    expect(screen.getByRole("heading", { level: 1, name: "Referenz eingereicht" })).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  }, 30_000);
 });

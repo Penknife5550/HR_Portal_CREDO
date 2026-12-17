@@ -34,15 +34,19 @@
  *  5. Einreichen: erst mit allen acht Selbstangaben; PUT, dann POST …/submit;
  *     Erfolgsseite; Fehler bleiben im Formular, bis der naechste Versuch
  *     beginnt.
+ *  6. Bausteine und Barrierefreiheit (U5d.4, nach dem Umbau ergaenzt):
+ *     Ueberschriften, Beschriftungen, Pillen, Sperrgrund, Fehler, axe.
  *
  * Die Seite setzt nirgends selbst den Fokus — es gibt keine Fokusfuehrung zu
  * charakterisieren. Die rote Umrandung der Karten, die der Server als fehlend
  * meldet (`missingCriteria`), ist nur eine Klasse und hier bewusst nicht
  * geprueft.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import "@testing-library/jest-dom";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import CivilServiceApplicationPage, { type ApplicationData } from "@/app/civil-service-application/[token]/page";
 import { LINK_TEXTE, linkGrund } from "@/lib/oeffentliche-links";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -200,6 +204,14 @@ async function tippe(el: Element, wert: string) {
   await ruhe();
 }
 
+/** Das Feld verlassen (Fokus geht weiter). */
+async function verlasse(el: Element) {
+  await act(async () => {
+    fireEvent.blur(el);
+  });
+  await ruhe();
+}
+
 /** Die Uhr vorstellen (Entprellung). */
 async function warte(ms: number) {
   await act(async () => {
@@ -321,6 +333,8 @@ async function alleSelbstangaben(stellenumfang = "100") {
   await klick(kreuz(KREUZ.vertrag));
   await klick(kreuz(KREUZ.mitarbeit));
   await tippe(feldZu(STELLENUMFANG), stellenumfang);
+  // Wer weiterklickt, verlaesst das Feld (seit U5d.4 erscheint erst dann der Hinweis unter 75).
+  await verlasse(feldZu(STELLENUMFANG));
   await klick(kreuz(KREUZ.gemeinde));
   await tippe(eingabe(GEMEINDE_FELD), "Gemeinde Beispielstadt, Kinderkirche");
   await klick(kreuz(KREUZ.vebs));
@@ -711,6 +725,9 @@ describe("Voraussetzungen", () => {
     expect(feldTexte(feld)).toMatch(/z\.\s?B\.\s?100/);
     expect(screen.queryByText(HINWEIS_75)).toBeNull();
     await tippe(feld, "74");
+    // Seit U5d.4 erst nach dem Verlassen des Felds (vorher schon beim Tippen).
+    expect(screen.queryByText(HINWEIS_75)).toBeNull();
+    await verlasse(feldZu(STELLENUMFANG));
     expect(screen.getByText(HINWEIS_75)).toBeTruthy();
     await tippe(feldZu(STELLENUMFANG), "75");
     expect(screen.queryByText(HINWEIS_75)).toBeNull();
@@ -723,6 +740,7 @@ describe("Voraussetzungen", () => {
   it("(Bestand) ein Stellenumfang unter 75 zählt trotzdem als erfüllt", async () => {
     await zeigeSeite();
     await tippe(feldZu(STELLENUMFANG), "50");
+    await verlasse(feldZu(STELLENUMFANG));
     expect(screen.getByText(HINWEIS_75)).toBeTruthy();
     expect(pillen(ERFUELLT)).toBe(1);
     expect(erfuelltVon12()).toBe(1);
@@ -936,7 +954,9 @@ describe("Speichern", () => {
     expect(screen.getByText("Failed to fetch")).toBeTruthy();
   });
 
-  it("(Bestand) nach einem gescheiterten Speichern steht „Gespeichert“ vom letzten Erfolg weiter da", async () => {
+  it("nach einem gescheiterten Speichern sagt der Kopf „Nicht gespeichert“, bis das nächste Speichern gelingt", async () => {
+    // Bis U5d.4 stand hier „Gespeichert“ vom letzten Erfolg weiter da (Bestand);
+    // seit der Kopf eine Statusmeldung ist, wuerde das nach dem Fehler angesagt.
     await zeigeSeite();
     await klick(kreuz(KREUZ.vertrag));
     await warte(ENTPRELLUNG);
@@ -945,7 +965,12 @@ describe("Speichern", () => {
     await klick(kreuz(KREUZ.mitarbeit));
     await warte(ENTPRELLUNG);
     expect(screen.getByText("Interner Serverfehler")).toBeTruthy();
-    expect(screen.getByText(/^Gespeichert/)).toBeTruthy();
+    expect(screen.queryByText(/^Gespeichert/)).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Nicht gespeichert");
+    sonderfall = null;
+    await klick(kreuz(KREUZ.examen));
+    await warte(ENTPRELLUNG);
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert/);
   });
 });
 
@@ -1156,4 +1181,340 @@ describe("Einreichen", () => {
     expect(anfragen.slice(1).map((a) => `${a.method} ${a.url}`)).toEqual([`PUT ${BASIS}`, `POST ${SUBMIT}`]);
     expect(screen.getByText("Antrag erfolgreich eingereicht")).toBeTruthy();
   });
+});
+
+// =============================================
+// 6. Bausteine und Barrierefreiheit (U5d.4)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.4)", () => {
+  /** Ebenen aller Ueberschriften in Dokumentreihenfolge. */
+  const ebenen = () => Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6")).map((h) => Number(h.tagName[1]));
+
+  /** Beginnt mit h1 und steigt nie um mehr als eine Ebene. */
+  function ohneSprung() {
+    const liste = ebenen();
+    expect(liste[0]).toBe(1);
+    for (let i = 1; i < liste.length; i++) expect(liste[i] - liste[i - 1]).toBeLessThanOrEqual(1);
+  }
+
+  const karte = (schluessel: string) => document.querySelector(`[data-voraussetzung="${schluessel}"]`) as HTMLElement;
+  const fuss = () => document.querySelector("[data-antrag-fuss]") as HTMLElement;
+
+  it("eine h1 je Ansicht; je Voraussetzung eine h2 mit hörbarer Nummer; keine Ebene übersprungen", async () => {
+    geladen = daten({ applicationData: { prerequisites: VOLLSTAENDIG } });
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Antrag auf Übernahme ins Planstelleninhaberverhältnis",
+    ]);
+    const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+    expect(h2).toHaveLength(13);
+    TITEL.forEach((titel, i) => {
+      expect(h2[i]).toMatch(new RegExp(`^Voraussetzung ${i + 1}: `));
+      expect(h2[i].replace(/^Voraussetzung \d+: /, "")).toMatch(titel);
+    });
+    expect(h2[12]).toBe("Persönliche Erklärung (optional)");
+    // Die Nummer im Kreis ist Zierde.
+    expect(karte("hasUnlimitedContract").querySelector('[aria-hidden="true"]')?.textContent).toBe("1");
+    ohneSprung();
+
+    // Erfolgsseite
+    await klick(einreichen());
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Antrag erfolgreich eingereicht"]);
+    ohneSprung();
+    cleanup();
+
+    // Zustand eines Links
+    sonderfall = (a) => (a.method === "GET" ? { status: 404, body: { error: "Ungueltiger Link" } } : undefined);
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    ohneSprung();
+  });
+
+  it("Umlaute in den Texten der Seite; die Selbsterklärungen und der Datenschutzsatz bleiben Wort für Wort", async () => {
+    await zeigeSeite();
+    await klick(kreuz(KREUZ.gemeinde));
+    const text = seitenText();
+    expect(text).toContain(
+      "Bitte prüfen Sie die folgenden 12 Voraussetzungen. Einige Kriterien können Sie selbst bestätigten, andere werden durch die Schulleitung oder den Amtsarzt geprüft.",
+    );
+    for (const satz of [
+      "Status Erfüller",
+      "Notwendige Fächerkombination",
+      "Förderverein-Mitgliedschaft",
+      "Amtsärztliche Gesundheitsuntersuchung",
+      "Wird im nächsten Schritt durch die Schulleitung geprüft.",
+      "Selbstprüfungen erfüllt",
+    ]) {
+      expect(text).toContain(satz);
+    }
+    expect(text).not.toMatch(
+      /Uebernahme|verhaeltnis|pruefen|geprueft|koennen|bestaetigten|benoetigen|\btaetig|naechsten|Erfueller|Faecherkombination|Foerderverein-|aerztliche|erfuellt|spaeter|Selbstpruefungen|hinzufuegen|Persoenliche/,
+    );
+    // Rechtstexte (F10): genau so, mit Ersatzschreibung.
+    for (const name of [
+      "Ich bestaetige einen unbefristeten Arbeitsvertrag",
+      "Ich beabsichtige mindestens 10 weitere Jahre an der FES zu arbeiten",
+      "Ich bin aktives Mitglied einer christlichen Gemeinde",
+      "Ich habe am VEBS-Grundlagenseminar teilgenommen",
+      "Ich besitze das 2. Staatsexamen mit 2 Faechern",
+      "Ich bin Mitglied im Foerderverein der FES Minden",
+    ]) {
+      expect(screen.getByRole("checkbox", { name })).toBeTruthy();
+    }
+    expect(screen.getByText(DATENSCHUTZ)).toBeTruthy();
+  });
+
+  it("Liste der zwölf Voraussetzungen; Ankreuzfelder mit Namen, die Auswahl ist hörbar", async () => {
+    await zeigeSeite();
+    const liste = screen.getByRole("list");
+    expect(within(liste).getAllByRole("listitem")).toHaveLength(12);
+    const vertrag = kreuz(KREUZ.vertrag);
+    expect(vertrag.checked).toBe(false);
+    await klick(vertrag);
+    expect(kreuz(KREUZ.vertrag).checked).toBe(true);
+    expect(kreuz(KREUZ.vertrag)).toBeChecked();
+  });
+
+  it("Stand je Voraussetzung als Pille mit Wort: offen (info), wird geprüft (wait), erfüllt (ok)", async () => {
+    await zeigeSeite();
+    const pille = (schluessel: string) => within(karte(schluessel)).getByText(/^(offen|wird geprüft|erfüllt)$/).parentElement!;
+    expect(pille("hasUnlimitedContract").textContent).toBe("offen");
+    expect(pille("hasUnlimitedContract").getAttribute("data-ton")).toBe("info");
+    expect(pille("dienstlicheBeurteilung").textContent).toBe("wird geprüft");
+    expect(pille("dienstlicheBeurteilung").getAttribute("data-ton")).toBe("wait");
+    await klick(kreuz(KREUZ.vertrag));
+    expect(pille("hasUnlimitedContract").textContent).toBe("erfüllt");
+    expect(pille("hasUnlimitedContract").getAttribute("data-ton")).toBe("ok");
+    // Wer prueft, steht als Satz mit Symbol (kein Eingabefeld).
+    expect(within(karte("dienstlicheBeurteilung")).getByText("Wird im nächsten Schritt durch die Schulleitung geprüft.")).toBeTruthy();
+  });
+
+  it("Zähler über den Baustein Anzahlstand: Stand in Worten, Zusatz zu den vier später geprüften", async () => {
+    await zeigeSeite();
+    const zaehler = document.querySelector("[data-zaehler]")!;
+    expect(zaehler.textContent).toContain("0 von 12 Voraussetzungen erfüllt");
+    expect(zaehler.textContent).toContain("4 werden später geprüft");
+    await klick(kreuz(KREUZ.vertrag));
+    expect(document.querySelector("[data-zaehler]")!.textContent).toContain("1 von 12 Voraussetzungen erfüllt");
+  });
+
+  it("Beschriftungen sind mit den Feldern verknüpft", async () => {
+    await zeigeSeite();
+    await klick(kreuz(KREUZ.gemeinde));
+    await klick(kreuz(KREUZ.vebs));
+    for (const feld of Array.from(document.querySelectorAll("input, textarea")) as Eingabe[]) {
+      expect(feld.labels?.length ?? 0).toBeGreaterThan(0);
+    }
+    expect(screen.getByRole("spinbutton", { name: "Stellenumfang" })).toBeTruthy();
+    expect((screen.getByLabelText("Datum") as HTMLInputElement).type).toBe("date");
+    expect(screen.getByRole("textbox", { name: "Name der Gemeinde und Dienstbereich" }).tagName).toBe("TEXTAREA");
+    expect(screen.getByRole("textbox", { name: "Meine Fächer" })).toBeTruthy();
+    const erklaerung = screen.getByRole("textbox", { name: "Persönliche Erklärung (optional)" });
+    expect(erklaerung).toHaveAccessibleDescription(
+      "Hier können Sie eine persönliche Erklärung oder Anmerkungen zu Ihrem Antrag hinzufügen.",
+    );
+    // Die Platzhalter bleiben Wort fuer Wort (nur Umlaute), auch wo die neue Beschriftung sie wiederholt
+    // — wie in U5d.2/U5d.3 („Wunsch zur Vertrauensperson“, „Begründung zur Feriensperrfrist“).
+    const platzhalter = (name: string) => screen.getByRole(name === "Stellenumfang" ? "spinbutton" : "textbox", { name }).getAttribute("placeholder");
+    expect(platzhalter("Stellenumfang")).toBe("z.B. 100");
+    expect(platzhalter("Name der Gemeinde und Dienstbereich")).toBe(
+      "Name der Gemeinde und Dienstbereich (z.B. Jugendarbeit, Worship, Kinderkirche...)",
+    );
+    expect(platzhalter("Meine Fächer")).toBe("Meine Fächer: z.B. Deutsch, Mathematik");
+    expect(platzhalter("Persönliche Erklärung (optional)")).toBe("Ihre persönliche Erklärung...");
+    // Das Datumsfeld hatte nie einen Platzhalter.
+    expect(screen.getByLabelText("Datum").getAttribute("placeholder")).toBeNull();
+  });
+
+  it("Stellenumfang unter 75: der Hinweis steht erst nach dem Verlassen am Feld, wird angesagt, das Feld ist ungültig", async () => {
+    await zeigeSeite();
+    const feld = () => screen.getByRole("spinbutton", { name: "Stellenumfang" });
+    expect(feld().getAttribute("aria-invalid")).toBeNull();
+    // Beim Tippen von „80“ ist „8“ ein Zwischenstand — keine Ansage, kein „ungültig“.
+    await tippe(feld(), "8");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(feld().getAttribute("aria-invalid")).toBeNull();
+    await tippe(feld(), "74");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await verlasse(feld());
+    expect(feld().getAttribute("aria-invalid")).toBe("true");
+    expect(feld()).toHaveAccessibleDescription("Mindestens 75% erforderlich");
+    expect(screen.getByRole("alert").textContent).toBe("Mindestens 75% erforderlich");
+    // Danach folgt der Hinweis dem Wert.
+    await tippe(feld(), "80");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(feld().getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("ein geladener Stellenumfang unter 75 zeigt den Hinweis gleich", async () => {
+    geladen = daten({ prerequisites: { workloadPercent: 50 } });
+    await zeigeSeite();
+    expect(screen.getByRole("spinbutton", { name: "Stellenumfang" }).getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText(HINWEIS_75)).toBeTruthy();
+  });
+
+  it("Sperrgrund: sichtbar unter dem Stand und Beschreibung des Knopfs — dieselben Bedingungen wie vorher", async () => {
+    await zeigeSeite();
+    expect(einreichen().getAttribute("aria-disabled")).toBe("true");
+    expect(einreichen()).toHaveAccessibleDescription("Noch offen: Voraussetzungen 1, 2, 3, 5, 7, 8, 9, 10");
+    expect(within(fuss()).getByText("Noch offen: Voraussetzungen 1, 2, 3, 5, 7, 8, 9, 10")).toBeTruthy();
+    // Gemeinde angekreuzt, aber ohne Angabe: weiter offen (wie `canSubmit`).
+    await klick(kreuz(KREUZ.gemeinde));
+    expect(einreichen()).toHaveAccessibleDescription("Noch offen: Voraussetzungen 1, 2, 3, 5, 7, 8, 9, 10");
+    await klick(kreuz(KREUZ.gemeinde));
+    // (Bestand) Stellenumfang 50 zaehlt als erfuellt — auch im Sperrgrund.
+    await alleSelbstangaben("50");
+    await klick(kreuz(KREUZ.foerderverein));
+    expect(einreichen()).toHaveAccessibleDescription("Noch offen: Voraussetzung 10");
+    await klick(kreuz(KREUZ.foerderverein));
+    expect(einreichen().getAttribute("aria-disabled")).toBeNull();
+    expect(einreichen().getAttribute("aria-describedby")).toBeNull();
+    expect(seitenText()).not.toContain("Noch offen");
+  });
+
+  it("F8: ein Fehler steht angesagt im Fuß und bleibt, bis das nächste Speichern beginnt", async () => {
+    sonderfall = (a) => (a.method === "PUT" ? { status: 500, body: { error: "Interner Serverfehler" } } : undefined);
+    await zeigeSeite();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await klick(kreuz(KREUZ.vertrag));
+    await warte(ENTPRELLUNG);
+    const meldung = screen.getByRole("alert");
+    expect(meldung.textContent).toContain("Das hat nicht geklappt");
+    expect(meldung.textContent).toContain("Interner Serverfehler");
+    expect(fuss().contains(meldung)).toBe(true);
+    await warte(30_000);
+    expect(screen.getByRole("alert").textContent).toContain("Interner Serverfehler");
+    sonderfall = null;
+    await klick(kreuz(KREUZ.mitarbeit));
+    await warte(ENTPRELLUNG);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("fehlende Voraussetzung laut Server: Rahmen und ein Satz an der Karte, bis sie geändert wird", async () => {
+    sonderfall = (a) =>
+      a.method === "POST"
+        ? { status: 400, body: { error: "Es fehlen noch 1 Voraussetzung(en).", missingCriteria: ["workloadPercent"] } }
+        : undefined;
+    geladen = daten({ applicationData: { prerequisites: { ...VOLLSTAENDIG, workloadPercent: 50 } } });
+    await zeigeSeite();
+    expect(screen.queryByText("Beim Einreichen als nicht erfüllt gemeldet.")).toBeNull();
+    await klick(einreichen());
+    expect(within(karte("workloadPercent")).getByText("Beim Einreichen als nicht erfüllt gemeldet.")).toBeTruthy();
+    expect(screen.getAllByText("Beim Einreichen als nicht erfüllt gemeldet.")).toHaveLength(1);
+    expect(karte("workloadPercent").className).toContain("ring-critical");
+    expect(karte("hasUnlimitedContract").className).not.toContain("ring-critical");
+    await tippe(feldZu(STELLENUMFANG), "80");
+    expect(screen.queryByText("Beim Einreichen als nicht erfüllt gemeldet.")).toBeNull();
+    expect(karte("workloadPercent").className).not.toContain("ring-critical");
+  });
+
+  it("Speicherstand im Kopf als Statusmeldung, Uhrzeit in deutscher Zeit", async () => {
+    await zeigeSeite();
+    expect(screen.queryByRole("status")).toBeNull();
+    await klick(kreuz(KREUZ.vertrag));
+    await warte(ENTPRELLUNG);
+    // 09:30 UTC ist im Dezember 10:30 in Berlin.
+    expect(screen.getByRole("status").textContent).toBe("Gespeichert 10:30");
+  });
+
+  it("der Fuß klebt (sticky statt fixed) und trägt den Datenschutzsatz unter dem Knopf, wie vorher der feste Fuß", async () => {
+    await zeigeSeite();
+    const leiste = fuss();
+    expect(leiste.className).toContain("sticky");
+    expect(leiste.className).not.toMatch(/\bfixed\b/);
+    const datenschutz = screen.getByText(DATENSCHUTZ);
+    expect(leiste.contains(datenschutz)).toBe(true);
+    inReihenfolge([einreichen(), datenschutz]);
+  });
+
+  describe("Höhe des Fußes (scroll-padding-bottom, WCAG 2.4.11)", () => {
+    // jsdom kennt weder Hoehen noch ResizeObserver: beides als Attrappe.
+    let hoehe: number;
+    let beobachter: (() => void)[];
+    let hoeheSpion: jest.SpyInstance;
+    const echtesRO = global.ResizeObserver;
+    const echtesScroll = Element.prototype.scrollIntoView;
+    beforeEach(() => {
+      hoehe = 80;
+      beobachter = [];
+      hoeheSpion = jest.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => hoehe);
+      global.ResizeObserver = class {
+        constructor(private rueckruf: () => void) {
+          beobachter.push(() => this.rueckruf());
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      document.documentElement.style.scrollPaddingBottom = "12px";
+    });
+    afterEach(() => {
+      hoeheSpion.mockRestore();
+      global.ResizeObserver = echtesRO;
+      Element.prototype.scrollIntoView = echtesScroll;
+      document.documentElement.style.scrollPaddingBottom = "";
+    });
+
+    it("hält die Höhe frei, folgt ihr beim Wachsen und stellt beim Abbauen den alten Wert her", async () => {
+      await zeigeSeite();
+      expect(document.documentElement.style.scrollPaddingBottom).toBe("88px");
+      hoehe = 180;
+      act(() => beobachter.forEach((b) => b()));
+      expect(document.documentElement.style.scrollPaddingBottom).toBe("188px");
+      cleanup();
+      expect(document.documentElement.style.scrollPaddingBottom).toBe("12px");
+    });
+
+    it("wächst der Fuß über ein Feld mit Fokus, rollt das Feld wieder frei — sonst nicht", async () => {
+      const gerollt = jest.fn();
+      Element.prototype.scrollIntoView = gerollt;
+      await zeigeSeite();
+      const feld = eingabe(ERKLAERUNG_FELD);
+      act(() => feld.focus());
+      jest.spyOn(fuss(), "getBoundingClientRect").mockReturnValue({ top: 600 } as DOMRect);
+      const lage = jest.spyOn(feld, "getBoundingClientRect").mockReturnValue({ bottom: 560 } as DOMRect);
+      act(() => beobachter.forEach((b) => b()));
+      expect(gerollt).not.toHaveBeenCalled();
+      lage.mockReturnValue({ bottom: 640 } as DOMRect);
+      act(() => beobachter.forEach((b) => b()));
+      expect(gerollt).toHaveBeenCalledTimes(1);
+      expect(gerollt.mock.contexts[0]).toBe(feld);
+      expect(gerollt).toHaveBeenCalledWith({ block: "nearest" });
+    });
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe findet nichts: leer, ausgefüllt mit Hinweis am Feld, Fehler mit fehlender Voraussetzung, eingereicht", async () => {
+    // axe arbeitet mit Timern — unter der falschen Uhr kaeme es nie zurueck. Die
+    // Zustaende entstehen ohne Entprellung (Vorbelegung, Einreichen).
+    jest.useRealTimers();
+    await zeigeSeite();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+    cleanup();
+
+    geladen = daten({
+      applicationData: {
+        prerequisites: { ...VOLLSTAENDIG, workloadPercent: 70 },
+        employeeStatement: "Ich freue mich auf die Aufgabe.",
+      },
+    });
+    sonderfall = (a) =>
+      a.method === "POST"
+        ? { status: 400, body: { error: "Es fehlen noch 1 Voraussetzung(en).", missingCriteria: ["workloadPercent"] } }
+        : undefined;
+    await zeigeSeite();
+    expect(screen.getByText(HINWEIS_75)).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+
+    await klick(einreichen());
+    expect(screen.getByText("Beim Einreichen als nicht erfüllt gemeldet.")).toBeTruthy();
+    expect(screen.getByText("Es fehlen noch 1 Voraussetzung(en).")).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+
+    sonderfall = null;
+    await klick(einreichen());
+    expect(screen.getByText("Antrag erfolgreich eingereicht")).toBeTruthy();
+    expect(await axeVerstoesse(document.body)).toEqual([]);
+  }, 30_000);
 });

@@ -40,7 +40,8 @@
  *     `notFound`, Fehler des Laders, Bremse mit Sperrseite (30 je 60 s und IP).
  *  2. Kopf und Stammdaten: Ueberschrift, Pruefcode CRD-XXXX-YYYY, Vorgang,
  *     Lehrkraft, Mandant, Schulleitung.
- *  3. Workflow-Status: aus den Feldern abgeleitet (Strukturpruefung des Steppers).
+ *  3. Workflow-Status: aus den Feldern abgeleitet (Strukturpruefung; bis U5d.4
+ *     ein Stepper, seit U5d.4 der Stand in Worten — Entscheidung F12).
  *  4. Beurteilung: Vorbereitung, Bewertungen (Snapshot, Reihenfolge, gewichtete
  *     Schnitte, Skala), Gesamturteil, Gespraeche, Bekanntgabe und
  *     Gegenaeusserung, Rechtsgrundlagen je Bereich.
@@ -49,16 +50,28 @@
  *  7. Lader (echt, Prisma nachgebaut): die Abfragen der Seite samt Argumenten
  *     und Reihenfolge, Protokoll jedes Aufrufs (gesehen / nicht gefunden, mit
  *     IP), Filter des Audit-Trails je Beurteilung, Datenzuschnitt der Antwort.
+ *  8. Bausteine und Barrierefreiheit (U5d.4, nach dem Umbau ergaenzt):
+ *     Ueberschriften, Bereiche, Noten und Rechtsgrundlagen ohne Tooltip und
+ *     ohne Ampel, Fussvermerk ausserhalb von `main`, die Zustaende des Segments
+ *     (Sperre, unbekannter Pruefcode, Fehler) im Rahmen, axe.
  */
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import VerifyAssessmentPage, {
   dynamic,
   metadata,
   revalidate,
 } from "@/app/verify/civil-service-assessment/[verifyToken]/page";
+import PruefseiteFehler from "@/app/verify/civil-service-assessment/[verifyToken]/error";
+import PruefseiteLayout, {
+  dynamic as layoutDynamic,
+} from "@/app/verify/civil-service-assessment/[verifyToken]/layout";
+import PruefseiteNichtGefunden from "@/app/verify/civil-service-assessment/[verifyToken]/not-found";
+import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
+import KontaktLayout from "@/components/oeffentlich/kontakt-layout";
 import { LEGAL_REFERENCES } from "@/lib/legal-references";
 import { LINK_TEXTE } from "@/lib/oeffentliche-links";
 import type { VerifyAssessmentData } from "@/lib/verify-assessment";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -73,16 +86,24 @@ jest.mock("@/lib/verify-assessment", () => ({
   loadVerifyAssessment: (token: string, ip: string) => lader(token, ip),
 }));
 
-// Kopfzeilen der Anfrage (Kleinbuchstaben wie bei `Headers`).
+// Kopfzeilen der Anfrage (Kleinbuchstaben wie bei `Headers`). `headers()`
+// liefert wie im Betrieb den versiegelten `HeadersAdapter` von Next.js — ein
+// blosses Objekt mit `get` verdeckte bis 12/2026, dass die IP-Ermittlung an
+// genau diesem Adapter scheiterte und die Seite bei jedem Aufruf abbrach.
 let kopf: Record<string, string> = {};
 jest.mock("next/headers", () => ({
-  headers: async () => ({ get: (name: string) => kopf[name.toLowerCase()] ?? null }),
+  headers: async () => {
+    const { HeadersAdapter } = jest.requireActual("next/dist/server/web/spec-extension/adapters/headers");
+    return HeadersAdapter.seal(new HeadersAdapter({ ...kopf }));
+  },
 }));
 
 const nichtGefunden = jest.fn(() => {
   throw new Error("NEXT_NOT_FOUND");
 });
-jest.mock("next/navigation", () => ({ notFound: () => nichtGefunden() }));
+// `useRouter` braucht nur die Fehlerseite des Segments (`error.tsx`, seit U5d.4).
+const routerNachbau = { refresh: jest.fn() };
+jest.mock("next/navigation", () => ({ notFound: () => nichtGefunden(), useRouter: () => routerNachbau }));
 jest.mock("next/image", () => ({ __esModule: true, default: () => null }));
 
 // =============================================
@@ -564,6 +585,18 @@ describe("Kopf und Stammdaten", () => {
 
 describe("Workflow-Status", () => {
   const RATINGS_ALLE = { k1: 4, k2: 3, k3: 5, k4: 2 };
+  /** Die neun Schritte in Worten; die Zahl erledigter Schritte ist der Index des aktuellen. */
+  const STAND = [
+    "Angefordert",
+    "Vorbereitet",
+    "Beobachtet",
+    "Bewertet",
+    "Gespräch",
+    "Eingereicht",
+    "Bekanntgegeben",
+    "Quittiert",
+    "Abgeschlossen",
+  ];
 
   it.each<[string, number, Beurteilung]>([
     ["angefordert", 0, leer()],
@@ -587,25 +620,12 @@ describe("Workflow-Status", () => {
     ["eingereicht", 5, leer({ submittedAt: "2026-04-20T22:30:00.000Z" })],
     ["bekanntgegeben", 6, leer({ releasedToEmployeeAt: "2026-04-22T08:00:00.000Z" })],
     ["quittiert", 7, leer({ acknowledgedByEmployeeAt: "2026-04-24T10:00:00.000Z" })],
-    // Archiviert ist der letzte Schritt „aktuell“, nicht erledigt — er bekommt nie einen Haken.
-    ["in der Personalakte (letzter Schritt bleibt ohne Haken, Bestand)", 8, voll()],
-  ])("%s: %i Schritte erledigt (Strukturprüfung des Steppers)", async (_name, erledigt, a) => {
+    // Archiviert ist der letzte Schritt „aktuell“, nicht erledigt (im Stepper ohne Haken).
+    ["in der Personalakte (letzter Schritt ist der aktuelle, Bestand)", 8, voll()],
+  ])("%s: %i Schritte erledigt (Strukturprüfung: Stand in Worten, F12)", async (_name, erledigt, a) => {
     await zeige(daten(a));
     expect(screen.getByText("Workflow-Status")).toBeTruthy();
-    const liste = screen.getByRole("list", { name: "Workflow-Status" });
-    const schritte = within(liste).getAllByRole("listitem");
-    expect(schritte.map((s) => norm(s.textContent).replace(/^(✓|\d)/, ""))).toEqual([
-      "Anf.",
-      "Vorb.",
-      "Beob.",
-      "Bew.",
-      "Gespr.",
-      "Eing.",
-      "Bek.",
-      "Quitt.",
-      "Abg.",
-    ]);
-    expect(within(liste).queryAllByText("✓")).toHaveLength(erledigt);
+    expect(wertZu("Workflow-Status")).toBe(`${STAND[erledigt]} (Schritt ${erledigt + 1} von 9)`);
   });
 });
 
@@ -896,9 +916,7 @@ describe("Referenz", () => {
   it("auch die Referenz zeigt den Workflow-Status der Beurteilung (Strukturprüfung, Bestand)", async () => {
     // Die Schritte Vorb./Beob./Bew./Gespr. gibt es fuer eine Referenz nicht; eingereicht zaehlt trotzdem 5.
     await zeige(daten(REFERENZ));
-    const liste = screen.getByRole("list", { name: "Workflow-Status" });
-    expect(within(liste).getAllByRole("listitem")).toHaveLength(9);
-    expect(within(liste).queryAllByText("✓")).toHaveLength(5);
+    expect(wertZu("Workflow-Status")).toBe("Eingereicht (Schritt 6 von 9)");
   });
 
   it("die Angabe „welcher Bereich?“ zur Mitarbeit in der Gemeinde erscheint nicht (Bestand)", async () => {
@@ -1305,4 +1323,306 @@ describe("Lader: Abfragen und Protokoll (echter Lader, Prisma nachgebaut)", () =
       16, 64,
     ]);
   });
+});
+
+// =============================================
+// 8. Bausteine und Barrierefreiheit (U5d.4)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.4)", () => {
+  const KONTAKT = "personal@beispiel.invalid";
+
+  const REFERENZ_DATEN = () =>
+    daten(
+      leer({
+        assessmentType: "REFERENZ",
+        assessmentNumber: 2,
+        templateSnapshot: null,
+        referenceData: { belastbarkeit: "Ja", klassenleitung: "Nein", andachtsbesuch: "Teilweise" },
+        gemeindeReferenz: "Aktiv in der Jugendarbeit der Gemeinde Beispielstadt.",
+      }),
+    );
+
+  /** 30 Aufrufe von einer IP, der 31. zeichnet die Sperrseite. */
+  async function zeigeSperrseite() {
+    kopf = { "x-forwarded-for": neueIp() };
+    lader.mockResolvedValue(daten());
+    for (let i = 0; i < 30; i++) await seite();
+    const ergebnis = await seite();
+    await act(async () => {
+      render(ergebnis);
+    });
+  }
+
+  async function zeigeNichtGefunden() {
+    await act(async () => {
+      render(
+        <KontaktAnbieter kontakt={KONTAKT}>
+          <PruefseiteNichtGefunden />
+        </KontaktAnbieter>,
+      );
+    });
+  }
+
+  async function zeigeFehler(reset: () => void = jest.fn()) {
+    await act(async () => {
+      render(
+        <KontaktAnbieter kontakt={KONTAKT}>
+          <PruefseiteFehler error={new Error("Datenbank nicht erreichbar")} reset={reset} />
+        </KontaktAnbieter>,
+      );
+    });
+  }
+
+  /** Ebenen aller Ueberschriften in Dokumentfolge. */
+  const ebenen = () => Array.from(document.body.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=heading]")).map(ebene);
+
+  /** Genau eine h1, sie steht vorn, und keine Ebene wird uebersprungen. */
+  function pruefeUeberschriften() {
+    const folge = ebenen();
+    expect(folge.filter((e) => e === 1)).toHaveLength(1);
+    expect(folge[0]).toBe(1);
+    for (let i = 1; i < folge.length; i++) expect(folge[i]).toBeLessThanOrEqual(folge[i - 1] + 1);
+  }
+
+  /** Zustands- und CI-Farben, die eine Note, ein Urteil oder eine Antwort nicht tragen (F9, E1). */
+  const ZUSTANDSFARBE = /\b(bg|text|border|ring)-(credo-(gruen|rot|gelb|blau)|ok|critical|wait|info)(-soft)?\b/;
+
+  it("je Ansicht genau eine h1 vorn, die Ebenen ohne Sprung (h1 → h2 Abschnitt → h3 Kategorie)", async () => {
+    await zeige();
+    pruefeUeberschriften();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Verifikation Dienstliche Beurteilung");
+    expect(screen.getByRole("heading", { level: 3, name: "Unterricht oder Ausbildung" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 3, name: "Zusammenarbeit" })).toBeTruthy();
+    cleanup();
+    for (const zeigen of [
+      () => zeige(REFERENZ_DATEN()),
+      () => zeige(daten(leer())),
+      zeigeSperrseite,
+      zeigeNichtGefunden,
+      () => zeigeFehler(),
+    ]) {
+      await zeigen();
+      pruefeUeberschriften();
+      cleanup();
+    }
+  });
+
+  it("Kopf im Rahmen (Titel und Einrichtung, keine h1), Abschnitte als benannte Bereiche, Fußvermerk außerhalb von main", async () => {
+    await zeige();
+    const kopfBereich = screen.getByRole("banner");
+    expect(norm(kopfBereich.textContent)).toContain("Verifikation");
+    expect(norm(kopfBereich.textContent)).toContain("Gesamtschule Testhausen");
+    expect(within(kopfBereich).queryByRole("heading")).toBeNull();
+    for (const titel of [
+      "Stammdaten",
+      "Vorbereitung",
+      "Bewertungen",
+      "Gesamturteil",
+      "Gespräche",
+      "Bekanntgabe & Gegenäußerung",
+      "Audit-Trail",
+      "Schlüsseldaten",
+    ]) {
+      expect(screen.getByRole("region", { name: titel })).toBeTruthy();
+    }
+    const fuss = screen.getByRole("contentinfo");
+    expect(norm(fuss.textContent)).toContain("Verifiziert durch das CREDO HR-Portal");
+    expect(norm(screen.getByRole("main").textContent)).not.toContain("Verifiziert durch das CREDO HR-Portal");
+    // Pruefcode und Stand stehen im Inhalt, nicht im Kopf.
+    expect(wertZu("Verifikations-Code", screen.getByRole("main"))).toBe(PRUEFCODE);
+    expect(norm(kopfBereich.textContent)).not.toContain(PRUEFCODE);
+  });
+
+  it("Noten neutral (F9): Zahl und Wort sichtbar, für Screenreader „Note“; ohne Note „nicht bewertet“", async () => {
+    await zeige();
+    // Derselbe Baustein wie auf der Kenntnisnahme (`NoteMarke`): „Note 4: …“.
+    const note = (el: Element) => lesbar(el).replace(/ :/g, ":");
+    expect(note(noteVon("Unterrichtsvorbereitung", "Planung und Struktur").zeile)).toContain(
+      "Note 4: Übertrifft die Anforderungen",
+    );
+    expect(note(noteVon("Teamfähigkeit", "Im Kollegium und mit Eltern").zeile)).toContain(
+      "Note 5: Übertrifft die Anforderungen in besonderem Maße",
+    );
+    const ohne = noteVon("Kritikfähigkeit").zeile;
+    expect(lesbar(ohne)).toContain("nicht bewertet");
+    // Der Strich ist Zierde, gehoert wird „nicht bewertet“.
+    expect(einzig("—", ohne).getAttribute("aria-hidden")).toBe("true");
+    // Schulnoten ebenso mit Wort.
+    cleanup();
+    await zeige(daten(voll({ templateSnapshot: snapshot({ scaleType: "SCHULNOTEN_1_6" }), ratingsData: { k1: 2 } })));
+    expect(note(noteVon("Unterrichtsvorbereitung", "Planung und Struktur").zeile)).toContain("Note 2: Gut");
+  });
+
+  it("keine Ampel und kein Tooltip: Noten, Urteil, Prüfpunkte und Rechtsgrundlagen ohne Zustandsfarbe, ohne title", async () => {
+    for (const d of [daten(), daten(voll({ meetsRequirementsManual: false })), REFERENZ_DATEN()]) {
+      await zeige(d);
+      const inhalt = screen.getByRole("main");
+      const farbig = Array.from(inhalt.querySelectorAll("[class]")).filter((el) =>
+        ZUSTANDSFARBE.test(el.getAttribute("class") ?? ""),
+      );
+      expect(farbig).toEqual([]);
+      expect(inhalt.querySelectorAll("[title]")).toHaveLength(0);
+      expect(inhalt.querySelectorAll("[data-ton]")).toHaveLength(0);
+      // Kein Haken- oder Kreuzzeichen als Bedeutungstraeger.
+      expect(norm(inhalt.textContent)).not.toMatch(/[✓✗✕]/);
+      cleanup();
+    }
+  });
+
+  it("Rechtsgrundlagen mit Kurzform und voller Bezeichnung sichtbar im Text", async () => {
+    await zeige();
+    const je: [string, string[]][] = [
+      ["Vorbereitung", ["BRL_4_10", "BRL_8_3"]],
+      ["Gesamturteil", ["BRL_7_5"]],
+      ["Gespräche", ["BRL_9_1", "BRL_10_1"]],
+      ["Bekanntgabe & Gegenäußerung", ["LBG_92_1", "LBG_92_1_S6"]],
+      ["Audit-Trail", ["BRL_14"]],
+    ];
+    for (const [titel, schluessel] of je) {
+      const t = norm(bereich(titel).textContent);
+      for (const k of schluessel) {
+        expect(t).toContain(LEGAL_REFERENCES[k].shortLabel);
+        expect(t).toContain(LEGAL_REFERENCES[k].title);
+      }
+    }
+  });
+
+  it("Schnitte sichtbar wie bisher („Ø 3.67“), gehört als „Schnitt“", async () => {
+    await zeige();
+    const kategorie = blockVon("Unterricht oder Ausbildung", KATEGORIEN);
+    expect(norm(kategorie.textContent)).toMatch(/Ø\s*Schnitt\s*3\.67/);
+    const zeichen = elementeMitText("Ø", kategorie);
+    expect(zeichen).toHaveLength(1);
+    expect(zeichen[0].getAttribute("aria-hidden")).toBe("true");
+    expect(lesbar(kategorie)).toMatch(/bewertet 2 \/ 2/);
+    expect(lesbar(bereich("Gesamturteil"))).toMatch(/Schnitt 3\.94/);
+  });
+
+  it("nichts wird abgeschnitten, und lange Texte brechen um statt zu verschwinden", async () => {
+    const lang = "Unterrichtsvorbereitung mit einer sehr langen Beschreibung ".repeat(4).trim();
+    await zeige(
+      daten(
+        voll({
+          templateSnapshot: snapshot({
+            categories: [
+              {
+                id: "kat-a",
+                name: "Unterricht oder Ausbildung",
+                orderIndex: 0,
+                criteria: [{ id: "k1", name: "Unterrichtsvorbereitung", orderIndex: 0, weight: 1, description: lang }],
+              },
+            ],
+          }),
+        }),
+      ),
+    );
+    expect(document.body.querySelectorAll(".truncate")).toHaveLength(0);
+    expect(screen.getByText(lang)).toBeTruthy();
+  });
+
+  it("Datum und Uhrzeit nur in deutscher Schreibweise — nie ISO", async () => {
+    for (const d of [daten(), REFERENZ_DATEN()]) {
+      await zeige(d);
+      expect(koerper()).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      expect(koerper()).not.toMatch(/T\d{2}:\d{2}/);
+      cleanup();
+    }
+    await zeige();
+    expect(wertZu("Termin", bereich("Vorbereitung"))).toBe("17.03.2026, 09:15");
+    expect(wertZu("Eingereicht am", bereich("Schlüsseldaten"))).toBe("21.04.2026");
+  });
+
+  it("Referenz ohne beantwortete Prüfpunkte und ohne Gemeinde-Referenz: benannter Bereich ohne neuen Satz (Wortlaut unverändert)", async () => {
+    // Bestand: Die Gruppe steht leer da. Einen Leertext gab es vorher nicht; er
+    // waere neuer Wortlaut und gehoert nicht in U5d.4.
+    await zeige(daten({ ...REFERENZ_DATEN().assessment, referenceData: {}, gemeindeReferenz: null }));
+    const leerer = screen.getByRole("region", { name: "Prüfpunkte" });
+    expect(norm(leerer.textContent)).toBe("Prüfpunkte");
+    cleanup();
+    await zeige(REFERENZ_DATEN());
+    const gefuellt = screen.getByRole("region", { name: "Prüfpunkte" });
+    expect(within(gefuellt).getAllByText(/^(Ja|Nein|Teilweise)$/)).toHaveLength(3);
+  });
+
+  it("Sperrseite im Rahmen (F13): Titel aus dem Katalog, der eigene Satz, kein Knopf, keine Daten", async () => {
+    await zeigeSperrseite();
+    const zustand = document.querySelector("[data-link-zustand]");
+    expect(zustand?.getAttribute("data-link-zustand")).toBe("ZU_VIELE");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.ZU_VIELE.titel);
+    expect(norm(screen.getByRole("banner").textContent)).toContain("Verifikation");
+    // Ohne Weg zum erneuten Laden kein Knopf (die Seite ist eine Server-Komponente).
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(koerper()).not.toContain(LINK_TEXTE.ZU_VIELE.satz);
+  });
+
+  it("unbekannter Prüfcode (F13): eigene Seite im Rahmen mit Antwortadresse statt der allgemeinen 404", async () => {
+    await zeigeNichtGefunden();
+    expect(document.querySelector("[data-link-zustand]")?.getAttribute("data-link-zustand")).toBe("UNBEKANNT");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.UNBEKANNT.titel);
+    expect(
+      screen.getByText(
+        "Bitte scannen Sie den QR-Code im Beurteilungs-PDF erneut oder öffnen Sie den vollständigen Link. Hilft das nicht, wenden Sie sich an die Personalabteilung.",
+      ),
+    ).toBeTruthy();
+    // Der Satz des Katalogs spricht von einer E-Mail — hier kommt der Link aus dem PDF.
+    expect(koerper()).not.toContain("E-Mail");
+    expect(screen.getByRole("link", { name: KONTAKT }).getAttribute("href")).toBe(`mailto:${KONTAKT}`);
+    expect(koerper()).not.toContain("Zur Startseite");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("Fehler beim Laden (F13): „Seite nicht erreichbar“; „Erneut versuchen“ holt neu und setzt zurück", async () => {
+    const reset = jest.fn();
+    routerNachbau.refresh.mockClear();
+    await zeigeFehler(reset);
+    expect(document.querySelector("[data-link-zustand]")?.getAttribute("data-link-zustand")).toBe("NETZ");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(LINK_TEXTE.NETZ.titel);
+    expect(screen.getByText(LINK_TEXTE.NETZ.satz)).toBeTruthy();
+    expect(screen.getByRole("link", { name: KONTAKT })).toBeTruthy();
+    // Kein roher Fehlertext auf der Seite.
+    expect(koerper()).not.toContain("Datenbank nicht erreichbar");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Erneut versuchen" }));
+    });
+    expect(routerNachbau.refresh).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+
+  it("das Segment liest die Antwortadresse wie die anderen Link-Seiten (Layout)", () => {
+    expect(PruefseiteLayout).toBe(KontaktLayout);
+    expect(layoutDynamic).toBe("force-dynamic");
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Beurteilung vollständig, leer, Schulnoten mit eigenen Wörtern, ohne Prüfcode", async () => {
+    for (const d of [
+      daten(),
+      daten(leer()),
+      daten(voll({ templateSnapshot: snapshot({ scaleType: "SCHULNOTEN_1_6", scaleLabels: { "2": "Gut" } }), ratingsData: { k1: 2 } })),
+      daten(voll({ verifyToken: null, rebuttalAt: null }), { auditLog: [] }),
+    ]) {
+      await zeige(d);
+      expect(await axeVerstoesse(document.body)).toEqual([]);
+      cleanup();
+    }
+  }, 30_000);
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Referenz mit und ohne Prüfpunkte", async () => {
+    for (const d of [REFERENZ_DATEN(), daten({ ...REFERENZ_DATEN().assessment, referenceData: {}, gemeindeReferenz: null })]) {
+      await zeige(d);
+      expect(await axeVerstoesse(document.body)).toEqual([]);
+      cleanup();
+    }
+  }, 30_000);
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Sperrseite, unbekannter Prüfcode, Fehler beim Laden", async () => {
+    for (const zeigen of [zeigeSperrseite, zeigeNichtGefunden, () => zeigeFehler()]) {
+      await zeigen();
+      expect(await axeVerstoesse(document.body)).toEqual([]);
+      cleanup();
+    }
+  }, 30_000);
 });

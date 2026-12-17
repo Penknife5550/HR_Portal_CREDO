@@ -18,14 +18,24 @@
  *   - Die Liste bleibt im DOM, auch zugeklappt (`hidden`) — so behalten die
  *     Knoepfe ihren Namen und ihr `title` „Schritt N: Titel".
  *   - Ob ein Sprung erst fragen muss, entscheidet die Seite (`onSprung`).
+ *   - Nach einem Sprung liegt der Fokus auf „Alle Schritte“ — der gewaehlte
+ *     Knopf verschwindet mit der Liste, sonst fiele der Fokus auf die Seite
+ *     (U5d.4; fragt die Seite erst nach, kehrt ihr Dialog dorthin zurueck).
+ *   - `freieWahl` (U5d.4, Beurteilung der Verbeamtung — dort waren die
+ *     Schritte vorher Reiter): jeder Schritt ist anspringbar, auch ein noch
+ *     nicht besuchter; das Wort je Zeile kommt dann aus `erledigt` des
+ *     Schritts („erledigt“/„offen“), nicht aus dem weitesten Besuch — sonst
+ *     hiesse nach einem Sprung nach vorn alles davor „erledigt“.
  *   - Farben nur aus Tokens.
  */
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface FortschrittSchritt {
   titel: string;
+  /** Nur mit `freieWahl`: der Schritt ist inhaltlich fertig. */
+  erledigt?: boolean;
 }
 
 export interface FortschrittProps {
@@ -38,6 +48,8 @@ export interface FortschrittProps {
   onSprung?: (index: number) => void;
   /** Waehrend einer laufenden Aktion: nichts anspringbar. */
   gesperrt?: boolean;
+  /** Jeder Schritt anspringbar; Wort je Zeile aus `erledigt` (siehe oben). */
+  freieWahl?: boolean;
 }
 
 /** „Schritt 3 von 10 · Bankverbindung" */
@@ -46,9 +58,17 @@ export function fortschrittText(aktuell: number, schritte: FortschrittSchritt[])
   return `Schritt ${aktuell + 1} von ${schritte.length}${titel ? ` · ${titel}` : ""}`;
 }
 
-export function Fortschritt({ schritte, aktuell, erreicht, onSprung, gesperrt = false }: FortschrittProps) {
+export function Fortschritt({
+  schritte,
+  aktuell,
+  erreicht,
+  onSprung,
+  gesperrt = false,
+  freieWahl = false,
+}: FortschrittProps) {
   const [offen, setOffen] = useState(false);
   const listeId = useId();
+  const umschalterRef = useRef<HTMLButtonElement>(null);
   const anteil = schritte.length ? Math.round(((aktuell + 1) / schritte.length) * 100) : 0;
 
   return (
@@ -57,6 +77,7 @@ export function Fortschritt({ schritte, aktuell, erreicht, onSprung, gesperrt = 
         <p className="text-sm font-medium text-ink wrap-break-word">{fortschrittText(aktuell, schritte)}</p>
         {onSprung && (
           <button
+            ref={umschalterRef}
             type="button"
             aria-expanded={offen}
             aria-controls={listeId}
@@ -75,14 +96,26 @@ export function Fortschritt({ schritte, aktuell, erreicht, onSprung, gesperrt = 
         <ol id={listeId} role="list" hidden={!offen} className="mt-3 rounded-xl bg-card ring-1 ring-hairline">
           {schritte.map((schritt, index) => {
             const istAktuell = index === aktuell;
-            const anspringbar = index <= erreicht && !istAktuell && !gesperrt;
-            const wort = istAktuell ? "aktuell" : index < erreicht ? "erledigt" : index === erreicht ? "begonnen" : "noch nicht erreicht";
+            const erreichbar = freieWahl || index <= erreicht;
+            const anspringbar = erreichbar && !istAktuell && !gesperrt;
+            const fertig = freieWahl ? Boolean(schritt.erledigt) : index < erreicht;
+            const wort = istAktuell
+              ? "aktuell"
+              : freieWahl
+                ? fertig
+                  ? "erledigt"
+                  : "offen"
+                : index < erreicht
+                  ? "erledigt"
+                  : index === erreicht
+                    ? "begonnen"
+                    : "noch nicht erreicht";
             return (
               <li key={index} className="border-b border-hairline last:border-b-0">
                 <button
                   type="button"
                   title={
-                    index <= erreicht
+                    erreichbar
                       ? `Schritt ${index + 1}: ${schritt.titel}`
                       : `Schritt ${index + 1}: ${schritt.titel} — noch nicht erreicht`
                   }
@@ -90,22 +123,23 @@ export function Fortschritt({ schritte, aktuell, erreicht, onSprung, gesperrt = 
                   disabled={!anspringbar && !istAktuell}
                   onClick={() => {
                     if (!anspringbar) return;
+                    umschalterRef.current?.focus();
                     setOffen(false);
                     onSprung(index);
                   }}
                   className={cn(
                     "flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm",
-                    istAktuell ? "font-semibold text-ink" : index <= erreicht ? "text-ink hover:bg-surface" : "text-ink-2",
+                    istAktuell ? "font-semibold text-ink" : erreichbar ? "text-ink hover:bg-surface" : "text-ink-2",
                   )}
                 >
                   <span
                     aria-hidden="true"
                     className={cn(
                       "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs",
-                      index < erreicht && !istAktuell ? "bg-ok-soft text-ok" : istAktuell ? "bg-action text-action-foreground" : "bg-neutral-soft text-ink-2",
+                      fertig && !istAktuell ? "bg-ok-soft text-ok" : istAktuell ? "bg-action text-action-foreground" : "bg-neutral-soft text-ink-2",
                     )}
                   >
-                    {index < erreicht && !istAktuell ? <Check className="h-3.5 w-3.5" /> : index + 1}
+                    {fertig && !istAktuell ? <Check className="h-3.5 w-3.5" /> : index + 1}
                   </span>
                   <span className="min-w-0 flex-1 wrap-break-word">{schritt.titel}</span>
                   <span className="shrink-0 text-xs text-ink-2">{wort}</span>

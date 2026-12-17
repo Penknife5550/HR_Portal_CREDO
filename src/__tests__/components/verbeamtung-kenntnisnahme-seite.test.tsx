@@ -34,17 +34,22 @@
  *     Erfolgs liest die Seite nicht.
  *  5. Fehler beim Quittieren: Text des Servers bzw. feste Saetze, die Seite
  *     bleibt im Formular; der Fehler bleibt bis zum naechsten Absenden.
- *  6. Struktur (darf beim Umbau nachziehen): Workflow-Status als Liste.
+ *  6. Struktur (darf beim Umbau nachziehen): Workflow-Status als Liste —
+ *     seit U5d.4 der Stand in Worten (F12, `beurteilungStandText`).
+ *  7. Bausteine und Barrierefreiheit (U5d.4).
  *
  * Fokus: Die Seite setzt heute nirgends den Fokus (weder nach einem Fehler
  * noch nach dem Quittieren) — deshalb prueft der Test keinen.
  */
+import "@testing-library/jest-dom";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import CivilServiceAcknowledgementPage, {
   type AcknowledgementData,
   type AckTemplateSnapshot,
 } from "@/app/civil-service-acknowledgement/[token]/page";
 import { LINK_TEXTE, linkGrund, type LinkGrund } from "@/lib/oeffentliche-links";
+import { BUTTON_FARBEN } from "@/components/ui/button";
+import { axeVerstoesse } from "../hilfen/axe";
 
 // React 19 verlangt diese Marke, bevor act() Zustandsaenderungen einsammeln darf.
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -948,6 +953,8 @@ describe("Fehler beim Quittieren", () => {
   });
 
   it("ein Fehler bleibt stehen, auch nach Minuten und beim Tippen, und geht erst mit dem nächsten Absenden", async () => {
+    // Die falsche Uhr VOR dem Zeichnen — ein Zeitgeber der Seite liefe sonst auf der echten.
+    jest.useFakeTimers();
     let einmal = true;
     const antwort = haengend(OK_POST);
     sonderfall = (a) => {
@@ -961,7 +968,6 @@ describe("Fehler beim Quittieren", () => {
     await zeigeSeite();
     await quittieren();
     expect(screen.getByText("Fehler beim Bestätigen")).toBeTruthy();
-    jest.useFakeTimers();
     await act(async () => {
       jest.advanceTimersByTime(5 * 60_000);
     });
@@ -988,22 +994,273 @@ describe("Fehler beim Quittieren", () => {
 // =============================================
 
 describe("Struktur (darf beim Umbau nachziehen)", () => {
-  /** Inhalt der Schritte des Workflow-Status, je Schritt ein Eintrag. */
-  const schritte = () =>
-    within(screen.getByRole("list", { name: "Workflow-Status" }))
-      .getAllByRole("listitem")
-      .map((li) => (li.textContent ?? "").replace(/\s+/g, " ").trim());
+  // Vor U5d.4 zeigte ein Stepper die neun Schritte als Liste „Workflow-Status“
+  // (aktueller Schritt nur ueber Farbe und Abkuerzung). Seit U5d.4 (F12) nennt
+  // ein Satz den Stand in Worten — derselbe Schritt wie vorher der aktuelle.
 
-  it("Workflow-Status: bekanntgegeben, nach dem Quittieren quittiert", async () => {
+  it("Stand: bekanntgegeben, nach dem Quittieren quittiert", async () => {
     await zeigeSeite();
-    expect(schritte()).toEqual(["✓Anf.", "✓Vorb.", "✓Beob.", "✓Bew.", "✓Gespr.", "✓Eing.", "7Bek.", "8Quitt.", "9Abg."]);
+    expect(seitenText()).toContain("Stand: Bekanntgegeben (Schritt 7 von 9)");
+    expect(screen.queryByRole("list", { name: "Workflow-Status" })).toBeNull();
     await quittieren();
-    expect(schritte()).toEqual(["✓Anf.", "✓Vorb.", "✓Beob.", "✓Bew.", "✓Gespr.", "✓Eing.", "✓Bek.", "8Quitt.", "9Abg."]);
+    expect(seitenText()).toContain("Stand: Quittiert (Schritt 8 von 9)");
   });
 
-  it("Workflow-Status einer archivierten Beurteilung: abgeschlossen", async () => {
+  it("Stand einer archivierten Beurteilung: abgeschlossen", async () => {
     geladen = daten({ acknowledgedByEmployeeAt: "2026-11-28T10:00:00.000Z", archivedAt: "2026-11-30T10:00:00.000Z" });
     await zeigeSeite();
-    expect(schritte()).toEqual(["✓Anf.", "✓Vorb.", "✓Beob.", "✓Bew.", "✓Gespr.", "✓Eing.", "✓Bek.", "✓Quitt.", "9Abg."]);
+    expect(seitenText()).toContain("Stand: Abgeschlossen (Schritt 9 von 9)");
   });
+});
+
+// =============================================
+// 7. Bausteine und Barrierefreiheit (U5d.4)
+// =============================================
+
+describe("Bausteine und Barrierefreiheit (U5d.4)", () => {
+  /** Ebenen aller Ueberschriften in der Reihenfolge der Seite. */
+  const ebenen = () => screen.getAllByRole("heading").map((h) => Number(h.tagName.slice(1)));
+
+  /** Beginnt mit h1 und springt nie mehr als eine Ebene tiefer. */
+  const ohneSprung = (liste: number[]) =>
+    liste[0] === 1 && liste.every((ebene, i) => i === 0 || ebene <= liste[i - 1] + 1);
+
+  const SPERRGRUND = "Noch offen: Bestätigung der Kenntnisnahme";
+
+  it("genau eine h1 je Ansicht: Arbeitsansicht, Fehler des Links, Fertig", async () => {
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(h1()).toBe("Bekanntgabe Ihrer dienstlichen Beurteilung");
+    cleanup();
+    sonderfall = (a) => (a.method === "GET" ? { status: 410, body: { error: "abgelaufen" } } : undefined);
+    await zeigeSeite();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    cleanup();
+    sonderfall = null;
+    await zeigeSeite();
+    await quittieren();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(h1()).toBe("Bekanntgabe quittiert");
+  });
+
+  it("Ebenen ohne Sprung: Abschnitte als h2, Kategorien als h3 — auch mit Fehler und bei der Referenz", async () => {
+    await zeigeSeite();
+    expect(ohneSprung(ebenen())).toBe(true);
+    // „Rechtsgrundlage“ ist die Ueberschrift der LegalBox (seit U5d.4 ein `Hinweis`, vorher nur ein Label)
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "Rechtsgrundlage",
+      "Eckdaten",
+      "Bewertungen",
+      "Gesamturteil",
+      "Beurteilungsgespräch",
+      "Bekanntgabe quittieren *",
+    ]);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Unterricht oder Ausbildung",
+      "Erziehung und Beratung",
+    ]);
+    sonderfall = (a) => (a.method === "POST" ? { status: 500, body: {} } : undefined);
+    await quittieren();
+    expect(ohneSprung(ebenen())).toBe(true);
+    cleanup();
+    geladen = daten({ assessmentType: "REFERENZ", templateSnapshot: null, gemeindeReferenz: "Mitarbeit in der Gemeinde." });
+    await zeigeSeite();
+    expect(ohneSprung(ebenen())).toBe(true);
+  });
+
+  it("Kopf des Rahmens: Einrichtung und der wievielte Besuch, ungekürzt", async () => {
+    await zeigeSeite();
+    const kopf = screen.getByRole("banner");
+    expect(within(kopf).getByText("Kenntnisnahme der Beurteilung")).toBeTruthy();
+    expect(within(kopf).getByText("Gesamtschule Testhausen · 2. Unterrichtsbesuch")).toBeTruthy();
+    // Nichts wird abgeschnitten (Kriterium, Beschreibung, Name, Einrichtung).
+    expect(document.querySelector(".truncate")).toBeNull();
+  });
+
+  it("Eckdaten, Gesamturteil und Gespräch als benannte Bereiche; Daten in deutscher Zeit", async () => {
+    await zeigeSeite();
+    for (const name of ["Eckdaten", "Gesamturteil", "Beurteilungsgespräch", "Bewertungen", "Unterricht oder Ausbildung"]) {
+      expect(screen.getByRole("region", { name })).toBeTruthy();
+    }
+    // 10:30 UTC ist 11:30 in Berlin (Winterzeit) — nicht die Zeit des Browsers.
+    expect(wertZu("Termin Unterrichtsbesuch")).toBe("03.11.2026, 11:30");
+    expect(wertZu("Eingereicht am")).toBe("20.11.2026, 13:00");
+    expect(wertZu("Datum")).toBe("10.11.2026, 14:00");
+  });
+
+  it("Noten neutral (F9): Zahl und Wort sichtbar und hörbar, ohne Tooltip und ohne Ampel", async () => {
+    await zeigeSeite();
+    const kategorie = screen.getByRole("region", { name: "Unterricht oder Ausbildung" });
+    const text = (kategorie.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).toContain("Unterrichtsplanung");
+    expect(text).toContain("Note 4: Übertrifft die Anforderungen");
+    expect(text).toContain("Note 3: Entspricht den Anforderungen");
+    // Sichtbar: das Wort steht als Text da, nicht nur im title.
+    expect(within(kategorie).getByText("Übertrifft die Anforderungen")).toBeTruthy();
+    expect(document.querySelector("main [title]")).toBeNull();
+    // Rechtsbezug der Kategorie als Beschreibung der Gruppe.
+    expect(within(kategorie).getByText("BRL Nr. 6.1 Merkmal 1")).toBeTruthy();
+    // Ohne Note: Strich, fuer Screenreader „nicht bewertet“ (wie auf der Pruefseite, `NoteMarke`).
+    const ohne = screen.getByRole("region", { name: "Erziehung und Beratung" });
+    expect(ohne.textContent).toMatch(/—\s*nicht bewertet/);
+    expect(within(ohne).getByText("—").getAttribute("aria-hidden")).toBe("true");
+    // Keine Ampel- und Linienfarben an Noten und Urteil (E1) — auch keine Zustandstoene
+    // (`ok`, `critical`, `wait`, `info`). Nur die Bereiche der Noten und des Urteils:
+    // Der Pflichtstern beim Quittieren traegt `text-critical`.
+    expect(document.querySelector('main [class*="credo-gruen"], main [class*="credo-rot"], main [class*="credo-gelb"], main [class*="orange"]')).toBeNull();
+    for (const name of ["Bewertungen", "Gesamturteil"]) {
+      const bereich = screen.getByRole("region", { name });
+      const farbig = Array.from(bereich.querySelectorAll("[class]")).filter((el) =>
+        /(^|\s)(bg|text|ring|border)-(ok|critical|wait|info)(-soft)?(\s|$)/.test(el.getAttribute("class") ?? ""),
+      );
+      expect(farbig).toEqual([]);
+    }
+    // Skala hoerbar benannt.
+    expect(seitenText()).toContain("Skala: BRL 1–5");
+  });
+
+  it("Gesamturteil neutral als Text (E1), ohne Haken- oder Kreuzzeichen", async () => {
+    await zeigeSeite();
+    expect(wertZu("Erfüllt die Anforderungen?")).toBe("Ja, erfüllt");
+    cleanup();
+    geladen = daten({ meetsRequirementsManual: false });
+    await zeigeSeite();
+    expect(wertZu("Erfüllt die Anforderungen?")).toBe("Nein, erfüllt nicht");
+  });
+
+  it("Gegenäußerung: Beschriftung verknüpft, Belehrung und Zähler beschreiben das Feld, keine Grenze im Feld", async () => {
+    await zeigeSeite();
+    const feld = screen.getByRole("textbox", { name: "Ihre Gegenäußerung (optional)" });
+    expect(feld).toBe(gegenaeusserung());
+    expect(feld).toHaveAccessibleDescription(
+      "Sie können hier eine schriftliche Stellungnahme zur Beurteilung abgeben. Diese wird der Beurteilung dauerhaft als Gegenäußerung beigefügt (§ 92 Abs. 1 Satz 6 LBG NRW). 0 / 10.000 Zeichen",
+    );
+    expect(feld).not.toBeRequired();
+    expect(feld.getAttribute("maxlength")).toBeNull();
+  });
+
+  it("Quittierung: benannter Bereich, Ankreuzfeld mit hörbarem Zustand und als Pflicht", async () => {
+    await zeigeSeite();
+    const bereich = screen.getByRole("region", { name: "Bekanntgabe quittieren" });
+    const haken = within(bereich).getByRole("checkbox", { name: QUITTUNG });
+    expect(haken).toBeRequired();
+    expect(haken).not.toBeChecked();
+    await klick(haken);
+    expect(haken).toBeChecked();
+  });
+
+  it("Sperrgrund: sichtbar unter dem Knopf und als dessen Beschreibung; mit Haken weg", async () => {
+    await zeigeSeite();
+    const knopf = quittierenKnopf();
+    expect(knopf.getAttribute("aria-disabled")).toBe("true");
+    expect(knopf).toHaveAccessibleDescription(SPERRGRUND);
+    expect(screen.getByText(SPERRGRUND)).toBeVisible();
+    expect(knopf.className).toContain(BUTTON_FARBEN.primary.ruhe.split(" ")[0]);
+    await klick(kreuz());
+    expect(quittierenKnopf().getAttribute("aria-disabled")).toBeNull();
+    expect(quittierenKnopf()).not.toHaveAccessibleDescription();
+    expect(screen.queryByText(SPERRGRUND)).toBeNull();
+  });
+
+  it("Fehler (F8): angesagter Hinweis am Knopf, bleibt bei Zeitablauf und Eingaben, geht mit dem nächsten Absenden", async () => {
+    // Die falsche Uhr VOR dem Zeichnen — ein Zeitgeber der Seite liefe sonst auf der echten.
+    jest.useFakeTimers();
+    let einmal = true;
+    const antwort = haengend(OK_POST);
+    sonderfall = (a) => {
+      if (a.method !== "POST") return undefined;
+      if (einmal) {
+        einmal = false;
+        return { status: 500, body: { error: "Interner Fehler" } };
+      }
+      return antwort.versprechen;
+    };
+    await zeigeSeite();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await quittieren();
+    const alarm = screen.getByRole("alert");
+    expect(within(alarm).getByRole("heading", { name: "Das hat nicht geklappt" })).toBeTruthy();
+    expect(alarm.textContent).toContain("Interner Fehler");
+    // Am Knopf: nach der Quittierung, direkt vor dem Knopf — nicht ueber den Eckdaten.
+    const bereich = screen.getByRole("region", { name: "Bekanntgabe quittieren" });
+    expect(bereich.compareDocumentPosition(alarm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alarm.compareDocumentPosition(quittierenKnopf()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Eckdaten" }).compareDocumentPosition(alarm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await act(async () => {
+      jest.advanceTimersByTime(10 * 60_000);
+    });
+    jest.useRealTimers();
+    await tippe(gegenaeusserung(), "Noch ein Satz");
+    expect(screen.getByRole("alert").textContent).toContain("Interner Fehler");
+    await klick(quittierenKnopf());
+    expect(screen.queryByRole("alert")).toBeNull();
+    await antwort.freigeben();
+    expect(h1()).toBe("Bekanntgabe quittiert");
+  });
+
+  it("während des Speicherns: Knopf lädt (aria-busy), bleibt fokussierbar", async () => {
+    const antwort = haengend(OK_POST);
+    sonderfall = (a) => (a.method === "POST" ? antwort.versprechen : undefined);
+    await zeigeSeite();
+    await quittieren();
+    const knopf = screen.getByRole("button", { name: /^Wird gespeichert/ });
+    expect(knopf.getAttribute("aria-busy")).toBe("true");
+    expect((knopf as HTMLButtonElement).disabled).toBe(false);
+    await antwort.freigeben();
+  });
+
+  it("Fertig-Ansicht: Stand in Worten statt Stepper", async () => {
+    await zeigeSeite();
+    await quittieren();
+    expect(seitenText()).toContain("Stand: Quittiert (Schritt 8 von 9)");
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
+  it("axe: Arbeitsansicht (offen, mit Haken, Fehler, Speichern), Referenz, Fertig, Link-Fehler", async () => {
+    const antwort = haengend(OK_POST);
+    let einmal = true;
+    sonderfall = (a) => {
+      if (a.method !== "POST") return undefined;
+      if (einmal) {
+        einmal = false;
+        return { status: 400, body: { error: "Bitte bestaetigen Sie die Kenntnisnahme explizit." } };
+      }
+      return antwort.versprechen;
+    };
+    await zeigeSeite();
+    const { body } = document;
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await tippe(gegenaeusserung(), "Ich widerspreche Punkt 2.");
+    await quittieren();
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await klick(quittierenKnopf());
+    expect(screen.getByRole("button", { name: /^Wird gespeichert/ })).toBeTruthy();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    await antwort.freigeben();
+    expect(h1()).toBe("Bekanntgabe quittiert");
+    expect(await axeVerstoesse(body)).toEqual([]);
+    cleanup();
+    sonderfall = null;
+    geladen = daten({
+      assessmentType: "REFERENZ",
+      templateSnapshot: null,
+      gemeindeReferenz: "Frau Beispiel arbeitet im Kindergottesdienst mit.",
+    });
+    await zeigeSeite();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    cleanup();
+    geladen = daten({ assessmentType: "REFERENZ", templateSnapshot: null, gemeindeReferenz: null });
+    await zeigeSeite();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    cleanup();
+    geladen = daten({ templateSnapshot: { ...SNAPSHOT, scaleType: "SCHULNOTEN_1_6" }, meetsRequirementsManual: null, overallReasoning: null });
+    await zeigeSeite();
+    expect(await axeVerstoesse(body)).toEqual([]);
+    cleanup();
+    sonderfall = (a) => (a.method === "GET" ? { status: 404, body: { error: "Ungueltiger Link" } } : undefined);
+    await zeigeSeite();
+    expect(await axeVerstoesse(body)).toEqual([]);
+  }, 30_000);
 });

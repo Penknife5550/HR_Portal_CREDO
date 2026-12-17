@@ -3,11 +3,26 @@
 /**
  * Referenz-Formular (REFERENZ-Modus, Single-Page)
  *
- * Übernommen aus dem alten assessment-form.tsx — bleibt unverändert
- * funktional. Phase 3 baut nur den BEURTEILUNG-Modus zum Multi-Step um.
+ * Seit U5d.4 im `FormularRahmen` (Speicherstand im Kopf) auf den Bausteinen:
+ * je Pruefpunkt eine benannte Auswahlgruppe Ja/Nein/Teilweise (neutral —
+ * eine Antwort ist kein Zustand, E1), Felder mit verknuepfter Beschriftung,
+ * Fehler als angesagter Hinweis, der bis zur naechsten Aktion stehen bleibt
+ * (F8), und unter dem Knopf der Sperrgrund „Noch offen: …“ mit denselben
+ * Bedingungen wie bisher.
+ *
+ * Der Speicher-Code ist unveraendert: Das Zwischenspeichern schickt wie
+ * bisher den Stand VOR der letzten Aenderung (veraltete Closure, Bestand —
+ * eigener Fix, F11).
  */
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useId } from "react";
+import { auswahlZeile } from "@/components/oeffentlich/auswahl-zeile";
+import { Feld } from "@/components/oeffentlich/feld";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Button } from "@/components/ui/button";
+import { Hinweis } from "@/components/ui/hinweis";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { cn } from "@/lib/utils";
 import type { AssessmentData } from "./page";
 import { REFERENZ_QUESTIONS } from "@/lib/referenz-labels";
 
@@ -23,6 +38,7 @@ export function ReferenceForm({
   initialData: AssessmentData;
   onSubmitted: () => void;
 }) {
+  const idBasis = useId();
   const [referenceAnswers, setReferenceAnswers] = useState<Record<string, string>>(
     () => (initialData.referenceData as Record<string, string>) || {},
   );
@@ -55,8 +71,8 @@ export function ReferenceForm({
         throw new Error(err.error || "Fehler beim Speichern");
       }
     } catch (err) {
+      // Bleibt stehen, bis das naechste Speichern oder Einreichen beginnt (F8)
       setError(err instanceof Error ? err.message : "Fehler beim Speichern");
-      setTimeout(() => setError(null), 5000);
     } finally {
       setSaving(false);
     }
@@ -87,6 +103,14 @@ export function ReferenceForm({
   const allAnswered = REFERENZ_QUESTIONS.every((q) => referenceAnswers[q.id]);
   const canSubmit = allAnswered && gemeindeReferenz.trim().length > 0;
 
+  // Sperrgrund in Worten — dieselben Bedingungen wie `canSubmit`
+  const offeneFragen = REFERENZ_QUESTIONS.filter((q) => !referenceAnswers[q.id]).length;
+  const offenePunkte = [
+    offeneFragen > 0 && (offeneFragen === 1 ? "1 Prüfpunkt" : `${offeneFragen} Prüfpunkte`),
+    gemeindeReferenz.trim().length === 0 && "Gemeinde-Referenz",
+  ].filter(Boolean);
+  const sperrGrundId = `${idBasis}-sperrgrund`;
+
   async function handleSubmit() {
     if (!canSubmit || submitting) return;
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -112,112 +136,116 @@ export function ReferenceForm({
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-6">
-      <div className="mb-6">
-        <h2 className="text-xl font-bold text-foreground">
-          Referenz für {initialData.employee.name}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Bitte beantworten Sie die 12 Prüfpunkte und geben Sie eine
-          Gemeinde-Referenz ab.
-        </p>
-        {saving && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Wird gespeichert…
-          </p>
-        )}
-      </div>
+    <FormularRahmen
+      titel="Referenz"
+      unterzeile={initialData.employee.organizationName}
+      kopfKlebt
+      speicherstand={saving ? { art: "speichert" } : null}
+    >
+      <h1 className="text-xl font-semibold text-ink wrap-break-word sm:text-2xl">
+        Referenz für {initialData.employee.name}
+      </h1>
+      <p className="mt-1 text-sm text-ink-2">
+        Bitte beantworten Sie die 12 Prüfpunkte und geben Sie eine
+        Gemeinde-Referenz ab.
+      </p>
 
+      {/* Fehler des letzten Speicher- oder Einreichversuchs — angesagt, weil er
+          nach der Handlung erscheint; er bleibt bis zur naechsten Aktion (F8). */}
       {error && (
-        <div className="mb-4 rounded-lg border border-credo-rot/30 bg-credo-rot/10 p-3 text-sm text-credo-rot">
+        <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mt-4">
           {error}
-        </div>
+        </Hinweis>
       )}
 
-      {/* Prüfpunkte */}
-      <div className="space-y-3">
+      {/* Prüfpunkte: je Punkt eine Auswahlgruppe */}
+      <div className="mt-6 space-y-3">
         {REFERENZ_QUESTIONS.map((q, idx) => {
           const current = referenceAnswers[q.id] || "";
           return (
-            <div
+            <fieldset
               key={q.id}
-              className="rounded-xl border border-border bg-card p-4 shadow-sm"
+              className="min-w-0 rounded-xl bg-card p-4 ring-1 ring-hairline"
             >
-              <p className="text-sm font-medium text-foreground mb-3">
-                <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">
+              <legend className="float-left flex w-full items-start gap-2 text-sm font-medium text-ink">
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-soft text-xs font-bold">
                   {idx + 1}
                 </span>
-                {q.label}
-              </p>
-              <div className="flex gap-2">
-                {REFERENZ_OPTIONS.map((opt) => {
-                  const selected = current === opt;
-                  return (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => handleAnswer(q.id, opt)}
-                      className={`flex h-11 min-w-[80px] items-center justify-center rounded-lg px-4 text-sm font-medium transition-all ${
-                        selected
-                          ? opt === "Ja"
-                            ? "bg-credo-gruen text-white shadow-md"
-                            : opt === "Nein"
-                              ? "bg-credo-rot text-white shadow-md"
-                              : "bg-credo-gelb text-white shadow-md"
-                          : "bg-muted text-foreground hover:bg-muted/80"
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  );
-                })}
+                <span className="min-w-0 pt-0.5 wrap-break-word">{q.label}</span>
+              </legend>
+              <div className="clear-both grid grid-cols-1 gap-2 pt-3 sm:grid-cols-3">
+                {REFERENZ_OPTIONS.map((opt) => (
+                  <label key={opt} className={auswahlZeile(current === opt)}>
+                    <input
+                      type="radio"
+                      name={`referenz-${q.id}`}
+                      required
+                      checked={current === opt}
+                      onChange={() => handleAnswer(q.id, opt)}
+                      className="h-5 w-5 shrink-0 cursor-pointer accent-action"
+                    />
+                    <span className="text-sm font-medium text-ink">{opt}</span>
+                  </label>
+                ))}
               </div>
               {q.hasTextField && current && (
-                <input
-                  type="text"
-                  value={referenceAnswers[`${q.id}_detail`] || ""}
-                  onChange={(e) => handleAnswer(`${q.id}_detail`, e.target.value)}
-                  placeholder="Welcher Bereich?"
-                  className="mt-3 w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none"
-                  autoComplete="off"
-                />
+                <Feld label="Bereich der Mitarbeit" className="mt-3">
+                  {(p) => (
+                    <input
+                      {...p}
+                      type="text"
+                      value={referenceAnswers[`${q.id}_detail`] || ""}
+                      onChange={(e) => handleAnswer(`${q.id}_detail`, e.target.value)}
+                      placeholder="Welcher Bereich?"
+                      className={FELD_KLASSE}
+                      autoComplete="off"
+                    />
+                  )}
+                </Feld>
               )}
-            </div>
+            </fieldset>
           );
         })}
       </div>
 
       {/* Gemeinde-Referenz */}
-      <div className="mt-6 rounded-xl border border-border bg-card p-4 shadow-sm">
-        <label className="block text-sm font-semibold text-foreground mb-2">
-          Gemeinde-Referenz *
-        </label>
-        <p className="text-xs text-muted-foreground mb-3">
-          Bitte geben Sie eine ausführliche Referenz über die
-          Gemeindemitgliedschaft und das Engagement der Lehrkraft ab.
-        </p>
-        <textarea
-          value={gemeindeReferenz}
-          onChange={(e) => handleGemeinde(e.target.value)}
-          rows={5}
-          placeholder="Ausführliche Gemeinde-Referenz…"
-          className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none resize-y"
-        />
+      <div className="mt-6 rounded-xl bg-card p-4 ring-1 ring-hairline">
+        <Feld
+          label="Gemeinde-Referenz"
+          pflicht
+          hilfe="Bitte geben Sie eine ausführliche Referenz über die Gemeindemitgliedschaft und das Engagement der Lehrkraft ab."
+        >
+          {(p) => (
+            <textarea
+              {...p}
+              value={gemeindeReferenz}
+              onChange={(e) => handleGemeinde(e.target.value)}
+              rows={5}
+              placeholder="Ausführliche Gemeinde-Referenz…"
+              className={cn(FELD_KLASSE, "resize-y py-2.5")}
+            />
+          )}
+        </Feld>
       </div>
 
-      {/* Submit */}
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={!canSubmit || submitting}
-        className={`mt-6 w-full rounded-xl px-6 py-4 text-base font-bold transition-all ${
-          canSubmit && !submitting
-            ? "bg-primary text-primary-foreground shadow-lg hover:shadow-xl"
-            : "cursor-not-allowed bg-muted text-muted-foreground"
-        }`}
-      >
-        {submitting ? "Wird eingereicht…" : "Referenz einreichen"}
-      </button>
-    </main>
+      {/* Submit — gesperrt wie bisher, der Grund steht darunter und beschreibt den Knopf */}
+      <div className="mt-6">
+        <Button
+          variante="primary"
+          onClick={handleSubmit}
+          laedt={submitting}
+          aria-disabled={!canSubmit || undefined}
+          aria-describedby={!canSubmit ? sperrGrundId : undefined}
+          className="h-12 w-full text-base"
+        >
+          {submitting ? "Wird eingereicht…" : "Referenz einreichen"}
+        </Button>
+        {!canSubmit && (
+          <p id={sperrGrundId} className="mt-2 text-center text-xs text-ink-2">
+            Noch offen: {offenePunkte.join(", ")}.
+          </p>
+        )}
+      </div>
+    </FormularRahmen>
   );
 }

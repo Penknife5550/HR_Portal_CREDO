@@ -89,6 +89,19 @@
     (`ux-u5d1`) ist offen; Reihenfolge: PR #39, dann `ux-u5d2`, dann `ux-u5d3` — je nach einem Merge von
     `main`. Danach U5d.4 (Verbeamtung, Prüfseite). Offen wie bei U5d.2: Rücksprache zu den Rechtstexten,
     Bilder ans Personalbüro.
+11. **U5d.4 gebaut am 17.12.2026** im Zweig `ux-u5d4` auf `ux-u5d3` (Logbuch, 17.12.2026; Feinplan U5,
+    Abschnitt 4.8, „Wie gebaut: U5d.4“; F10–F13 entschieden): Antrag, Beurteilung samt Referenz,
+    Kenntnisnahme und Prüfseite der Verbeamtung auf den Bausteinen, neue Bausteine `Anzahlstand` und
+    `NoteMarke`, Testdaten `scripts/verbeamtung-testdaten.js`. Damit ist U5d gebaut. Stand der PRs: #39
+    gemergt, **#40** (`ux-u5d2`) offen; danach `ux-u5d3` und `ux-u5d4`, je nach einem Merge von `main`.
+    **Wichtig für den nächsten Deploy:** Die öffentliche Prüfseite der Beurteilung (QR-Code im PDF)
+    stürzt im Betrieb bei jedem Aufruf ab („kopf.get is not a function“ in `getClientIp`), seit
+    `86f632b` (07.09.2026) — in jedem ausgerollten Stand und in allen Rückfall-Images. Der Fix ist
+    **PR #41** von `main` (Zweig `fix/pruefseite-client-ip`); derselbe Commit liegt in `ux-u5d4`, der
+    spätere Merge von `main` dort geht ohne Konflikt. Der Ablaufplan des nächsten Deploys nennt ihn, und
+    ein Rückfall bringt den Absturz zurück. Offen:
+    F11 — Logikfehler im Bestand der Verbeamtungsseiten als eigener Fix-PR (Liste im Feinplan), Bilder
+    ans Personalbüro, Rücksprache zu den Rechtstexten.
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 
