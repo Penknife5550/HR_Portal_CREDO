@@ -28,6 +28,7 @@ import {
   getClientIpOrNull,
   MINDEST_AUFRAEUM_SCHWELLE_MS,
 } from "@/lib/rate-limit";
+import { HeadersAdapter } from "next/dist/server/web/spec-extension/adapters/headers";
 
 function anfrage(header: Record<string, string> = {}): Request {
   return new Request("http://localhost:3000/api/irgendwas", { headers: header });
@@ -85,6 +86,19 @@ describe("getClientIp", () => {
       "203.0.113.9"
     );
     expect(getClientIp(new Headers())).toBe("unknown");
+  });
+
+  it("liest auch den Headers-Adapter von Next.js, den `await headers()` liefert", () => {
+    // `headers()` gibt in einer Server-Komponente keinen blossen `Headers`
+    // zurueck, sondern den versiegelten `HeadersAdapter` — und der hat eine
+    // eigene Eigenschaft `headers` (ein Objekt ohne `get`). Die fruehere
+    // Unterscheidung `"headers" in quelle` griff deshalb zum falschen Teil, und
+    // die Pruefseite der Beurteilung brach bei jedem Aufruf ab. Die Tests oben
+    // stellen `headers()` mit einem blossen `Headers` nach und sahen das nie.
+    const adapter = HeadersAdapter.seal(new HeadersAdapter({ "x-forwarded-for": "1.2.3.4, 203.0.113.9" }));
+    expect(getClientIp(adapter)).toBe("203.0.113.9");
+    expect(getClientIpOrNull(adapter)).toBe("203.0.113.9");
+    expect(getClientIp(HeadersAdapter.seal(new HeadersAdapter({})))).toBe("unknown");
   });
 });
 
