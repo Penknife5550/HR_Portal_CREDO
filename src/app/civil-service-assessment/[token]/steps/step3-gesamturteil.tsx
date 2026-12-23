@@ -5,12 +5,23 @@
  * (mind. 200 Zeichen). Visualisierung der Kategorie-Schnitte als Hilfe, aber
  * KEIN automatisches Gesamturteil (BRL Nr. 7.5).
  *
+ * Seit U5d.4: Das Urteil ist eine benannte Auswahlgruppe (zwei Auswahlknoepfe
+ * statt zweier Knoepfe, deren Wahl nur die Farbe zeigte), neutral gezeichnet —
+ * eine Entscheidung ist kein Zustand (E1). Die Schnitte stehen als Zahl ohne
+ * Ampelfarbe.
+ *
  * Rechtsgrundlagen:
  * - Art. 33 Abs. 2 GG, § 9 BeamtStG (Bestenauslese)
  * - BRL Nr. 7.5 — Gesamturteil ist KEIN arithmetisches Mittel
  */
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
+import { auswahlZeile } from "@/components/oeffentlich/auswahl-zeile";
+import { Feld } from "@/components/oeffentlich/feld";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { cn } from "@/lib/utils";
 import { LegalBox } from "./legal-box";
 import type { StepProps } from "./types";
 
@@ -20,6 +31,7 @@ export function Step3Gesamturteil({
   setFormState,
   onChange,
 }: StepProps) {
+  const idBasis = useId();
   const snapshot = initialData.templateSnapshot;
 
   const sortedCategories = useMemo(
@@ -50,143 +62,117 @@ export function Step3Gesamturteil({
 
   if (!snapshot) return null;
 
-  const scaleType = snapshot.scaleType ?? initialData.scaleType ?? "BRL_1_5";
-
   const reasoningLength = formState.overallReasoning.trim().length;
   const reasoningOk = reasoningLength >= 200;
   const decisionMade = formState.meetsRequirementsManual !== null;
+  const nochId = `${idBasis}-noch`;
+  const nochZeigen = !reasoningOk && reasoningLength > 0;
 
-  // "Best" je Skala
-  const isBest = scaleType === "BRL_1_5"
-    ? (avg: number) => avg >= 4
-    : (avg: number) => avg <= 2;
-  const isOk = scaleType === "BRL_1_5"
-    ? (avg: number) => avg >= 3
-    : (avg: number) => avg <= 3;
+  function urteilSetzen(wert: boolean) {
+    setFormState((p) => ({ ...p, meetsRequirementsManual: wert }));
+    onChange();
+  }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">
-          Schritt 3 — Gesamturteil
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Treffen Sie eine eigenständige, abwägende Gesamtbeurteilung. Die
-          Kategorie-Schnitte unten dienen nur als Übersicht — Ihr Urteil ist
-          KEIN arithmetisches Mittel.
-        </p>
-      </div>
-
       <LegalBox
         references={["BRL_7_5", "Art_33_2_GG", "BeamtStG_9"]}
         intro="Das Gesamturteil ist eine Wertung der Gesamtpersönlichkeit nach Eignung, Befähigung und fachlicher Leistung. Es ist schriftlich zu begründen."
       />
 
-      {/* Kategorie-Schnitte als Visualisierung */}
-      <div className="rounded-xl border border-border bg-card p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-          Kategorie-Schnitte (Hilfsvisualisierung)
-        </p>
-        <div className="space-y-2">
-          {sortedCategories.map((cat) => {
-            const avg = categoryAverages[cat.id];
-            const colorClass =
-              avg === null
-                ? "text-muted-foreground"
-                : isBest(avg)
-                  ? "text-credo-gruen"
-                  : isOk(avg)
-                    ? "text-credo-gelb"
-                    : "text-credo-rot";
-            return (
-              <div
-                key={cat.id}
-                className="flex items-center justify-between text-sm"
-              >
-                <span className="text-foreground">{cat.name}</span>
-                <span className={`font-bold ${colorClass}`}>
-                  {avg !== null ? avg.toFixed(2) : "—"}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      {/* Kategorie-Schnitte als Uebersicht — Zahl ohne Ampelfarbe */}
+      <Gruppe titel="Kategorie-Schnitte (Hilfsvisualisierung)">
+        {sortedCategories.map((cat) => {
+          const avg = categoryAverages[cat.id];
+          return (
+            <Zeile key={cat.id} label={cat.name}>
+              {avg !== null ? avg.toFixed(2) : "—"}
+            </Zeile>
+          );
+        })}
+      </Gruppe>
 
       {/* Manuelles Gesamturteil */}
-      <div>
-        <label className="block text-sm font-medium text-foreground mb-2">
-          Erfüllt die Lehrkraft die Anforderungen für die Verbeamtung? *
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setFormState((p) => ({ ...p, meetsRequirementsManual: true }));
-              onChange();
-            }}
-            className={`rounded-xl border-2 px-4 py-4 text-sm font-semibold transition-colors ${
-              formState.meetsRequirementsManual === true
-                ? "border-credo-gruen bg-credo-gruen/10 text-credo-gruen"
-                : "border-border bg-card text-muted-foreground hover:bg-muted"
-            }`}
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-sm font-semibold text-ink wrap-break-word">
+          Erfüllt die Lehrkraft die Anforderungen für die Verbeamtung?
+          <span className="text-critical" aria-hidden="true">
+            {" "}
+            *
+          </span>
+        </legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <UrteilsWahl
+            gewaehlt={formState.meetsRequirementsManual === true}
+            onWaehlen={() => urteilSetzen(true)}
           >
-            ✓ Ja, erfüllt die Anforderungen
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFormState((p) => ({ ...p, meetsRequirementsManual: false }));
-              onChange();
-            }}
-            className={`rounded-xl border-2 px-4 py-4 text-sm font-semibold transition-colors ${
-              formState.meetsRequirementsManual === false
-                ? "border-credo-rot bg-credo-rot/10 text-credo-rot"
-                : "border-border bg-card text-muted-foreground hover:bg-muted"
-            }`}
+            Ja, erfüllt die Anforderungen
+          </UrteilsWahl>
+          <UrteilsWahl
+            gewaehlt={formState.meetsRequirementsManual === false}
+            onWaehlen={() => urteilSetzen(false)}
           >
-            ✗ Nein, erfüllt nicht
-          </button>
+            Nein, erfüllt nicht
+          </UrteilsWahl>
         </div>
-      </div>
+      </fieldset>
 
       {/* Pflichtbegründung */}
       <div>
-        <div className="flex items-center justify-between mb-1">
-          <label className="block text-sm font-medium text-foreground">
-            Begründung des Gesamturteils *
-          </label>
-          <span
-            className={`text-xs font-medium ${
-              reasoningOk ? "text-credo-gruen" : "text-muted-foreground"
-            }`}
-          >
-            {reasoningLength}/200 Zeichen min.
-          </span>
-        </div>
-        <textarea
-          value={formState.overallReasoning}
-          onChange={(e) => {
-            setFormState((p) => ({ ...p, overallReasoning: e.target.value }));
-            onChange();
-          }}
-          rows={8}
-          placeholder="Bitte begründen Sie Ihr Gesamturteil ausführlich und unter Berücksichtigung der Gesamtpersönlichkeit. Beziehen Sie sich auf konkrete Beobachtungen aus dem Unterricht und auf die Zusammenarbeit. Mindestens 200 Zeichen."
-          className="w-full rounded-lg border border-input bg-background px-4 py-3 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none resize-y"
-        />
-        {!reasoningOk && reasoningLength > 0 && (
-          <p className="mt-1 text-xs text-credo-gelb">
+        <Feld label="Begründung des Gesamturteils" pflicht hilfe={`${reasoningLength}/200 Zeichen min.`}>
+          {(p) => (
+            <textarea
+              {...p}
+              aria-describedby={[p["aria-describedby"], nochZeigen ? nochId : null].filter(Boolean).join(" ") || undefined}
+              value={formState.overallReasoning}
+              onChange={(e) => {
+                setFormState((prev) => ({ ...prev, overallReasoning: e.target.value }));
+                onChange();
+              }}
+              rows={8}
+              placeholder="Bitte begründen Sie Ihr Gesamturteil ausführlich und unter Berücksichtigung der Gesamtpersönlichkeit. Beziehen Sie sich auf konkrete Beobachtungen aus dem Unterricht und auf die Zusammenarbeit. Mindestens 200 Zeichen."
+              className={cn(FELD_KLASSE, "resize-y py-3")}
+            />
+          )}
+        </Feld>
+        {nochZeigen && (
+          <p id={nochId} className="mt-1 text-xs text-ink-2">
             Noch {200 - reasoningLength} Zeichen bis zum Mindestumfang.
           </p>
         )}
       </div>
 
       {!decisionMade && (
-        <div className="rounded-lg border border-credo-gelb/30 bg-credo-gelb/5 p-3 text-xs text-foreground">
+        <ZeilenHinweis ton="info">
           Sie müssen sowohl ein Gesamturteil treffen als auch die Begründung
           ausfüllen, bevor Sie zum nächsten Schritt weitergehen können.
-        </div>
+        </ZeilenHinweis>
       )}
     </div>
+  );
+}
+
+/** Ein Auswahlknopf des Gesamturteils, 44 px hoch. */
+function UrteilsWahl({
+  gewaehlt,
+  onWaehlen,
+  children,
+}: {
+  gewaehlt: boolean;
+  onWaehlen: () => void;
+  children: string;
+}) {
+  return (
+    <label className={auswahlZeile(gewaehlt)}>
+      <input
+        type="radio"
+        name="gesamturteil"
+        required
+        checked={gewaehlt}
+        onChange={onWaehlen}
+        className="h-5 w-5 shrink-0 cursor-pointer accent-action"
+      />
+      <span className="text-sm font-medium text-ink wrap-break-word">{children}</span>
+    </label>
   );
 }

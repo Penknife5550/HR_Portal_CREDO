@@ -1,16 +1,35 @@
 /**
  * Step 5 — Zusammenfassung & Submit
  *
- * Zertifikat-Layout mit Read-Only-Übersicht aller Eingaben.
- * Verifikations-QR-Vorschau (Phase 6).
+ * Read-Only-Übersicht aller Eingaben als `Gruppe`/`Zeile` (U5d.4): Werte in
+ * Worten statt Farbe und Haken, jedes Kriterium mit vollem Namen und Note
+ * statt gekuerzter Kaestchen mit Tooltip, Zeitpunkte so, wie sie im Feld
+ * stehen (`zeitpunkt`). Vorschau des Verifikations-Codes.
  *
  * Rechtsgrundlagen:
  * - § 92 Abs. 1 LBG NRW — Personalakte
  */
 
 import { useMemo } from "react";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
 import { LegalBox } from "./legal-box";
 import type { StepProps } from "./types";
+
+/**
+ * Zeitpunkt eines Felds als „TT.MM.JJJJ, HH:MM“; leer bzw. unlesbar → Strich.
+ *
+ * Der Wert kommt aus einem `datetime-local`-Feld („JJJJ-MM-TTTHH:MM“, ohne
+ * Zeitzone) und wird nur umgestellt, nie ueber `Date` umgerechnet: Sonst
+ * laese ihn ein Geraet ausserhalb der deutschen Zeit in seiner Zone, und die
+ * Zusammenfassung zeigte eine andere Uhrzeit (am Abend sogar einen anderen
+ * Tag) als das Feld, in das getippt wurde.
+ */
+function zeitpunkt(wert: string): string {
+  const teile = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(wert);
+  if (!teile) return "—";
+  const [, jahr, monat, tag, stunde, minute] = teile;
+  return `${tag}.${monat}.${jahr}, ${stunde}:${minute}`;
+}
 
 export function Step5Summary({ initialData, formState }: StepProps) {
   const snapshot = initialData.templateSnapshot;
@@ -32,222 +51,104 @@ export function Step5Summary({ initialData, formState }: StepProps) {
 
   if (!snapshot) return null;
 
-  function formatDate(iso: string): string {
-    if (!iso) return "—";
-    try {
-      const d = new Date(iso);
-      return d.toLocaleString("de-DE", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return iso;
-    }
-  }
-
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">
-          Schritt 5 — Zusammenfassung & Einreichen
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Bitte prüfen Sie alle Angaben sorgfältig. Nach dem Einreichen kann
-          die Beurteilung nicht mehr verändert werden.
-        </p>
-      </div>
-
       <LegalBox
         references={["LBG_92_1"]}
         intro="Nach dem Einreichen wird die Beurteilung der Lehrkraft zur Bekanntgabe vorgelegt. Die Lehrkraft hat das Recht auf eine Gegenäußerung."
       />
 
       {/* Stammdaten */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border p-4 bg-muted/30">
-          <h3 className="text-sm font-bold text-foreground">Beurteilte Lehrkraft</h3>
-        </div>
-        <dl className="divide-y divide-border text-sm">
-          <Row label="Name" value={initialData.employee.name} />
-          <Row label="Schule" value={initialData.employee.organizationName} />
-          <Row label="Beurteilung Nr." value={`${initialData.assessmentNumber}. Unterrichtsbesuch`} />
-        </dl>
-      </div>
+      <Gruppe titel="Beurteilte Lehrkraft">
+        <Zeile label="Name">{initialData.employee.name}</Zeile>
+        <Zeile label="Schule">{initialData.employee.organizationName}</Zeile>
+        <Zeile label="Beurteilung Nr.">{`${initialData.assessmentNumber}. Unterrichtsbesuch`}</Zeile>
+      </Gruppe>
 
       {/* Vorbereitung */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border p-4 bg-muted/30">
-          <h3 className="text-sm font-bold text-foreground">Vorbereitung</h3>
-        </div>
-        <dl className="divide-y divide-border text-sm">
-          <Row label="Termin" value={formatDate(formState.scheduledDate)} />
-          <Row label="Fach" value={formState.fach || "—"} />
-          <Row label="Klasse / Lerngruppe" value={formState.klasse || "—"} />
-          <Row label="Vertrauenslehrkraft" value={formState.vertrauenslehrkraft || "—"} />
-          <Row
-            label="Befangenheit"
-            value={
-              formState.unbiasedConfirmed
-                ? "✓ keine Befangenheit bestätigt"
-                : "✗ noch nicht bestätigt"
-            }
-            highlight={formState.unbiasedConfirmed ? "good" : "bad"}
-          />
-        </dl>
-      </div>
+      <Gruppe titel="Vorbereitung">
+        <Zeile label="Termin">{zeitpunkt(formState.scheduledDate)}</Zeile>
+        <Zeile label="Fach">{formState.fach || "—"}</Zeile>
+        <Zeile label="Klasse / Lerngruppe">{formState.klasse || "—"}</Zeile>
+        <Zeile label="Vertrauenslehrkraft">{formState.vertrauenslehrkraft || "—"}</Zeile>
+        <Zeile label="Befangenheit">
+          {formState.unbiasedConfirmed ? "keine Befangenheit bestätigt" : "noch nicht bestätigt"}
+        </Zeile>
+      </Gruppe>
 
-      {/* Bewertungen */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border p-4 bg-muted/30">
-          <h3 className="text-sm font-bold text-foreground">Bewertungen</h3>
-        </div>
-        <div className="p-4 space-y-3">
-          {sortedCategories.map((cat) => {
-            const ratedCriteria = cat.criteria.filter(
-              (cr) => formState.ratings[cr.id] !== undefined,
-            );
-            return (
-              <div key={cat.id}>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-foreground">
-                    {cat.name}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {ratedCriteria.length}/{cat.criteria.length} bewertet
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {cat.criteria.map((crit) => {
-                    const grade = formState.ratings[crit.id];
-                    return (
-                      <span
-                        key={crit.id}
-                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium ${
-                          grade !== undefined
-                            ? "bg-credo-blau/10 text-credo-blau"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                        title={crit.name}
-                      >
-                        {crit.name.length > 25
-                          ? crit.name.slice(0, 25) + "…"
-                          : crit.name}
-                        {grade !== undefined && (
-                          <strong className="font-bold">{grade}</strong>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
+      {/* Bewertungen: je Kategorie Stand in Worten, je Kriterium Name und Note */}
+      <Gruppe titel="Bewertungen">
+        {sortedCategories.map((cat) => {
+          const ratedCriteria = cat.criteria.filter(
+            (cr) => formState.ratings[cr.id] !== undefined,
+          );
+          return (
+            <Zeile key={cat.id}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-semibold text-ink wrap-break-word">{cat.name}</span>
+                <span className="shrink-0 text-xs text-ink-2">
+                  {ratedCriteria.length} von {cat.criteria.length} bewertet
+                </span>
               </div>
-            );
-          })}
-        </div>
-      </div>
+              <ul className="mt-2 space-y-1">
+                {cat.criteria.map((crit) => {
+                  const grade = formState.ratings[crit.id];
+                  return (
+                    <li key={crit.id} className="flex items-baseline justify-between gap-3 text-xs">
+                      <span className="min-w-0 text-ink-2 wrap-break-word">{crit.name}</span>
+                      <span className="shrink-0 font-medium text-ink">
+                        {grade !== undefined ? `Note ${grade}` : "nicht bewertet"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Zeile>
+          );
+        })}
+      </Gruppe>
 
       {/* Gesamturteil */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border p-4 bg-muted/30">
-          <h3 className="text-sm font-bold text-foreground">Gesamturteil</h3>
-        </div>
-        <dl className="divide-y divide-border text-sm">
-          <Row
-            label="Anforderungen"
-            value={
-              formState.meetsRequirementsManual === true
-                ? "✓ Erfüllt"
-                : formState.meetsRequirementsManual === false
-                  ? "✗ Nicht erfüllt"
-                  : "noch nicht entschieden"
-            }
-            highlight={
-              formState.meetsRequirementsManual === true
-                ? "good"
-                : formState.meetsRequirementsManual === false
-                  ? "bad"
-                  : undefined
-            }
-          />
-        </dl>
+      <Gruppe titel="Gesamturteil">
+        <Zeile label="Anforderungen">
+          {formState.meetsRequirementsManual === true
+            ? "Erfüllt"
+            : formState.meetsRequirementsManual === false
+              ? "Nicht erfüllt"
+              : "noch nicht entschieden"}
+        </Zeile>
         {formState.overallReasoning && (
-          <div className="border-t border-border p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-              Begründung
-            </p>
-            <p className="text-sm text-foreground whitespace-pre-line">
-              {formState.overallReasoning}
-            </p>
-          </div>
+          <Zeile>
+            <p className="text-ink-2">Begründung</p>
+            <p className="mt-1 whitespace-pre-line wrap-break-word">{formState.overallReasoning}</p>
+          </Zeile>
         )}
-      </div>
+      </Gruppe>
 
       {/* Gespräche */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="border-b border-border p-4 bg-muted/30">
-          <h3 className="text-sm font-bold text-foreground">Gespräche</h3>
-        </div>
-        <dl className="divide-y divide-border text-sm">
-          <Row
-            label="Nachbesprechung"
-            value={
-              formState.postReviewAt
-                ? formatDate(formState.postReviewAt)
-                : "nicht dokumentiert"
-            }
-          />
-          <Row
-            label="Beurteilungsgespräch"
-            value={
-              formState.beurteilungsgespraechAt
-                ? formatDate(formState.beurteilungsgespraechAt)
-                : "noch nicht dokumentiert"
-            }
-            highlight={formState.beurteilungsgespraechAt ? "good" : "bad"}
-          />
-        </dl>
-      </div>
+      <Gruppe titel="Gespräche">
+        <Zeile label="Nachbesprechung">
+          {formState.postReviewAt ? zeitpunkt(formState.postReviewAt) : "nicht dokumentiert"}
+        </Zeile>
+        <Zeile label="Beurteilungsgespräch">
+          {formState.beurteilungsgespraechAt
+            ? zeitpunkt(formState.beurteilungsgespraechAt)
+            : "noch nicht dokumentiert"}
+        </Zeile>
+      </Gruppe>
 
       {/* Verifikations-Hinweis */}
       {verifyHash && (
-        <div className="rounded-xl border border-credo-gruen/30 bg-credo-gruen/5 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-credo-gruen mb-2">
-            Verifikation
-          </p>
-          <p className="text-sm text-foreground">
-            Diese Beurteilung erhält nach dem Einreichen einen einmaligen
-            Verifikations-Code für unabhängige Dritte (z.B. Bezirksregierung):
-          </p>
-          <p className="mt-2 font-mono text-base font-bold text-foreground">
-            {verifyHash}
-          </p>
-        </div>
+        <Gruppe titel="Verifikation">
+          <Zeile>
+            <p>
+              Diese Beurteilung erhält nach dem Einreichen einen einmaligen
+              Verifikations-Code für unabhängige Dritte (z.B. Bezirksregierung):
+            </p>
+            <p className="mt-2 font-mono text-base font-bold">{verifyHash}</p>
+          </Zeile>
+        </Gruppe>
       )}
-    </div>
-  );
-}
-
-function Row({
-  label,
-  value,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  highlight?: "good" | "bad";
-}) {
-  const valueClass =
-    highlight === "good"
-      ? "text-credo-gruen font-medium"
-      : highlight === "bad"
-        ? "text-credo-rot font-medium"
-        : "text-foreground";
-  return (
-    <div className="flex items-center justify-between p-4">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={`text-sm text-right ${valueClass}`}>{value}</dd>
     </div>
   );
 }

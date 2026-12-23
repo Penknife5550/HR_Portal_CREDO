@@ -490,6 +490,18 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert \d{2}:\d{2}$/);
   });
 
+  it("nach einem gescheiterten Speichern sagt der Kopf „Nicht gespeichert“, nicht den alten Stand (Befund U5d.4)", async () => {
+    await zeigeSeite();
+    await einwilligen();
+    await klick(knopf("Weiter"));
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert/);
+    // „Zurück“ speichert nicht; das zweite „Weiter“ von der Einwilligung aus scheitert.
+    await klick(knopf("Zurück"));
+    sonderfall = (a) => (a.method === "PUT" ? { status: 500, body: {} } : undefined);
+    await klick(knopf("Weiter"));
+    expect(screen.getByRole("status").textContent).toBe("Nicht gespeichert");
+  });
+
   it("F8: ein Fehler bleibt stehen, bis die nächste Aktion beginnt", async () => {
     jest.useFakeTimers();
     try {

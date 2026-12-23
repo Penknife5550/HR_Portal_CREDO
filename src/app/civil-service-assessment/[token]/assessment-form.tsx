@@ -4,13 +4,19 @@
  * Beurteilungs-Formular — Schulleitungs-Ansicht (Magic Link)
  *
  * Zwei Modi:
- * - BEURTEILUNG: 5-Step-Wizard im Onboarding-Stil mit Auto-Save,
- *                Sticky-Header mit Status-Stepper, Rechtsgrundlagen-Boxen
+ * - BEURTEILUNG: 5-Step-Wizard mit Auto-Save, Rechtsgrundlagen je Schritt
  *                und manuellem Gesamturteil (kein arithmetisches Mittel).
  * - REFERENZ:    Single-Page (delegiert an ReferenceForm)
  *
- * Apple-like UX, CREDO CI durchgängig (Theme-Variablen, Montserrat,
- * CredoLinie). Auto-Save debounced 800ms.
+ * Seit U5d.4 (Feinplan U5, 4.8) im `FormularRahmen` mit `Fortschritt` und
+ * `SchrittFuss` wie Exit-Interview und Elternzeit; die Ueberschrift des
+ * Schritts ist die h1 der Seite. Der Status-Stepper im Kopf entfaellt hier
+ * (Entscheidung F12) — den Stand traegt der `Fortschritt`. Aufrufe,
+ * Reihenfolge, Entprellung (800 ms) und Wortlaut sind unveraendert (Test
+ * `verbeamtung-beurteilung-seite.test.tsx`); ein Fehler bleibt stehen, bis
+ * die naechste Aktion beginnt (F8). Bekannte Logikfehler (Datumsumrechnung,
+ * Einreichen nach gescheitertem Speichern, Doppel-Einreichen …) bleiben bis
+ * zum eigenen Fix (F11).
  */
 
 import {
@@ -19,15 +25,13 @@ import {
   useEffect,
   useMemo,
   useRef,
+  type FormEvent,
 } from "react";
-import Image from "next/image";
-import { CredoLinie } from "@/components/credo-linie";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Fortschritt } from "@/components/oeffentlich/fortschritt";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
-import { BeurteilungStatusStepper } from "@/components/beurteilung-status-stepper";
-import {
-  deriveBeurteilungStatus,
-  type BeurteilungStatus,
-} from "@/lib/beurteilung-status";
+import { SchrittFuss } from "@/components/oeffentlich/schritt-fuss";
+import { Hinweis } from "@/components/ui/hinweis";
 import type { AssessmentData } from "./page";
 import { ReferenceForm } from "./reference-form";
 import {
@@ -35,20 +39,46 @@ import {
   type BeurteilungFormState,
 } from "./steps/types";
 import { Step1Vorbereitung } from "./steps/step1-vorbereitung";
-import { Step2Beobachtung } from "./steps/step2-beobachtung";
+import { KEINE_VORLAGE_TITEL, Step2Beobachtung } from "./steps/step2-beobachtung";
 import { Step3Gesamturteil } from "./steps/step3-gesamturteil";
 import { Step4Gespraech } from "./steps/step4-gespraech";
 import { Step5Summary } from "./steps/step5-summary";
 
 const SAVE_DEBOUNCE_MS = 800;
 
-const STEPS = [
-  { num: 1, label: "Vorbereitung" },
-  { num: 2, label: "Beobachtung" },
-  { num: 3, label: "Gesamturteil" },
-  { num: 4, label: "Gespräch" },
-  { num: 5, label: "Einreichen" },
-] as const;
+/** Die fuenf Schritte: Titel im Fortschritt, Ueberschrift (h1) und Einleitung der Schrittkarte. */
+const STEPS: { titel: string; ueberschrift: string; einleitung: string }[] = [
+  {
+    titel: "Vorbereitung",
+    ueberschrift: "Schritt 1 — Vorbereitung",
+    einleitung:
+      "Tragen Sie die Eckdaten zum Unterrichtsbesuch ein und bestätigen Sie, dass keine Befangenheit vorliegt.",
+  },
+  {
+    titel: "Beobachtung",
+    ueberschrift: "Schritt 2 — Beobachtung",
+    einleitung:
+      "Bewerten Sie jedes Kriterium gemäß der vorgegebenen Skala. Sie können in alle Kategorien zwischenwechseln, der Stand wird automatisch gespeichert.",
+  },
+  {
+    titel: "Gesamturteil",
+    ueberschrift: "Schritt 3 — Gesamturteil",
+    einleitung:
+      "Treffen Sie eine eigenständige, abwägende Gesamtbeurteilung. Die Kategorie-Schnitte unten dienen nur als Übersicht — Ihr Urteil ist KEIN arithmetisches Mittel.",
+  },
+  {
+    titel: "Gespräch",
+    ueberschrift: "Schritt 4 — Nachbesprechung & Beurteilungsgespräch",
+    einleitung:
+      "Dokumentieren Sie die Gespräche mit der Lehrkraft. Das Beurteilungsgespräch ist zwingend vor Abfassung der Beurteilung zu führen.",
+  },
+  {
+    titel: "Einreichen",
+    ueberschrift: "Schritt 5 — Zusammenfassung & Einreichen",
+    einleitung:
+      "Bitte prüfen Sie alle Angaben sorgfältig. Nach dem Einreichen kann die Beurteilung nicht mehr verändert werden.",
+  },
+];
 
 interface AssessmentFormProps {
   token: string;
@@ -65,7 +95,7 @@ export function AssessmentForm({ token, initialData }: AssessmentFormProps) {
 }
 
 // =============================================
-// REFERENZ Wrapper (mit gemeinsamem Header)
+// REFERENZ Wrapper (Formular oder Dank)
 // =============================================
 function ReferenceFormWrapper({
   token,
@@ -86,30 +116,11 @@ function ReferenceFormWrapper({
   }
 
   return (
-    <div className="min-h-screen bg-muted flex flex-col">
-      <header className="border-b bg-card shadow-sm">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <Image
-            src="/credo_logo.svg"
-            alt="CREDO"
-            width={100}
-            height={33}
-            priority
-          />
-          <span className="text-xs font-medium text-muted-foreground">
-            Referenz · {initialData.employee.organizationName}
-          </span>
-        </div>
-      </header>
-      <div className="flex-1">
-        <ReferenceForm
-          token={token}
-          initialData={initialData}
-          onSubmitted={() => setSubmitted(true)}
-        />
-      </div>
-      <CredoLinie />
-    </div>
+    <ReferenceForm
+      token={token}
+      initialData={initialData}
+      onSubmitted={() => setSubmitted(true)}
+    />
   );
 }
 
@@ -124,6 +135,9 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Das letzte Speichern scheiterte — der Kopf sagt „Nicht gespeichert“ statt
+  // des Stands vom letzten Erfolg (er ist seit U5d.4 eine Statusmeldung).
+  const [speichernFehler, setSpeichernFehler] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -141,6 +155,7 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
 
     setSaving(true);
     setErrorMessage(null);
+    setSpeichernFehler(false);
 
     const fs = formStateRef.current;
     const body: Record<string, unknown> = {
@@ -176,10 +191,11 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
       }
       setLastSaved(new Date());
     } catch (err) {
+      // Bleibt stehen, bis das naechste Speichern oder Einreichen beginnt (F8)
       setErrorMessage(
         err instanceof Error ? err.message : "Fehler beim Speichern.",
       );
-      setTimeout(() => setErrorMessage(null), 5000);
+      setSpeichernFehler(true);
     } finally {
       setSaving(false);
     }
@@ -196,24 +212,6 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
-
-  // =============================================
-  // Status (live aus formState abgeleitet)
-  // =============================================
-  const currentStatus: BeurteilungStatus = useMemo(
-    () =>
-      deriveBeurteilungStatus({
-        unbiasedConfirmed: formState.unbiasedConfirmed,
-        ratingsData: formState.ratings,
-        meetsRequirementsManual: formState.meetsRequirementsManual,
-        overallReasoning: formState.overallReasoning,
-        beurteilungsgespraechAt: formState.beurteilungsgespraechAt || null,
-        submittedAt: submitted ? new Date().toISOString() : null,
-        archivedAt: null,
-        templateSnapshot: initialData.templateSnapshot,
-      }),
-    [formState, initialData.templateSnapshot, submitted],
-  );
 
   // =============================================
   // Validierung pro Step
@@ -295,6 +293,13 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
     }
   }
 
+  /** „Weiter“ bzw. auf dem letzten Schritt „Beurteilung einreichen“ (Absendeknopf der Schrittkarte). */
+  function absenden(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (currentStep < STEPS.length) goToStep(currentStep + 1);
+    else void handleSubmit();
+  }
+
   // =============================================
   // Erfolgsbildschirm
   // =============================================
@@ -320,175 +325,120 @@ function BeurteilungWizard({ token, initialData }: AssessmentFormProps) {
     onChange: handleChange,
   };
 
+  const schritt = STEPS[currentStep - 1];
+  const letzterSchritt = currentStep === STEPS.length;
+  // Ohne Vorlage haben Schritt 3 und 5 keinen Inhalt (Bestand). Seit U5d.4 steht
+  // dort trotzdem der Kopf (die h1 der Ansicht) und derselbe Hinweis wie in Schritt 2.
+  const ohneInhalt = !initialData.templateSnapshot && (currentStep === 3 || currentStep === 5);
+
+  // Sperrgrund des Einreichens: dieselben Bedingungen wie `canSubmit`, kurz in Worten
+  const offenePunkte = [
+    !stepValidation.step1 && "Befangenheits-Erklärung",
+    !stepValidation.step2 && "Bewertungen",
+    !stepValidation.step3 && "Gesamturteil und Begründung",
+    !stepValidation.step4 && "Beurteilungsgespräch",
+  ].filter(Boolean);
+  const sperrGrund =
+    letzterSchritt && !canSubmit ? `Noch offen: ${offenePunkte.join(", ")}.` : null;
+
   return (
-    <div className="min-h-screen bg-muted flex flex-col">
-      {/* ===== Sticky Header ===== */}
-      <header className="sticky top-0 z-50 border-b bg-card shadow-sm">
-        <div className="mx-auto max-w-3xl px-4 py-3 space-y-3">
-          {/* Top-Zeile: Logo + Mitarbeiter + Save-Indikator */}
-          <div className="flex items-center justify-between gap-3">
-            <Image
-              src="/credo_logo.svg"
-              alt="CREDO"
-              width={90}
-              height={30}
-              priority
-            />
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="text-right min-w-0">
-                <p className="text-xs font-semibold text-foreground truncate">
-                  {initialData.employee.name}
-                </p>
-                <p className="text-[10px] text-muted-foreground truncate">
-                  {initialData.employee.organizationName} ·{" "}
-                  {initialData.assessmentNumber}. Unterrichtsbesuch
-                </p>
-              </div>
-              {saving ? (
-                <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                  Speichere…
-                </span>
-              ) : lastSaved ? (
-                <span className="text-[10px] text-credo-gruen whitespace-nowrap">
-                  ✓ Gespeichert
-                </span>
-              ) : null}
-            </div>
-          </div>
+    <FormularRahmen
+      titel="Dienstliche Beurteilung"
+      unterzeile={`${initialData.employee.name} · ${initialData.employee.organizationName} · ${initialData.assessmentNumber}. Unterrichtsbesuch`}
+      kopfKlebt
+      speicherstand={
+        saving
+          ? { art: "speichert" }
+          : speichernFehler
+            ? { art: "fehler" }
+            : lastSaved
+              ? { art: "gespeichert", um: lastSaved }
+              : null
+      }
+    >
+      {/* Jeder Schritt anspringbar wie vorher die Reiter; „erledigt“ aus der Pruefung je Schritt */}
+      <Fortschritt
+        schritte={STEPS.map((s, i) => ({
+          titel: s.titel,
+          erledigt: [stepValidation.step1, stepValidation.step2, stepValidation.step3, stepValidation.step4, false][i],
+        }))}
+        aktuell={currentStep - 1}
+        erreicht={STEPS.length - 1}
+        onSprung={(index) => goToStep(index + 1)}
+        gesperrt={submitting}
+        freieWahl
+      />
 
-          {/* Status-Stepper */}
-          <div className="hidden md:block">
-            <BeurteilungStatusStepper
-              status={currentStatus}
-              variant="full"
-            />
-          </div>
-          <div className="md:hidden">
-            <BeurteilungStatusStepper
-              status={currentStatus}
-              variant="compact"
-            />
-          </div>
-
-          {/* Step-Tabs */}
-          <div className="flex items-center justify-between gap-1 overflow-x-auto">
-            {STEPS.map((step) => {
-              const isActive = currentStep === step.num;
-              const isPast = currentStep > step.num;
-              return (
-                <button
-                  key={step.num}
-                  type="button"
-                  onClick={() => goToStep(step.num)}
-                  className={`flex-1 min-w-0 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? "bg-credo-blau text-white"
-                      : isPast
-                        ? "bg-credo-gruen/10 text-credo-gruen"
-                        : "text-muted-foreground hover:bg-muted"
-                  }`}
-                >
-                  {step.num}. {step.label}
-                </button>
-              );
-            })}
-          </div>
+      <form onSubmit={absenden} noValidate className="rounded-xl bg-card ring-1 ring-hairline">
+        <div className="border-b border-hairline px-4 py-4 sm:px-6">
+          <h1 className="text-lg font-semibold text-ink wrap-break-word">{schritt.ueberschrift}</h1>
+          <p className="mt-0.5 text-sm text-ink-2 wrap-break-word">{schritt.einleitung}</p>
         </div>
-      </header>
 
-      {/* ===== Fehler-Banner ===== */}
-      {errorMessage && (
-        <div className="mx-auto w-full max-w-3xl px-4 pt-3">
-          <div className="rounded-lg border border-credo-rot/30 bg-credo-rot/10 p-3 text-sm text-credo-rot">
-            {errorMessage}
-          </div>
-        </div>
-      )}
-
-      {/* ===== Step-Inhalt ===== */}
-      <main className="flex-1 mx-auto w-full max-w-3xl px-4 py-6">
-        {currentStep === 1 && <Step1Vorbereitung {...stepProps} />}
-        {currentStep === 2 && <Step2Beobachtung {...stepProps} />}
-        {currentStep === 3 && <Step3Gesamturteil {...stepProps} />}
-        {currentStep === 4 && <Step4Gespraech {...stepProps} />}
-        {currentStep === 5 && <Step5Summary {...stepProps} />}
-
-        {/* Navigation */}
-        <div className="mt-8 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => goToStep(currentStep - 1)}
-            disabled={currentStep === 1}
-            className="rounded-xl border border-border bg-card px-5 py-3 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            ← Zurück
-          </button>
-
-          {currentStep < STEPS.length ? (
-            <button
-              type="button"
-              onClick={() => goToStep(currentStep + 1)}
-              className="rounded-xl bg-credo-blau px-6 py-3 text-sm font-semibold text-white hover:bg-credo-blau/90"
-            >
-              Weiter →
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!canSubmit || submitting}
-              className={`rounded-xl px-6 py-3 text-sm font-bold transition-all ${
-                canSubmit && !submitting
-                  ? "bg-primary text-primary-foreground shadow-lg hover:shadow-xl"
-                  : "cursor-not-allowed bg-muted text-muted-foreground"
-              }`}
-            >
-              {submitting ? "Wird eingereicht…" : "Beurteilung einreichen"}
-            </button>
+        <div className="p-4 sm:p-6">
+          {/* Fehler des letzten Speicher- oder Einreichversuchs — angesagt, weil er
+              nach der Handlung erscheint; er bleibt bis zur naechsten Aktion (F8). */}
+          {errorMessage && (
+            <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mb-6">
+              {errorMessage}
+            </Hinweis>
           )}
+
+          {ohneInhalt && <Hinweis ton="critical" titel={KEINE_VORLAGE_TITEL} />}
+          {currentStep === 1 && <Step1Vorbereitung {...stepProps} />}
+          {currentStep === 2 && <Step2Beobachtung {...stepProps} />}
+          {currentStep === 3 && <Step3Gesamturteil {...stepProps} />}
+          {currentStep === 4 && <Step4Gespraech {...stepProps} />}
+          {currentStep === 5 && <Step5Summary {...stepProps} />}
+
+          {/* Validierungs-Hinweise im letzten Step */}
+          {letzterSchritt && !canSubmit && (
+            <Hinweis ton="info" titel="Vor dem Einreichen sind folgende Punkte erforderlich:" className="mt-6">
+              <ul className="list-disc space-y-1 pl-5">
+                {!stepValidation.step1 && (
+                  <li>Schritt 1: Befangenheits-Erklärung bestätigen</li>
+                )}
+                {!stepValidation.step2 && (
+                  <li>
+                    Schritt 2: Alle {stepValidation.totalCriteria} Kriterien
+                    bewerten ({stepValidation.ratedCriteria} bisher)
+                  </li>
+                )}
+                {!stepValidation.step3 && (
+                  <li>
+                    Schritt 3: Gesamturteil + Begründung (mind. 200 Zeichen)
+                  </li>
+                )}
+                {!stepValidation.step4 && (
+                  <li>Schritt 4: Beurteilungsgespräch dokumentieren</li>
+                )}
+              </ul>
+            </Hinweis>
+          )}
+
+          <SchrittFuss
+            onZurueck={currentStep > 1 ? () => goToStep(currentStep - 1) : undefined}
+            weiterText={
+              letzterSchritt
+                ? submitting
+                  ? "Wird eingereicht…"
+                  : "Beurteilung einreichen"
+                : "Weiter"
+            }
+            laedt={submitting}
+            sperrGrund={sperrGrund}
+          />
         </div>
+      </form>
 
-        {/* Validierungs-Hinweise im letzten Step */}
-        {currentStep === STEPS.length && !canSubmit && (
-          <div className="mt-4 rounded-lg border border-credo-gelb/30 bg-credo-gelb/5 p-4 text-xs text-foreground">
-            <p className="font-semibold mb-2">
-              Vor dem Einreichen sind folgende Punkte erforderlich:
-            </p>
-            <ul className="space-y-1 list-disc list-inside">
-              {!stepValidation.step1 && (
-                <li>Schritt 1: Befangenheits-Erklärung bestätigen</li>
-              )}
-              {!stepValidation.step2 && (
-                <li>
-                  Schritt 2: Alle {stepValidation.totalCriteria} Kriterien
-                  bewerten ({stepValidation.ratedCriteria} bisher)
-                </li>
-              )}
-              {!stepValidation.step3 && (
-                <li>
-                  Schritt 3: Gesamturteil + Begründung (mind. 200 Zeichen)
-                </li>
-              )}
-              {!stepValidation.step4 && (
-                <li>Schritt 4: Beurteilungsgespräch dokumentieren</li>
-              )}
-            </ul>
-          </div>
-        )}
-      </main>
-
-      {/* ===== Footer ===== */}
-      <footer className="mt-auto border-t bg-card py-6 text-center">
-        <p className="text-xs text-muted-foreground">
-          Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO
-          verarbeitet.
-        </p>
-        <p className="mt-1 text-[10px] text-muted-foreground">
-          © {new Date().getFullYear()} Christlicher Schulverein Minden e.V. · CREDO HR-Portal
-        </p>
-      </footer>
-      <CredoLinie />
-    </div>
+      <p className="mt-6 text-center text-xs text-ink-2">
+        Ihre Eingaben werden verschlüsselt übertragen und gemäß DSGVO
+        verarbeitet.
+      </p>
+      <p className="mt-1 text-center text-xs text-ink-2">
+        &copy; {new Date().getFullYear()} Christlicher Schulverein Minden e.V. · CREDO HR-Portal
+      </p>
+    </FormularRahmen>
   );
 }
 

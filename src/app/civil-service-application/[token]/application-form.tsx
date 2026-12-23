@@ -3,14 +3,32 @@
 /**
  * LK-Antragsformular – Antrag auf Uebernahme ins Planstelleninhaberverhaeltnis
  *
- * 12 Voraussetzungskarten als interaktive Cards.
- * Apple-like UX, Auto-Save, Touch-friendly.
+ * 12 Voraussetzungen als Karten, Auto-Save (entprellt), Einreichen.
+ *
+ * Seit U5d.4 (Feinplan U5, 4.8) im `FormularRahmen` mit Speicherstand; der
+ * Zaehler steht als `Anzahlstand` im Inhalt, der Fuss klebt (`sticky` mit
+ * `scroll-padding-bottom`) statt fest ueber der ganzen Breite zu liegen.
+ * Aufrufe, Entprellung, Datenzuschnitt und Wortlaut sind unveraendert (Test
+ * `verbeamtung-antrag-seite.test.tsx`) — ausser Umlauten statt
+ * Ersatzschreibung. Die Selbsterklaerungen an den Ankreuzfeldern und der
+ * Datenschutzsatz sind Rechtstexte und bleiben Wort fuer Wort (F10). Bekannte
+ * Fehler der Logik (Stellenumfang ab 0 erfuellt, Einreichen nach gescheitertem
+ * Speichern, PUT nach dem Einreichen, rohe Fehlertexte) bleiben bis zum
+ * eigenen Fix (F11).
  */
 
-import { useState, useMemo, useCallback, useRef } from "react";
-import Image from "next/image";
-import { CredoLinie } from "@/components/credo-linie";
+import { useState, useMemo, useCallback, useRef, useId } from "react";
+import { Anzahlstand } from "@/components/oeffentlich/anzahlstand";
+import { auswahlZeile } from "@/components/oeffentlich/auswahl-zeile";
+import { Feld } from "@/components/oeffentlich/feld";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
+import { Button } from "@/components/ui/button";
+import { Hinweis } from "@/components/ui/hinweis";
+import { Statuspille, type StatusTon } from "@/components/ui/statuspille";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { ZeilenHinweis } from "@/components/ui/zeilen-hinweis";
+import { cn } from "@/lib/utils";
 import type { ApplicationData } from "./page";
 
 // =============================================
@@ -22,11 +40,13 @@ interface CriterionDefinition {
   title: string;
   description: string;
   type: "checkbox" | "number" | "checkbox-textarea" | "checkbox-date" | "text" | "info";
-  /** Label für Checkbox-Input */
+  /** Selbsterklaerung am Ankreuzfeld — Rechtstext, Wort fuer Wort (F10). */
   checkboxLabel?: string;
-  /** Placeholder für Text-/Textarea-Input */
+  /** Beschriftung des Text- bzw. Datumsfelds (seit U5d.4 verknuepft; Gemeinde und Faecher hatten vorher nur den Platzhalter). */
+  fieldLabel?: string;
+  /** Platzhalter im Feld — Wortlaut wie vor dem Umbau (nur Umlaute), auch wo er die neue Beschriftung wiederholt. */
   placeholder?: string;
-  /** Info-Text für Kriterien die nicht von LK geprueft werden */
+  /** Info-Text für Kriterien, die nicht von der LK geprüft werden */
   infoText?: string;
   /** Validierungsfunktion */
   validate?: (value: unknown) => boolean;
@@ -38,14 +58,14 @@ const CRITERIA: CriterionDefinition[] = [
   {
     key: "hasUnlimitedContract",
     title: "Unbefristeter Arbeitsvertrag",
-    description: "Sie benoetigen einen unbefristeten Arbeitsvertrag an der FES.",
+    description: "Sie benötigen einen unbefristeten Arbeitsvertrag an der FES.",
     type: "checkbox",
     checkboxLabel: "Ich bestaetige einen unbefristeten Arbeitsvertrag",
   },
   {
     key: "intendedLongTermStay",
     title: "Langfristige Mitarbeit (10+ Jahre)",
-    description: "Die Verbeamtung setzt die Absicht voraus, mindestens 10 weitere Jahre an der FES taetig zu sein.",
+    description: "Die Verbeamtung setzt die Absicht voraus, mindestens 10 weitere Jahre an der FES tätig zu sein.",
     type: "checkbox",
     checkboxLabel: "Ich beabsichtige mindestens 10 weitere Jahre an der FES zu arbeiten",
   },
@@ -54,6 +74,7 @@ const CRITERIA: CriterionDefinition[] = [
     title: "Mindestens 75% Stellenumfang",
     description: "Der aktuelle Stellenumfang muss mindestens 75% betragen.",
     type: "number",
+    fieldLabel: "Stellenumfang",
     placeholder: "z.B. 100",
     min: 0,
     validate: (v) => typeof v === "number" && v >= 75,
@@ -63,7 +84,7 @@ const CRITERIA: CriterionDefinition[] = [
     title: "Dienstliche Beurteilung < 3,0",
     description: "Ihre dienstliche Beurteilung muss insgesamt besser als 3,0 sein.",
     type: "info",
-    infoText: "Wird im naechsten Schritt durch die Schulleitung geprueft.",
+    infoText: "Wird im nächsten Schritt durch die Schulleitung geprüft.",
   },
   {
     key: "activeCommunityMembership",
@@ -71,6 +92,7 @@ const CRITERIA: CriterionDefinition[] = [
     description: "Eine aktive Mitgliedschaft in einer christlichen Gemeinde mit einem Dienstbereich wird vorausgesetzt.",
     type: "checkbox-textarea",
     checkboxLabel: "Ich bin aktives Mitglied einer christlichen Gemeinde",
+    fieldLabel: "Name der Gemeinde und Dienstbereich",
     placeholder: "Name der Gemeinde und Dienstbereich (z.B. Jugendarbeit, Worship, Kinderkirche...)",
   },
   {
@@ -86,27 +108,28 @@ const CRITERIA: CriterionDefinition[] = [
     description: "Die Teilnahme am VEBS-Grundlagenseminar ist Voraussetzung für die Verbeamtung.",
     type: "checkbox-date",
     checkboxLabel: "Ich habe am VEBS-Grundlagenseminar teilgenommen",
-    placeholder: "Datum der Teilnahme",
+    fieldLabel: "Datum",
   },
   {
     key: "statusErfueller",
-    title: "Status Erfueller",
-    description: "Sie benoetigen das 2. Staatsexamen mit 2 Faechern (Status: Erfueller).",
+    title: "Status Erfüller",
+    description: "Sie benötigen das 2. Staatsexamen mit 2 Fächern (Status: Erfüller).",
     type: "checkbox",
     checkboxLabel: "Ich besitze das 2. Staatsexamen mit 2 Faechern",
   },
   {
     key: "subjectCombination",
-    title: "Notwendige Faecherkombination",
-    description: "Ihre Faecherkombination muss den schulischen Bedarf decken.",
+    title: "Notwendige Fächerkombination",
+    description: "Ihre Fächerkombination muss den schulischen Bedarf decken.",
     type: "text",
-    placeholder: "Meine Faecher: z.B. Deutsch, Mathematik",
+    fieldLabel: "Meine Fächer",
+    placeholder: "Meine Fächer: z.B. Deutsch, Mathematik",
     validate: (v) => typeof v === "string" && v.trim().length > 0,
   },
   {
     key: "foerdervereinMember",
-    title: "Foerderverein-Mitgliedschaft",
-    description: "Die Mitgliedschaft im Foerderverein der FES Minden ist erforderlich.",
+    title: "Förderverein-Mitgliedschaft",
+    description: "Die Mitgliedschaft im Förderverein der FES Minden ist erforderlich.",
     type: "checkbox",
     checkboxLabel: "Ich bin Mitglied im Foerderverein der FES Minden",
   },
@@ -119,8 +142,8 @@ const CRITERIA: CriterionDefinition[] = [
   },
   {
     key: "amtsaerztlicheUntersuchung",
-    title: "Amtsaerztliche Gesundheitsuntersuchung",
-    description: "Die amtsaerztliche Gesundheitsuntersuchung ist der letzte Schritt vor der Verbeamtung.",
+    title: "Amtsärztliche Gesundheitsuntersuchung",
+    description: "Die amtsärztliche Gesundheitsuntersuchung ist der letzte Schritt vor der Verbeamtung.",
     type: "info",
     infoText: "Wird nach positiver Beiratsentscheidung veranlasst.",
   },
@@ -133,6 +156,21 @@ const SELF_CHECKABLE_KEYS = new Set(
 
 /** Debounce-Timeout für Auto-Save in ms */
 const SAVE_DEBOUNCE_MS = 1200;
+
+/** Abstand ueber dem Fuss, den `scroll-padding-bottom` zusaetzlich freihaelt. */
+const FUSS_LUFT = 8;
+
+type KriteriumStatus = "fulfilled" | "missing" | "pending";
+
+/** Status → Pille. Ton nach „wer ist dran“: offen = die Lehrkraft, wird geprüft = andere. */
+const PILLE: Record<KriteriumStatus, { ton: StatusTon; text: string }> = {
+  fulfilled: { ton: "ok", text: "erfüllt" },
+  pending: { ton: "wait", text: "wird geprüft" },
+  missing: { ton: "info", text: "offen" },
+};
+
+/** Satz an einer Karte, die der Server beim Einreichen als fehlend meldet. */
+const FEHLT_LAUT_SERVER = "Beim Einreichen als nicht erfüllt gemeldet.";
 
 // =============================================
 // Props
@@ -147,11 +185,11 @@ interface ApplicationFormProps {
 // Hilfsfunktionen
 // =============================================
 
-/** Statusfarbe für ein Kriterium */
+/** Status eines Kriteriums */
 function getStatusIndicator(
   criterion: CriterionDefinition,
   values: Record<string, unknown>
-): "fulfilled" | "missing" | "pending" {
+): KriteriumStatus {
   // Info-Kriterien sind immer "pending" (werden durch andere geprueft)
   if (criterion.type === "info") return "pending";
 
@@ -182,6 +220,38 @@ function getStatusIndicator(
   }
 }
 
+/**
+ * Callback-Ref des klebenden Fusses: seine Hoehe als `scroll-padding-bottom`
+ * (WCAG 2.4.11). Waechst der Fuss (ein Fehler erscheint darin), waehrend ein
+ * Feld darueber den Fokus hat, rollt das Feld wieder frei — das Polster wirkt
+ * sonst erst beim naechsten Fokuswechsel.
+ */
+function fussFreihalten(fuss: HTMLDivElement | null) {
+  if (!fuss) return;
+  const wurzel = document.documentElement;
+  const vorher = wurzel.style.scrollPaddingBottom;
+  const setzen = () => {
+    wurzel.style.scrollPaddingBottom = `${fuss.offsetHeight + FUSS_LUFT}px`;
+    const aktiv = document.activeElement;
+    if (
+      aktiv instanceof HTMLElement &&
+      aktiv !== document.body &&
+      !fuss.contains(aktiv) &&
+      typeof aktiv.scrollIntoView === "function" &&
+      aktiv.getBoundingClientRect().bottom > fuss.getBoundingClientRect().top
+    ) {
+      aktiv.scrollIntoView({ block: "nearest" });
+    }
+  };
+  setzen();
+  const groesse = typeof ResizeObserver !== "undefined" ? new ResizeObserver(setzen) : null;
+  groesse?.observe(fuss);
+  return () => {
+    groesse?.disconnect();
+    wurzel.style.scrollPaddingBottom = vorher;
+  };
+}
+
 // =============================================
 // Komponente
 // =============================================
@@ -207,16 +277,32 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Das letzte Speichern scheiterte — der Kopf sagt dann „Nicht gespeichert“
+  // statt des Stands vom letzten Erfolg (seit U5d.4 eine Statusmeldung).
+  const [speichernFehler, setSpeichernFehler] = useState(false);
   const [missingCriteria, setMissingCriteria] = useState<string[]>([]);
+  // Der Hinweis „Mindestens 75%“ erst nach dem Verlassen des Felds — sonst
+  // meldete er sich nach der ersten Ziffer von „80“. Ein geladener Wert gilt
+  // als verlassen. Spaet melden, frueh zuruecknehmen: Eine Eingabe laesst nur
+  // einen schon stehenden Hinweis stehen, solange der Wert unter 75 bleibt;
+  // ab 75 verschwindet er, ein neuer kommt erst wieder beim Verlassen (sonst
+  // meldete er sich beim Ueberschreiben eines geladenen Werts mitten im Tippen).
+  const [umfangVerlassen, setUmfangVerlassen] = useState(() =>
+    CRITERIA.some((c) => c.type === "number" && typeof values[c.key] === "number")
+  );
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const sperrGrundId = useId();
+  const erklaerungId = useId();
+  const erklaerungHilfeId = useId();
 
   // =============================================
   // Berechnungen
   // =============================================
 
   const criteriaStatus = useMemo(() => {
-    const statuses: Record<string, "fulfilled" | "missing" | "pending"> = {};
+    const statuses: Record<string, KriteriumStatus> = {};
     for (const c of CRITERIA) {
       statuses[c.key] = getStatusIndicator(c, values);
     }
@@ -247,6 +333,20 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
     return Math.round((fulfilledCount / 12) * 100);
   }, [fulfilledCount]);
 
+  // Was haelt „Antrag einreichen“ noch fest? Dieselbe Bedingung wie `canSubmit`:
+  // die Nummern der Selbstangaben, die noch nicht erfuellt sind.
+  const offeneNummern = useMemo(
+    () =>
+      CRITERIA.map((c, i) => (c.type !== "info" && criteriaStatus[c.key] !== "fulfilled" ? i + 1 : 0)).filter(
+        (n) => n > 0
+      ),
+    [criteriaStatus]
+  );
+
+  const sperrGrund = canSubmit
+    ? null
+    : `Noch offen: ${offeneNummern.length === 1 ? "Voraussetzung" : "Voraussetzungen"} ${offeneNummern.join(", ")}`;
+
   // =============================================
   // Auto-Save
   // =============================================
@@ -255,6 +355,7 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
     async (currentValues: Record<string, unknown>, currentStatement: string) => {
       setSaving(true);
       setErrorMessage(null);
+      setSpeichernFehler(false);
       try {
         // Fuer die API aufbereiten: flache Werte + Detail/Date-Felder in prerequisites zusammenfuehren
         const prerequisites: Record<string, unknown> = {};
@@ -287,7 +388,9 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
 
         setLastSaved(new Date());
       } catch (err) {
+        // Bleibt stehen, bis das naechste Speichern bzw. Einreichen beginnt (F8).
         setErrorMessage(err instanceof Error ? err.message : "Speichern fehlgeschlagen");
+        setSpeichernFehler(true);
       } finally {
         setSaving(false);
       }
@@ -397,184 +500,113 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
   // =============================================
 
   return (
-    <div className="min-h-screen bg-muted">
-      {/* Sticky Header */}
-      <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <div className="mx-auto max-w-2xl px-4 py-3">
-          <div className="flex items-center justify-between">
-            <Image
-              src="/credo_logo_claim.svg"
-              alt="CREDO"
-              width={140}
-              height={45}
-              priority
-            />
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              {saving && (
-                <span className="flex items-center gap-1.5">
-                  <div className="h-3 w-3 animate-spin rounded-full border border-primary border-t-transparent" />
-                  Speichern...
+    <FormularRahmen
+      titel="Antrag auf Verbeamtung"
+      unterzeile={initialData.organizationName}
+      kopfKlebt
+      speicherstand={
+        saving
+          ? { art: "speichert" }
+          : speichernFehler
+            ? { art: "fehler" }
+            : lastSaved
+              ? { art: "gespeichert", um: lastSaved }
+              : null
+      }
+    >
+      <h1 className="text-xl font-semibold text-ink wrap-break-word sm:text-2xl">
+        Antrag auf Übernahme ins Planstelleninhaberverhältnis
+      </h1>
+      <p className="mt-2 text-sm text-ink-2 wrap-break-word">
+        {initialData.employeeName} &middot; {initialData.organizationName}
+      </p>
+      <p className="mt-3 text-sm text-ink-2">
+        Bitte prüfen Sie die folgenden 12 Voraussetzungen. Einige Kriterien können Sie selbst bestätigten, andere
+        werden durch die Schulleitung oder den Amtsarzt geprüft. Ihre Angaben werden automatisch gespeichert.
+      </p>
+
+      {/* Stand in Worten; der Balken ist Zierde */}
+      <Anzahlstand
+        className="mt-6"
+        text={`${fulfilledCount} von 12 Voraussetzungen erfüllt`}
+        zusatz={`${pendingCount} werden später geprüft`}
+        anteil={progressPercent}
+      />
+
+      {/* ===== Die zwoelf Voraussetzungen ===== */}
+      <ol role="list" className="mt-4 space-y-4">
+        {CRITERIA.map((criterion, index) => {
+          const status = criteriaStatus[criterion.key];
+          const isMissing = missingCriteria.includes(criterion.key);
+          const pille = PILLE[status];
+          const zeigePille = status !== "missing" || SELF_CHECKABLE_KEYS.has(criterion.key);
+
+          return (
+            <li
+              key={criterion.key}
+              data-voraussetzung={criterion.key}
+              className={cn("rounded-xl bg-card", isMissing ? "ring-2 ring-critical" : "ring-1 ring-hairline")}
+            >
+              {/* Kopf: Nummer (Zierde — hoerbar in der Ueberschrift, weil der
+                  Sperrgrund offene Voraussetzungen nach Nummer nennt), Titel, Stand */}
+              <div className="flex items-start gap-3 p-4 sm:px-5">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neutral-soft text-xs font-semibold text-ink-2"
+                >
+                  {index + 1}
                 </span>
-              )}
-              {!saving && lastSaved && (
-                <span className="flex items-center gap-1.5 text-green-600">
-                  <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
-                    <path
-                      fillRule="evenodd"
-                      d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  Gespeichert
-                </span>
-              )}
-            </div>
-          </div>
-          {/* Progress Bar */}
-          <div className="mt-2">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-1">
-              <span>{fulfilledCount} von 12 Voraussetzungen erfuellt</span>
-              <span>{pendingCount} werden spaeter geprueft</span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-              <div
-                className="h-full rounded-full bg-green-500 transition-all duration-500 ease-out"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
-          </div>
-        </div>
-        <CredoLinie height={2} />
-      </header>
-
-      {/* Content */}
-      <main className="mx-auto max-w-2xl px-4 py-6 pb-32">
-        {/* Begrüßung */}
-        <div className="mb-8">
-          <h1 className="text-xl font-bold text-foreground leading-tight">
-            Antrag auf Uebernahme ins Planstelleninhaberverhaeltnis
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {initialData.employeeName} &middot; {initialData.organizationName}
-          </p>
-          <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
-            Bitte pruefen Sie die folgenden 12 Voraussetzungen. Einige Kriterien
-            koennen Sie selbst bestaetigten, andere werden durch die Schulleitung
-            oder den Amtsarzt geprueft. Ihre Angaben werden automatisch gespeichert.
-          </p>
-        </div>
-
-        {/* Fehlermeldung */}
-        {errorMessage && (
-          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 p-4">
-            <p className="text-sm font-medium text-red-800">{errorMessage}</p>
-          </div>
-        )}
-
-        {/* Kriterien-Karten */}
-        <div className="space-y-4">
-          {CRITERIA.map((criterion, index) => {
-            const status = criteriaStatus[criterion.key];
-            const isMissing = missingCriteria.includes(criterion.key);
-
-            return (
-              <div
-                key={criterion.key}
-                className={`overflow-hidden rounded-xl border bg-card shadow-sm transition-all ${
-                  isMissing
-                    ? "border-red-300 ring-1 ring-red-200"
-                    : status === "fulfilled"
-                    ? "border-green-200"
-                    : status === "pending"
-                    ? "border-border"
-                    : "border-border"
-                }`}
-              >
-                {/* Card Header */}
-                <div className="flex items-start gap-3 p-4">
-                  {/* Nummer */}
-                  <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      status === "fulfilled"
-                        ? "bg-green-100 text-green-700"
-                        : status === "pending"
-                        ? "bg-blue-50 text-blue-500"
-                        : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {status === "fulfilled" ? (
-                      <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    ) : (
-                      index + 1
-                    )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="text-sm font-semibold text-ink wrap-break-word">
+                      <span className="sr-only">{`Voraussetzung ${index + 1}: `}</span>
+                      {criterion.title}
+                    </h2>
+                    {zeigePille && <Statuspille ton={pille.ton}>{pille.text}</Statuspille>}
                   </div>
-
-                  {/* Inhalt */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-semibold text-foreground">
-                        {criterion.title}
-                      </h3>
-                      {/* Status Badge */}
-                      {status === "fulfilled" && (
-                        <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-700">
-                          erfuellt
-                        </span>
-                      )}
-                      {status === "pending" && (
-                        <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-600">
-                          wird geprueft
-                        </span>
-                      )}
-                      {status === "missing" && SELF_CHECKABLE_KEYS.has(criterion.key) && (
-                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
-                          offen
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                      {criterion.description}
-                    </p>
-                  </div>
+                  <p className="mt-1 text-xs text-ink-2">{criterion.description}</p>
+                  {isMissing && (
+                    <ZeilenHinweis ton="critical" className="mt-2">
+                      {FEHLT_LAUT_SERVER}
+                    </ZeilenHinweis>
+                  )}
                 </div>
+              </div>
 
-                {/* Card Body: Interactive Element */}
-                <div className="border-t border-border/50 bg-muted/30 px-4 py-3">
-                  {criterion.type === "info" && (
-                    <div className="flex items-center gap-2 text-xs text-blue-600">
-                      <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      {criterion.infoText}
-                    </div>
-                  )}
+              {/* Eingabe bzw. Hinweis, wer prueft */}
+              <div className="border-t border-hairline px-4 py-3 sm:px-5">
+                {criterion.type === "info" && <ZeilenHinweis ton="info">{criterion.infoText}</ZeilenHinweis>}
 
-                  {criterion.type === "checkbox" && (
-                    <label className="flex items-center gap-3 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={values[criterion.key] === true}
-                        onChange={(e) => updateValue(criterion.key, e.target.checked)}
-                        className="h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500 focus:ring-offset-0 transition-colors"
-                        autoComplete="off"
-                      />
-                      <span className="text-sm text-foreground">{criterion.checkboxLabel}</span>
-                    </label>
-                  )}
+                {(criterion.type === "checkbox" ||
+                  criterion.type === "checkbox-textarea" ||
+                  criterion.type === "checkbox-date") && (
+                  <label className={auswahlZeile(values[criterion.key] === true)}>
+                    <input
+                      type="checkbox"
+                      checked={values[criterion.key] === true}
+                      onChange={(e) => updateValue(criterion.key, e.target.checked)}
+                      className="h-5 w-5 shrink-0 cursor-pointer accent-action"
+                      autoComplete="off"
+                    />
+                    <span className="text-sm text-ink wrap-break-word">{criterion.checkboxLabel}</span>
+                  </label>
+                )}
 
-                  {criterion.type === "number" && (
-                    <div className="flex items-center gap-3">
-                      <label className="text-sm text-foreground shrink-0">
-                        Stellenumfang:
-                      </label>
+                {criterion.type === "number" && (
+                  <Feld
+                    label={criterion.fieldLabel!}
+                    fehler={
+                      umfangVerlassen &&
+                      typeof values[criterion.key] === "number" &&
+                      (values[criterion.key] as number) < 75
+                        ? "Mindestens 75% erforderlich"
+                        : null
+                    }
+                  >
+                    {(p) => (
                       <div className="relative w-32">
                         <input
+                          {...p}
                           type="number"
                           min={0}
                           max={100}
@@ -582,157 +614,142 @@ export function ApplicationForm({ token, initialData }: ApplicationFormProps) {
                           value={typeof values[criterion.key] === "number" ? (values[criterion.key] as number) : ""}
                           onChange={(e) => {
                             const num = e.target.value === "" ? undefined : Number(e.target.value);
+                            const alt = values[criterion.key];
+                            const hinweisSteht = umfangVerlassen && typeof alt === "number" && alt < 75;
+                            setUmfangVerlassen(hinweisSteht && num !== undefined && num < 75);
                             updateValue(criterion.key, num);
                           }}
+                          onBlur={() => setUmfangVerlassen(true)}
                           placeholder={criterion.placeholder}
-                          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                          className={cn(FELD_KLASSE, "pr-8")}
                           autoComplete="off"
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-ink-2">
                           %
                         </span>
                       </div>
-                      {typeof values[criterion.key] === "number" && (values[criterion.key] as number) < 75 && (
-                        <span className="text-xs text-red-500">Mindestens 75% erforderlich</span>
-                      )}
-                    </div>
-                  )}
+                    )}
+                  </Feld>
+                )}
 
-                  {criterion.type === "checkbox-textarea" && (
-                    <div className="space-y-3">
-                      <label className="flex items-center gap-3 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={values[criterion.key] === true}
-                          onChange={(e) => updateValue(criterion.key, e.target.checked)}
-                          className="h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500 focus:ring-offset-0 transition-colors"
-                          autoComplete="off"
-                        />
-                        <span className="text-sm text-foreground">{criterion.checkboxLabel}</span>
-                      </label>
-                      {values[criterion.key] === true && (
-                        <textarea
-                          value={(values[criterion.key + "Detail"] as string) || ""}
-                          onChange={(e) => updateValue(criterion.key + "Detail", e.target.value)}
-                          placeholder={criterion.placeholder}
-                          rows={2}
-                          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary resize-none"
-                          autoComplete="off"
-                        />
-                      )}
-                    </div>
-                  )}
+                {criterion.type === "checkbox-textarea" && values[criterion.key] === true && (
+                  <Feld label={criterion.fieldLabel!} className="mt-3">
+                    {(p) => (
+                      <textarea
+                        {...p}
+                        value={(values[criterion.key + "Detail"] as string) || ""}
+                        onChange={(e) => updateValue(criterion.key + "Detail", e.target.value)}
+                        placeholder={criterion.placeholder}
+                        rows={2}
+                        className={cn(FELD_KLASSE, "resize-none")}
+                        autoComplete="off"
+                      />
+                    )}
+                  </Feld>
+                )}
 
-                  {criterion.type === "checkbox-date" && (
-                    <div className="space-y-3">
-                      <label className="flex items-center gap-3 cursor-pointer select-none">
-                        <input
-                          type="checkbox"
-                          checked={values[criterion.key] === true}
-                          onChange={(e) => updateValue(criterion.key, e.target.checked)}
-                          className="h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500 focus:ring-offset-0 transition-colors"
-                          autoComplete="off"
-                        />
-                        <span className="text-sm text-foreground">{criterion.checkboxLabel}</span>
-                      </label>
-                      {values[criterion.key] === true && (
-                        <div className="flex items-center gap-2">
-                          <label className="text-sm text-muted-foreground shrink-0">Datum:</label>
-                          <input
-                            type="date"
-                            value={(values[criterion.key + "Date"] as string) || ""}
-                            onChange={(e) => updateValue(criterion.key + "Date", e.target.value)}
-                            className="rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                            autoComplete="off"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  )}
+                {criterion.type === "checkbox-date" && values[criterion.key] === true && (
+                  <Feld label={criterion.fieldLabel!} className="mt-3">
+                    {(p) => (
+                      <input
+                        {...p}
+                        type="date"
+                        value={(values[criterion.key + "Date"] as string) || ""}
+                        onChange={(e) => updateValue(criterion.key + "Date", e.target.value)}
+                        className={cn(FELD_KLASSE, "sm:w-auto")}
+                        autoComplete="off"
+                      />
+                    )}
+                  </Feld>
+                )}
 
-                  {criterion.type === "text" && (
-                    <input
-                      type="text"
-                      value={(values[criterion.key] as string) || ""}
-                      onChange={(e) => updateValue(criterion.key, e.target.value)}
-                      placeholder={criterion.placeholder}
-                      className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      autoComplete="off"
-                    />
-                  )}
-                </div>
+                {criterion.type === "text" && (
+                  <Feld label={criterion.fieldLabel!}>
+                    {(p) => (
+                      <input
+                        {...p}
+                        type="text"
+                        value={(values[criterion.key] as string) || ""}
+                        onChange={(e) => updateValue(criterion.key, e.target.value)}
+                        placeholder={criterion.placeholder}
+                        className={FELD_KLASSE}
+                        autoComplete="off"
+                      />
+                    )}
+                  </Feld>
+                )}
               </div>
-            );
-          })}
-        </div>
+            </li>
+          );
+        })}
+      </ol>
 
-        {/* Persönliche Erklärung (optional) */}
-        <div className="mt-8 rounded-xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="text-sm font-semibold text-foreground">
-            Persönliche Erklärung (optional)
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Hier koennen Sie eine persönliche Erklärung oder Anmerkungen zu Ihrem Antrag hinzufuegen.
-          </p>
-          <textarea
-            value={employeeStatement}
-            onChange={(e) => handleStatementChange(e.target.value)}
-            placeholder="Ihre persönliche Erklärung..."
-            rows={4}
-            className="mt-3 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary resize-none"
-            autoComplete="off"
-          />
-        </div>
-      </main>
+      {/* ===== Persönliche Erklärung (optional) ===== */}
+      <div className="mt-8 rounded-xl bg-card p-4 ring-1 ring-hairline sm:px-5">
+        <h2 className="text-sm font-semibold text-ink">
+          <label htmlFor={erklaerungId}>Persönliche Erklärung (optional)</label>
+        </h2>
+        <p id={erklaerungHilfeId} className="mt-1 text-xs text-ink-2">
+          Hier können Sie eine persönliche Erklärung oder Anmerkungen zu Ihrem Antrag hinzufügen.
+        </p>
+        <textarea
+          id={erklaerungId}
+          aria-describedby={erklaerungHilfeId}
+          value={employeeStatement}
+          onChange={(e) => handleStatementChange(e.target.value)}
+          placeholder="Ihre persönliche Erklärung..."
+          rows={4}
+          className={cn(FELD_KLASSE, "mt-3 resize-none")}
+          autoComplete="off"
+        />
+      </div>
 
-      {/* Sticky Footer */}
-      <footer className="fixed bottom-0 inset-x-0 z-50 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <div className="mx-auto max-w-2xl px-4 py-4">
-          <div className="flex items-center justify-between gap-4">
-            {/* Fortschritt */}
-            <div className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">
+      {/* ===== Fuss: klebt am unteren Rand, mit dem Datenschutzsatz (wie vorher im festen Fuss) ===== */}
+      <div
+        ref={fussFreihalten}
+        data-antrag-fuss=""
+        className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-hairline bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:rounded-xl sm:border-t-0 sm:ring-1 sm:ring-hairline"
+      >
+        {/* Fehler des letzten Speicher- oder Einreichversuchs — dort, wo man
+            klickt; angesagt, weil er nach der Aktion erscheint. Er bleibt, bis
+            das naechste Speichern bzw. Einreichen beginnt (F8). */}
+        {errorMessage && (
+          <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen className="mb-3">
+            {errorMessage}
+          </Hinweis>
+        )}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <div className="min-w-0">
+            <p className="text-xs text-ink-2">
+              <span className="font-medium text-ink">
                 {selfCheckableFulfilled}/{selfCheckableCount}
               </span>{" "}
-              Selbstpruefungen erfuellt
-              {pendingCount > 0 && (
-                <span className="ml-2 text-blue-500">
-                  + {pendingCount} extern
-                </span>
-              )}
-            </div>
-
-            {/* Submit Button */}
-            <button
-              onClick={handleSubmit}
-              disabled={!canSubmit || submitting}
-              className={`rounded-xl px-6 py-2.5 text-sm font-semibold transition-all ${
-                canSubmit && !submitting
-                  ? "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm active:scale-[0.98]"
-                  : "bg-muted text-muted-foreground cursor-not-allowed"
-              }`}
-            >
-              {submitting ? (
-                <span className="flex items-center gap-2">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                  Wird eingereicht...
-                </span>
-              ) : (
-                "Antrag einreichen"
-              )}
-            </button>
+              Selbstprüfungen erfüllt
+              {pendingCount > 0 && <span className="ml-2">+ {pendingCount} extern</span>}
+            </p>
+            {/* Warum „Antrag einreichen“ noch nicht geht — unter dem Stand, am Knopf als Beschreibung */}
+            {sperrGrund && (
+              <p id={sperrGrundId} className="mt-0.5 text-sm text-ink-2 wrap-break-word">
+                {sperrGrund}
+              </p>
+            )}
           </div>
+          <Button
+            variante="primary"
+            onClick={handleSubmit}
+            laedt={submitting}
+            aria-disabled={!canSubmit || undefined}
+            aria-describedby={sperrGrund ? sperrGrundId : undefined}
+            className="min-h-11 sm:shrink-0"
+          >
+            {submitting ? "Wird eingereicht..." : "Antrag einreichen"}
+          </Button>
         </div>
-
-        {/* DSGVO Footer */}
-        <div className="border-t border-border/50 bg-muted/30 px-4 py-2">
-          <p className="mx-auto max-w-2xl text-center text-[10px] text-muted-foreground leading-relaxed">
-            Ihre Daten werden gemäß der DSGVO verarbeitet und ausschliesslich für
-            den Verbeamtungsvorgang verwendet. Die Speicherung erfolgt verschluesselt
-            auf Servern der CREDO-Gruppe.
-          </p>
-        </div>
-      </footer>
-    </div>
+        {/* Datenschutz — Rechtstext, Wort fuer Wort (auch mit Ersatzschreibung) */}
+        <p className="mt-2 text-center text-xs text-ink-2 wrap-break-word">
+          Ihre Daten werden gemäß der DSGVO verarbeitet und ausschliesslich für den Verbeamtungsvorgang verwendet. Die Speicherung erfolgt verschluesselt auf Servern der CREDO-Gruppe.
+        </p>
+      </div>
+    </FormularRahmen>
   );
 }
