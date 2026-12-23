@@ -53,7 +53,9 @@ function vorgang(overrides: Record<string, unknown> = {}) {
     prerequisites: {
       subjectCombination: "Mathematik / Physik",
       workloadPercent: 75,
+      activeCommunityMembership: true,
       activeCommunityMembershipDetail: "Ev. Freikirchliche Gemeinde Minden",
+      vebsSeminarCompleted: true,
       vebsSeminarCompletedDate: "2025-11-14",
     },
     applicationData: { employeeStatement: "Ich erklaere hiermit ..." },
@@ -144,6 +146,7 @@ describe("Verbeamtungs-Resolver — Json aus dem oeffentlichen Formular", () => 
         prerequisites: {
           subjectCombination: { boese: "objekt" },
           workloadPercent: "75",
+          vebsSeminarCompleted: true,
           vebsSeminarCompletedDate: 12345,
         },
       })
@@ -278,7 +281,7 @@ describe("Verbeamtungs-Resolver — Befunde aus dem Codereview", () => {
     // dessen Route den Rumpf praktisch ungeprueft speichert.
     for (const murks of ["noch offen", "2026-13-45", "31.02.2026", ""]) {
       findCs.mockResolvedValue(
-        vorgang({ prerequisites: { vebsSeminarCompletedDate: murks } })
+        vorgang({ prerequisites: { vebsSeminarCompleted: true, vebsSeminarCompletedDate: murks } })
       );
       const { data } = await loese();
       expect(data.vebs_seminar_am).toBeUndefined();
@@ -287,8 +290,76 @@ describe("Verbeamtungs-Resolver — Befunde aus dem Codereview", () => {
 
   it("nimmt ein gueltiges Seminardatum weiterhin an", async () => {
     findCs.mockResolvedValue(
-      vorgang({ prerequisites: { vebsSeminarCompletedDate: "2025-11-14" } })
+      vorgang({ prerequisites: { vebsSeminarCompleted: true, vebsSeminarCompletedDate: "2025-11-14" } })
     );
     expect((await loese()).data.vebs_seminar_am).toBe("14.11.2025");
+  });
+});
+
+describe("Verbeamtungs-Resolver — abgewaehlte Angaben des Antrags", () => {
+  // Das Antragsformular behaelt Gemeinde und Seminardatum, wenn die Lehrkraft
+  // den Haken wieder abwaehlt (das Feld wird nur ausgeblendet), und speichert
+  // beides mit. Eine zurueckgenommene Gemeindezugehoerigkeit (Art. 9 DSGVO)
+  // gehoert in keinen Brief. Gilt nur ein Haken, der genau `true` ist — dieselbe
+  // Regel wie beim Einreichen (`value === true`); der Rumpf kommt ungeprueft aus
+  // einem oeffentlichen Formular.
+  const GEMEINDE = "Ev. Freikirchliche Gemeinde Minden";
+  const NICHT_GESETZT: unknown[] = [false, undefined, null, "true", 1, "ja"];
+
+  it.each(NICHT_GESETZT)("druckt die Gemeinde nicht bei Haken %p", async (haken) => {
+    const vor: Record<string, unknown> = { activeCommunityMembershipDetail: GEMEINDE };
+    if (haken !== undefined) vor.activeCommunityMembership = haken;
+    findCs.mockResolvedValue(vorgang({ prerequisites: vor }));
+    const { data, sensitiveFields } = await loese();
+    expect(data).not.toHaveProperty("gemeinde");
+    expect(sensitiveFields).not.toContain("gemeinde");
+  });
+
+  it.each(NICHT_GESETZT)("druckt das Seminardatum nicht bei Haken %p", async (haken) => {
+    const vor: Record<string, unknown> = { vebsSeminarCompletedDate: "2025-11-14" };
+    if (haken !== undefined) vor.vebsSeminarCompleted = haken;
+    findCs.mockResolvedValue(vorgang({ prerequisites: vor }));
+    const { data } = await loese();
+    expect(data).not.toHaveProperty("vebs_seminar_am");
+  });
+
+  it("laesst den Platzhalter wie bei einer fehlenden Angabe leer", async () => {
+    findCs.mockResolvedValue(
+      vorgang({
+        prerequisites: {
+          activeCommunityMembership: false,
+          activeCommunityMembershipDetail: GEMEINDE,
+          vebsSeminarCompleted: false,
+          vebsSeminarCompletedDate: "2025-11-14",
+        },
+      })
+    );
+    const abgewaehlt = await loese();
+    findCs.mockResolvedValue(vorgang({ prerequisites: {} }));
+    const fehlend = await loese();
+    expect(abgewaehlt).toEqual(fehlend);
+  });
+
+  it("trennt beide Haken: der eine sperrt nicht die Angabe des anderen", async () => {
+    findCs.mockResolvedValue(
+      vorgang({
+        prerequisites: {
+          activeCommunityMembership: true,
+          activeCommunityMembershipDetail: GEMEINDE,
+          vebsSeminarCompleted: false,
+          vebsSeminarCompletedDate: "2025-11-14",
+        },
+      })
+    );
+    const { data, sensitiveFields } = await loese();
+    expect(data.gemeinde).toBe(GEMEINDE);
+    expect(sensitiveFields).toContain("gemeinde");
+    expect(data).not.toHaveProperty("vebs_seminar_am");
+  });
+
+  it("fuellt beide bei gesetztem Haken", async () => {
+    const { data } = await loese();
+    expect(data.gemeinde).toBe(GEMEINDE);
+    expect(data.vebs_seminar_am).toBe("14.11.2025");
   });
 });
