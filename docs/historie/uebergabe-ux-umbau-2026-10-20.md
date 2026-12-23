@@ -85,6 +85,12 @@
    Nach dem Code-Review behoben (Logbuch, Punkt 9): Ziehen und Ablegen (`DateiAblage`, auch
    Upload-Seite), Fokus unter dem klebenden Kopf, Kleinigkeiten. Offen zur Entscheidung: Enter-Taste in
    den Formularen und sieben Befunde im Bestand (Feinplan U5, 4.8, „Nach dem Code-Review, offen“).
+10. **U5d.3 gebaut am 15.12.2026** im Zweig `ux-u5d3` auf `ux-u5d2` (Logbuch, 15.12.2026; Feinplan U5,
+    Abschnitt 4.8, „Wie gebaut: U5d.3“): BEM-Einwilligung, Kontoeinrichtung und Vertragsformular auf den
+    Bausteinen, `Feld` mit Hilfe, `auswahlZeile` geteilt, Testdaten `scripts/bem-testdaten.js`. PR #39
+    (`ux-u5d1`) ist offen; Reihenfolge: PR #39, dann `ux-u5d2`, dann `ux-u5d3` — je nach einem Merge von
+    `main`. Danach U5d.4 (Verbeamtung, Prüfseite). Offen wie bei U5d.2: Rücksprache zu den Rechtstexten,
+    Bilder ans Personalbüro.
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

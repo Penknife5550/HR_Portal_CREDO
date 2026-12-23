@@ -516,6 +516,7 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     expect(screen.getByRole("alert").textContent).toContain("Dateityp nicht erlaubt");
   });
 
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
   it("axe: Kind-Daten, Urkunde hochgeladen, Abschluss, Fehler", async () => {
     sonderfall = (a) =>
       a.method === "POST" && a.url === BASIS ? { status: 400, body: { error: "Geburtsurkunde fehlt" } } : undefined;
@@ -531,5 +532,5 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     await bestaetigen();
     await klick(knopf("Antrag absenden"));
     expect(await axeVerstoesse(body)).toEqual([]);
-  });
+  }, 30_000);
 });

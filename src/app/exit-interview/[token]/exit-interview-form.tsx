@@ -16,6 +16,7 @@
 
 import { useState, useCallback, useMemo, useEffect, useId, type FormEvent } from "react";
 import { Star } from "lucide-react";
+import { auswahlZeile } from "@/components/oeffentlich/auswahl-zeile";
 import { Bewertungsskala } from "@/components/oeffentlich/bewertungsskala";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { Fortschritt } from "@/components/oeffentlich/fortschritt";
@@ -556,14 +557,6 @@ function FreeText({
 // =============================================
 // Mehrfachauswahl (Ankreuzfelder) und Einfachauswahl (Auswahlknoepfe)
 // =============================================
-
-/** Eine Antwortzeile: ganze Flaeche klickbar, gewaehlt mit Rand in `action`. */
-function auswahlZeile(gewaehlt: boolean) {
-  return cn(
-    "flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 ring-1 ring-inset sm:px-4",
-    gewaehlt ? "bg-action-soft ring-action" : "ring-hairline hover:bg-surface",
-  );
-}
 
 function MultipleChoice({
   options,

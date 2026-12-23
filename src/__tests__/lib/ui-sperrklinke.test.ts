@@ -189,7 +189,7 @@ const MUSTER: Muster[] = [
     zaehle: perRegex(/\.toLocale(?:Date|Time)String\(/g),
     // 50 seit 03.12.2026: alte Vertragsende-Ansicht entfernt.
     // 46 seit U5d.2: Zeitraeume der Elternzeit-Leitung (2) ueber formatDatumDE.
-    gesamt: 46,
+    gesamt: 45,
     stattdessen: "formatDatumDE aus lib/format (deutsche Zeit, TT.MM.JJJJ)",
   },
   {
@@ -226,7 +226,7 @@ const MUSTER: Muster[] = [
     // 1306 seit 03.12.2026 (alte Vertragsende-Ansicht entfernt), 1314 seit U5b.7 (Kostenstellen), 1315 seit U5b.3, 1320 seit U5b.1, 1332 seit U5a: Zustandsseiten der oeffentlichen Links.
     // 1188 seit U5c: Aufgabenseite der Abteilungen (21) und Upload-Seite (57) mit Statuspillen und Tokens.
     // 1158 seit U5d.1: Exit-Interview (25) und Zeugnis-Bewertung (5) auf den Bausteinen, Skalen ohne Ampel.
-    gesamt: 1158,
+    gesamt: 1157,
     stattdessen: "Farb-Token aus globals.css; Zustaende ueber die Statuspille (Branch ux-umbau)",
   },
   {

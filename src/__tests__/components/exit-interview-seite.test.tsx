@@ -516,6 +516,7 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     }
   });
 
+  // axe ueber mehrere Zustaende braucht im Gesamtlauf mehr als die 5 s der Vorgabe.
   it("axe findet nichts: Einwilligung, Kategorie, Zusammenfassung, Fehler", async () => {
     sonderfall = (a) => (a.url.endsWith("/submit") ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
     const { container } = render(<ExitInterviewPage />);
@@ -534,5 +535,5 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     await klick(knopf("Absenden"));
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(await axeVerstoesse(container)).toEqual([]);
-  });
+  }, 30_000);
 });

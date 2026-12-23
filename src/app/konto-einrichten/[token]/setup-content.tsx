@@ -1,10 +1,24 @@
 "use client";
 
+/**
+ * Oeffentliche Seite „Portal-Zugang einrichten" (Link aus der Kontoeinladung).
+ *
+ * UX-Umbau U5d.3 (Feinplan U5, Abschnitt 4.8): beide Passwortfelder mit
+ * `Feld` (verknuepfte Beschriftung, Pflichtstern), die Regel fuer das
+ * Passwort als Hilfe am ersten Feld, Hinweise der Pruefung am betroffenen
+ * Feld, ein Fehler der Schnittstelle als angesagter `Hinweis` bis zum
+ * naechsten Versuch, Knopf aus dem Baustein. Laden, Pruefung und Absenden
+ * sind unveraendert (Charakterisierungstest `konto-einrichten-seite.test.tsx`).
+ */
+
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { Feld } from "@/components/oeffentlich/feld";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { Button } from "@/components/ui/button";
+import { Hinweis } from "@/components/ui/hinweis";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
 import { Textverweis } from "@/components/ui/textverweis";
 import { grundAusAntwort, type LinkGrund } from "@/lib/oeffentliche-links";
 
@@ -19,7 +33,11 @@ export function SetupContent({ token }: { token: string }) {
   const [email, setEmail] = useState<string>("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
+  // Fehler der Schnittstelle — bis zum naechsten Versuch.
   const [err, setErr] = useState("");
+  // Hinweise der Pruefung — am betroffenen Feld, ebenso bis zum naechsten Versuch.
+  const [pwFehler, setPwFehler] = useState("");
+  const [pw2Fehler, setPw2Fehler] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -57,16 +75,18 @@ export function SetupContent({ token }: { token: string }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
+    setPwFehler("");
+    setPw2Fehler("");
     if (pw.length < 12) {
-      setErr("Das Passwort muss mindestens 12 Zeichen lang sein.");
+      setPwFehler("Das Passwort muss mindestens 12 Zeichen lang sein.");
       return;
     }
     if (!/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/[0-9]/.test(pw)) {
-      setErr("Das Passwort muss Groß- und Kleinbuchstaben und Ziffern enthalten.");
+      setPwFehler("Das Passwort muss Groß- und Kleinbuchstaben und Ziffern enthalten.");
       return;
     }
     if (pw !== pw2) {
-      setErr("Die Passwörter stimmen nicht überein.");
+      setPw2Fehler("Die Passwörter stimmen nicht überein.");
       return;
     }
     setSaving(true);
@@ -127,52 +147,56 @@ export function SetupContent({ token }: { token: string }) {
 
   return (
     <FormularRahmen titel={TITEL} breite="schmal">
-      <div className="rounded-xl bg-card p-8 ring-1 ring-hairline">
-        <h1 className="text-xl font-bold text-foreground">Passwort festlegen</h1>
+      <div className="rounded-xl bg-card px-6 py-7 ring-1 ring-hairline sm:px-8">
+        <h1 className="text-xl font-bold text-ink">Passwort festlegen</h1>
         {phase === "formular" && (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          // `noValidate`: Pflicht und Regeln prueft die Seite selbst (Hinweis am Feld).
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             {email && (
-              <p className="text-sm text-muted-foreground">
-                Konto: <span className="font-medium text-foreground">{email}</span>
+              <p className="text-sm text-ink-2">
+                Konto: <span className="font-medium text-ink wrap-anywhere">{email}</span>
               </p>
             )}
+            {/* Fehler der Schnittstelle — angesagt; er bleibt bis zum naechsten Versuch. */}
             {err && (
-              <div className="rounded-lg border border-credo-rot/30 bg-credo-rot/10 px-4 py-2 text-sm text-credo-rot">
+              <Hinweis ton="critical" titel="Das hat nicht geklappt" ansagen>
                 {err}
-              </div>
+              </Hinweis>
             )}
-            <div>
-              <label className="text-sm font-medium text-foreground">Passwort</label>
-              <input
-                type="password"
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
-                autoComplete="new-password"
-                className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">
-                Passwort wiederholen
-              </label>
-              <input
-                type="password"
-                value={pw2}
-                onChange={(e) => setPw2(e.target.value)}
-                autoComplete="new-password"
-                className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben und einer Ziffer.
-            </p>
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded-lg bg-credo-blau px-5 py-2 text-sm font-semibold text-white hover:bg-credo-blau/90 disabled:opacity-50"
+            <Feld
+              label="Passwort"
+              pflicht
+              hilfe="Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben und einer Ziffer."
+              fehler={pwFehler}
             >
+              {(p) => (
+                <input
+                  {...p}
+                  type="password"
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                  autoComplete="new-password"
+                  className={FELD_KLASSE}
+                />
+              )}
+            </Feld>
+            <Feld label="Passwort wiederholen" pflicht fehler={pw2Fehler}>
+              {(p) => (
+                <input
+                  {...p}
+                  type="password"
+                  value={pw2}
+                  onChange={(e) => setPw2(e.target.value)}
+                  autoComplete="new-password"
+                  className={FELD_KLASSE}
+                />
+              )}
+            </Feld>
+            {/* Waehrend des Speicherns gesperrt (`aria-disabled`); auch Enter im
+                Feld loest dann kein zweites Absenden aus. */}
+            <Button type="submit" variante="primary" className="w-full" laedt={saving}>
               {saving ? "Wird gespeichert…" : "Passwort einrichten"}
-            </button>
+            </Button>
           </form>
         )}
       </div>

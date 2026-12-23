@@ -317,4 +317,33 @@ describe("Feld (U5d.2)", () => {
     expect(screen.getByRole("textbox", { name: "Anmerkung" })).not.toHaveAttribute("aria-invalid");
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("Hilfe (U5d.3): zwischen Beschriftung und Feld, beschreibt es vor dem Fehler", async () => {
+    const { container, rerender } = render(
+      <main>
+        <h1>x</h1>
+        <Feld label="Begründung" hilfe="Diese Begründung sieht nur die Personalabteilung.">
+          {(p) => <textarea {...p} />}
+        </Feld>
+      </main>,
+    );
+    const feld = screen.getByRole("textbox", { name: "Begründung" });
+    expect(feld).toHaveAccessibleDescription("Diese Begründung sieht nur die Personalabteilung.");
+    const hilfe = screen.getByText("Diese Begründung sieht nur die Personalabteilung.");
+    // Reihenfolge im Dokument: Beschriftung, Hilfe, Feld.
+    expect(container.querySelector("label")?.compareDocumentPosition(hilfe)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hilfe.compareDocumentPosition(feld)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(await axeVerstoesse(container)).toEqual([]);
+    rerender(
+      <main>
+        <h1>x</h1>
+        <Feld label="Begründung" hilfe="Diese Begründung sieht nur die Personalabteilung." fehler="Bitte ausfüllen.">
+          {(p) => <textarea {...p} />}
+        </Feld>
+      </main>,
+    );
+    expect(screen.getByRole("textbox", { name: "Begründung" })).toHaveAccessibleDescription(
+      "Diese Begründung sieht nur die Personalabteilung. Bitte ausfüllen.",
+    );
+  });
 });
