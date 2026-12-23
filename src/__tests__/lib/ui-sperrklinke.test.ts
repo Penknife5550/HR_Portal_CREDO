@@ -188,8 +188,8 @@ const MUSTER: Muster[] = [
     name: "toLocaleDateString / toLocaleTimeString",
     zaehle: perRegex(/\.toLocale(?:Date|Time)String\(/g),
     // 50 seit 03.12.2026: alte Vertragsende-Ansicht entfernt.
-    // 48 seit U5d.1: letzter Arbeitstag der Zeugnis-Bewertung ueber formatDatumDE.
-    gesamt: 48,
+    // 46 seit U5d.2: Zeitraeume der Elternzeit-Leitung (2) ueber formatDatumDE.
+    gesamt: 46,
     stattdessen: "formatDatumDE aus lib/format (deutsche Zeit, TT.MM.JJJJ)",
   },
   {
@@ -247,8 +247,8 @@ const MUSTER: Muster[] = [
     // unveraendert — nur die Summe sinkt.
     // 120 seit U5b.4, 121 seit U5b.3, 122 seit U5b.1, 126 seit U5a: Zustandsseiten der oeffentlichen Links ohne Inline-SVG.
     // 111 seit U5c: Haken und „Alle erledigt“ der Aufgabenseite, Dateiknopf der Upload-Seite mit lucide-react.
-    // 107 seit U5d.1: Sterne, Haken und Pfeil von Exit-Interview (3) und Zeugnis-Bewertung (1) aus lucide-react.
-    gesamt: 107,
+    // 106 seit U5d.2: Haken des endgueltigen Elternzeit-Antrags (1) als Statuspille.
+    gesamt: 106,
     stattdessen: "Symbol aus lucide-react",
   },
   {

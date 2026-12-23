@@ -76,6 +76,15 @@
    BEM, Konto, Vertrag, U5d.4 Verbeamtung und Prüfseite. Je Stufe zuerst Charakterisierungstests der
    alten Seite. Der PR von `ux-u5d1` erst nach dem Merge von PR #38. Offen: ein Altfehler der
    Zeugnis-Seite (Berufsgruppe, Feinplan 4.8).
+9. **U5d.2 gebaut am 15.12.2026** im Zweig `ux-u5d2` auf `ux-u5d1` (Logbuch, 15.12.2026; Feinplan U5,
+   Abschnitt 4.8, „Wie gebaut: U5d.2“): vorläufiger und endgültiger Elternzeit-Antrag und Stellungnahme
+   der Leitung auf den Bausteinen, neuer Baustein `Feld`, Testdaten `scripts/elternzeit-testdaten.js`.
+   PR #38 ist seit dem 15.12.2026 in `main`; als Nächstes der PR von `ux-u5d1` (nach einem Merge von
+   `main`), dann der von `ux-u5d2`, dann U5d.3 (BEM, Konto, Vertrag). Offen: Befund „Anmerkung zur
+   Genehmigung geht verloren“ (Fachlogik), Rücksprache zu den Rechtstexten mit Ersatzschreibung.
+   Nach dem Code-Review behoben (Logbuch, Punkt 9): Ziehen und Ablegen (`DateiAblage`, auch
+   Upload-Seite), Fokus unter dem klebenden Kopf, Kleinigkeiten. Offen zur Entscheidung: Enter-Taste in
+   den Formularen und sieben Befunde im Bestand (Feinplan U5, 4.8, „Nach dem Code-Review, offen“).
 
 Darunter der Stand vom Vormittag des 02.12.2026 (vor dem Deploy).
 

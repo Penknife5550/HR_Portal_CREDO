@@ -294,13 +294,21 @@ export const apiRateLimiter = createRateLimiter("api", {
  * von den Kopien kommen wir hier her.
  */
 export function getClientIpOrNull(quelle: Request | Headers): string | null {
-  // `"headers" in quelle` statt `quelle instanceof Headers`: `headers` ist ein
-  // Getter auf `Request.prototype`, `in` prueft also die Prototypenkette und
-  // TypeScript verengt die Union damit sauber. `instanceof` haengt dagegen
+  // `"get" in quelle` statt `quelle instanceof Headers`: `get` steht auf
+  // `Headers.prototype`, nie auf `Request` — `in` prueft die Prototypenkette,
+  // und TypeScript verengt die Union damit sauber. `instanceof` haengt dagegen
   // davon ab, ob zur Laufzeit genau EINE `Headers`-Klasse existiert — bei
   // Next.js mit seinen eigenen Web-API-Nachbauten keine Annahme, auf die man
   // eine Sicherheitsentscheidung stellen moechte.
-  const kopf = "headers" in quelle ? quelle.headers : quelle;
+  //
+  // Bis 12/2026 stand hier `"headers" in quelle`. Das traf auch das, was
+  // `await headers()` in einer Server-Komponente wirklich liefert: Der
+  // `HeadersAdapter` von Next.js haelt die rohen Kopfzeilen in einer eigenen
+  // Eigenschaft `headers` (einem blossen Objekt ohne `get`) — die Pruefseite
+  // der Beurteilung brach damit bei JEDEM Aufruf mit „kopf.get is not a
+  // function“ ab. Der Test „liest auch den Headers-Adapter von Next.js …“
+  // (`rate-limit.test.ts`) haelt das.
+  const kopf = "get" in quelle ? quelle : quelle.headers;
   const forwarded = kopf.get("x-forwarded-for");
   if (!forwarded) return null;
   const kette = forwarded

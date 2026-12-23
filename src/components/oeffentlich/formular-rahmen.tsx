@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Rahmen der oeffentlichen Link-Seiten (UX-Umbau U5a, Feinplan 4.1)
  *
@@ -22,8 +24,13 @@
  *     Unterzeile (U5c): Neben dem Logo blieben am Handy sonst nur rund 70 px
  *     fuer den Titel, und er braeche Buchstabe fuer Buchstabe um.
  *   - Farben nur aus Tokens; das Logo ist eines (`credo_logo.svg`).
+ *   - Klebt der Kopf (`kopfKlebt`), haelt `scroll-padding-top` an der Wurzel
+ *     seine Hoehe frei (WCAG 2.4.11, seit U5d.2): Sonst rollte der Browser beim
+ *     Rueckwaerts-Tabben ein Feld nur bis an die Oberkante des Fensters — unter
+ *     den Kopf. Gegenstueck zu `scroll-padding-bottom` der Fussleiste
+ *     (`SchrittFuss`); beim Aushaengen kommt der alte Wert zurueck.
  */
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import Image from "next/image";
 import { CredoLinie } from "@/components/credo-linie";
 import { formatZeitpunktDE } from "@/lib/format";
@@ -65,6 +72,26 @@ const BREITE = {
   breit: "max-w-5xl",
 } as const;
 
+/** Abstand unter dem Kopf, den `scroll-padding-top` zusaetzlich freihaelt. */
+const KOPF_LUFT = 8;
+
+/** Callback-Ref des klebenden Kopfs: seine Hoehe als `scroll-padding-top`. */
+function kopfFreihalten(kopf: HTMLElement | null) {
+  if (!kopf) return;
+  const wurzel = document.documentElement;
+  const vorher = wurzel.style.scrollPaddingTop;
+  const setzen = () => {
+    wurzel.style.scrollPaddingTop = `${kopf.offsetHeight + KOPF_LUFT}px`;
+  };
+  setzen();
+  const groesse = typeof ResizeObserver !== "undefined" ? new ResizeObserver(setzen) : null;
+  groesse?.observe(kopf);
+  return () => {
+    groesse?.disconnect();
+    wurzel.style.scrollPaddingTop = vorher;
+  };
+}
+
 export function FormularRahmen({
   titel,
   unterzeile,
@@ -74,9 +101,12 @@ export function FormularRahmen({
   kopfKlebt = false,
   children,
 }: FormularRahmenProps) {
+  // Nur der klebende Kopf haelt Platz frei; ein mitrollender verdeckt nichts.
+  const kopfRef = useCallback((kopf: HTMLElement | null) => (kopfKlebt ? kopfFreihalten(kopf) : undefined), [kopfKlebt]);
+
   return (
     <div className="flex min-h-screen flex-col bg-surface">
-      <header className={cn("bg-card", kopfKlebt && "sticky top-0 z-20")}>
+      <header ref={kopfRef} className={cn("bg-card", kopfKlebt && "sticky top-0 z-20")}>
         <div className={cn("mx-auto flex w-full items-center gap-3 px-4 py-3", BREITE[breite])}>
           <Image src="/credo_logo.svg" alt="CREDO" width={96} height={32} priority className="h-8 w-auto shrink-0" />
           <div className="min-w-0 flex-1 border-l border-hairline pl-3 sm:flex sm:items-center sm:gap-3">
