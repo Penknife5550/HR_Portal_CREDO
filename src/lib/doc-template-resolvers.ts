@@ -889,6 +889,15 @@ const verbeamtungResolver: PlaceholderResolver = async (ctx) => {
     const v = quelle[key];
     return typeof v === "number" && Number.isFinite(v) ? String(v) : undefined;
   };
+  /**
+   * Zusatzangabe zu einem Haken des Antrags — nur, solange der Haken gesetzt
+   * ist. Das Formular behaelt Gemeinde und Seminardatum, wenn die Lehrkraft den
+   * Haken wieder abwaehlt, und speichert beide mit; eine zurueckgenommene
+   * Gemeindezugehoerigkeit (Art. 9 DSGVO) gehoert in keinen Brief. Gesetzt ist
+   * nur genau `true`, wie beim Einreichen (`submit/route.ts`).
+   */
+  const angabeZuHaken = (haken: string, key: string): string | undefined =>
+    vor[haken] === true ? text(vor, key) : undefined;
   /** Ein verschachtelter Beteiligter, z.B. stakeholders.schulleitung.email */
   const beteiligter = (rolle: string, feld: string): string | undefined =>
     text(json(beteiligte[rolle]), feld);
@@ -918,7 +927,7 @@ const verbeamtungResolver: PlaceholderResolver = async (ctx) => {
 
   set("faecher", text(vor, "subjectCombination"));
   set("stellenumfang_prozent", zahl(vor, "workloadPercent"));
-  const seminar = text(vor, "vebsSeminarCompletedDate");
+  const seminar = angabeZuHaken("vebsSeminarCompleted", "vebsSeminarCompletedDate");
   if (seminar) set("vebs_seminar_am", deDateOnb(new Date(seminar)));
 
   set("schulleitung_name", beteiligter("schulleitung", "name"));
@@ -991,7 +1000,10 @@ const verbeamtungResolver: PlaceholderResolver = async (ctx) => {
     );
   }
 
-  setGeschuetzt("gemeinde", text(vor, "activeCommunityMembershipDetail"));
+  setGeschuetzt(
+    "gemeinde",
+    angabeZuHaken("activeCommunityMembership", "activeCommunityMembershipDetail"),
+  );
   setGeschuetzt("antrag_erklaerung", text(antrag, "employeeStatement"));
 
   return { data, sensitiveFields };
