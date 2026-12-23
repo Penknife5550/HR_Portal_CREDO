@@ -711,6 +711,20 @@ describe("Hochladen", () => {
     expect(label.className).toContain("min-h-11");
   });
 
+  it("hineingezogene Dateien gehen denselben Weg wie gewählte (U5d.2)", async () => {
+    uhrStellen();
+    await zeigeSeite();
+    const ablage = dateiFeld("Aufenthaltstitel").closest("[data-datei-ablage]")!;
+    await act(async () => {
+      const dataTransfer = { types: ["Files"], files: [datei("vorne.jpg", "image/jpeg")], dropEffect: "none" };
+      fireEvent.dragOver(ablage, { dataTransfer });
+      fireEvent.drop(ablage, { dataTransfer });
+    });
+    await ruhe();
+    expect(uploads().map((u) => u.url)).toEqual([`${BASIS}/positionen/p-titel/dateien`]);
+    expect(uploads().map((u) => u.dateien.map((d) => d.name))).toEqual([["vorne.jpg"]]);
+  });
+
   it("eine Anfrage je Datei, nacheinander, mit genau einem Feld „datei“", async () => {
     uhrStellen();
     await zeigeSeite();

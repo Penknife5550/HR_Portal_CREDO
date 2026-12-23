@@ -469,16 +469,17 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     await zeigeSeite();
     await einwilligen();
     await klick(knopf("Weiter"));
-    const sterne = screen.getByRole("radiogroup", { name: "Wie zufrieden waren Sie insgesamt?" });
-    expect(screen.getByRole("radiogroup", { name: "Wie wahrscheinlich empfehlen Sie uns weiter?" })).toBeTruthy();
+    const sterne = screen.getByRole("radiogroup", { name: "Frage 1: Wie zufrieden waren Sie insgesamt?" });
+    expect(screen.getByRole("radiogroup", { name: "Frage 2: Wie wahrscheinlich empfehlen Sie uns weiter?" })).toBeTruthy();
     await klick(screen.getByRole("radio", { name: "4 Sterne" }));
     expect(screen.getByRole("radio", { name: "4 Sterne" }).getAttribute("aria-checked")).toBe("true");
     expect(sterne.getAttribute("data-bewertungsskala")).toBe("stern");
     await klick(screen.getByRole("radio", { name: "8 von 10" }));
     await klick(knopf("Weiter"));
-    expect(screen.getByRole("group", { name: /Was hat Ihnen gefallen\?/ })).toBeTruthy();
-    expect(screen.getByRole("group", { name: /Würden Sie wiederkommen\?/ })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Was möchten Sie uns mitgeben?" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: /^Frage 2: Was hat Ihnen gefallen\?/ })).toBeTruthy();
+    expect(screen.getByRole("group", { name: /^Frage 3: Würden Sie wiederkommen\?/ })).toBeTruthy();
+    // Die Nummer ist hoerbar: Der Sperrgrund nennt offene Fragen nach ihr.
+    expect(screen.getByRole("textbox", { name: "Frage 1: Was möchten Sie uns mitgeben?" })).toBeTruthy();
   });
 
   it("meldet den Speicherstand im Kopf", async () => {

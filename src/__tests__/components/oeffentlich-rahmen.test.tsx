@@ -13,6 +13,8 @@
  */
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { DateiAblage } from "@/components/oeffentlich/datei-ablage";
+import { Feld } from "@/components/oeffentlich/feld";
 import { Fortschritt, fortschrittText } from "@/components/oeffentlich/fortschritt";
 import { FormularRahmen, speicherstandText } from "@/components/oeffentlich/formular-rahmen";
 import { KontaktAnbieter } from "@/components/oeffentlich/kontakt";
@@ -55,6 +57,29 @@ describe("FormularRahmen", () => {
     expect(speicherstandText({ art: "gespeichert" })).toBe("Gespeichert");
     expect(speicherstandText({ art: "fehler" })).toBe("Nicht gespeichert");
     expect(speicherstandText({ art: "gespeichert", um: "2026-07-01T06:30:00Z" })).toBe("Gespeichert 08:30");
+  });
+
+  it("klebender Kopf haelt seine Hoehe per scroll-padding-top frei und gibt den alten Wert zurueck", () => {
+    document.documentElement.style.scrollPaddingTop = "12px";
+    const { unmount } = render(
+      <FormularRahmen titel="T" kopfKlebt>
+        <h1>x</h1>
+      </FormularRahmen>,
+    );
+    // jsdom kennt kein Layout: offsetHeight ist 0, es bleibt die Luft.
+    expect(document.documentElement.style.scrollPaddingTop).toBe("8px");
+    unmount();
+    expect(document.documentElement.style.scrollPaddingTop).toBe("12px");
+    document.documentElement.style.scrollPaddingTop = "";
+  });
+
+  it("ein mitrollender Kopf laesst scroll-padding-top in Ruhe", () => {
+    render(
+      <FormularRahmen titel="T">
+        <h1>x</h1>
+      </FormularRahmen>,
+    );
+    expect(document.documentElement.style.scrollPaddingTop).toBe("");
   });
 });
 
@@ -205,3 +230,91 @@ describe("SchrittFuss", () => {
   });
 });
 
+describe("DateiAblage (U5d.2)", () => {
+  const PDF = () => new File(["%PDF-1.4"], "a.pdf", { type: "application/pdf" });
+
+  function ablegen(ziel: Element, typen: string[], dateien: File[]) {
+    const dataTransfer = { types: typen, files: dateien, dropEffect: "none" };
+    const ueber = fireEvent.dragOver(ziel, { dataTransfer });
+    const ab = fireEvent.drop(ziel, { dataTransfer });
+    // fireEvent liefert false, wenn die Seite preventDefault() gerufen hat.
+    return { abgefangen: !ueber && !ab, dropEffect: dataTransfer.dropEffect };
+  }
+
+  it("nimmt hineingezogene Dateien an und gibt sie weiter", () => {
+    const onDateien = jest.fn();
+    render(
+      <DateiAblage onDateien={onDateien}>
+        <span>Knopf</span>
+      </DateiAblage>,
+    );
+    const r = ablegen(screen.getByText("Knopf"), ["Files"], [PDF()]);
+    expect(r).toEqual({ abgefangen: true, dropEffect: "copy" });
+    expect(onDateien).toHaveBeenCalledTimes(1);
+    expect(onDateien.mock.calls[0][0].map((f: File) => f.name)).toEqual(["a.pdf"]);
+  });
+
+  it("laesst gezogenen Text beim Browser", () => {
+    const onDateien = jest.fn();
+    render(
+      <DateiAblage onDateien={onDateien}>
+        <span>Knopf</span>
+      </DateiAblage>,
+    );
+    expect(ablegen(screen.getByText("Knopf"), ["text/plain"], []).abgefangen).toBe(false);
+    expect(onDateien).not.toHaveBeenCalled();
+  });
+
+  it("gesperrt: faengt die Ablage ab, nimmt aber nichts an", () => {
+    const onDateien = jest.fn();
+    render(
+      <DateiAblage onDateien={onDateien} gesperrt>
+        <span>Knopf</span>
+      </DateiAblage>,
+    );
+    expect(ablegen(screen.getByText("Knopf"), ["Files"], [PDF()])).toEqual({ abgefangen: true, dropEffect: "none" });
+    expect(onDateien).not.toHaveBeenCalled();
+  });
+});
+
+describe("Feld (U5d.2)", () => {
+  it("verknuepft Beschriftung und Feld; der Pflichtstern gehoert nicht zum Namen", async () => {
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <Feld label="Geburtsdatum" pflicht>
+          {(p) => <input {...p} type="date" />}
+        </Feld>
+        <Feld label="Anmerkung">{(p) => <textarea {...p} />}</Feld>
+      </main>,
+    );
+    const datum = screen.getByLabelText(/^Geburtsdatum/);
+    expect(datum).toBeRequired();
+    expect(datum).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("textbox", { name: "Anmerkung" })).not.toBeRequired();
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe(" *");
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("Fehler: unter dem Feld, beschreibt es, setzt aria-invalid und wird angesagt", async () => {
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <Feld label="Anmerkung" fehler="Bitte mind. 10 Zeichen Begründung angeben.">
+          {(p) => <textarea {...p} />}
+        </Feld>
+      </main>,
+    );
+    const feld = screen.getByRole("textbox", { name: "Anmerkung" });
+    expect(feld).toHaveAttribute("aria-invalid", "true");
+    expect(feld).toHaveAccessibleDescription("Bitte mind. 10 Zeichen Begründung angeben.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Bitte mind. 10 Zeichen Begründung angeben.");
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("ein leerer Fehler ist keiner", () => {
+    render(<Feld label="Anmerkung" fehler="  ">{(p) => <textarea {...p} />}</Feld>);
+    expect(screen.getByRole("textbox", { name: "Anmerkung" })).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
