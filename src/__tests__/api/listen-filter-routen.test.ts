@@ -8,6 +8,11 @@
  *  - `?from=`/`?to=` gelten in Berliner Kalendertagen, Unlesbares = 400 statt
  *    500; Mutterschutz und Elternzeit lesen den Zeitraum jetzt überhaupt;
  *  - `GET /api/civil-service/export` gibt es (der Knopf „CSV“ führte auf 404).
+ *
+ * Die Onboarding-Liste (`GET /api/onboarding`) kennt keinen Zeitraum, hatte
+ * aber dieselbe Lücke bei der Einrichtung — nachgezogen nach dem Review vom
+ * 28.12.2026. Gerade sie lässt mit `PORTAL_ROLES` auch Einrichtungsleitung
+ * und Vorgesetzte zu.
  */
 
 const mockGetSession = jest.fn();
@@ -19,6 +24,9 @@ const mockPrisma = {
   civilServiceProcess: modell(),
   mutterschutzProzess: modell(),
   elternzeitProzess: modell(),
+  onboardingProcess: modell(),
+  // Die Onboarding-Liste lädt dazu die Schritt-Konfiguration der Vorlagen.
+  formTemplate: modell(),
 };
 
 jest.mock("@/lib/auth", () => ({ getSession: () => mockGetSession() }));
@@ -37,6 +45,7 @@ import { GET as verbeamtung } from "@/app/api/civil-service/route";
 import { GET as verbeamtungExport } from "@/app/api/civil-service/export/route";
 import { GET as mutterschutz } from "@/app/api/mutterschutz/route";
 import { GET as elternzeit } from "@/app/api/elternzeit/route";
+import { GET as onboarding } from "@/app/api/onboarding/route";
 import { ZEITRAUM_UNGUELTIG } from "@/lib/listen-filter";
 
 const HR = { userId: "hr1", email: "hr@beispiel.invalid", role: "HR_SACHBEARBEITER", firstName: "H", lastName: "S" };
@@ -96,6 +105,35 @@ describe.each(ROUTEN)("%s: Zeitraum", (_name, get, pfad, modellName, feld) => {
       gte: new Date("2026-11-30T23:00:00.000Z"),
       lt: new Date("2026-12-10T23:00:00.000Z"),
     });
+  });
+});
+
+describe("Onboarding", () => {
+  const listenWhere = () => mockPrisma.onboardingProcess.findMany.mock.calls[0][0].where;
+  const zaehlWhere = () => mockPrisma.onboardingProcess.count.mock.calls[0][0].where;
+
+  it("fremde Einrichtung: leere Liste statt fremder Vorgänge, auch in der Gesamtzahl", async () => {
+    mockGetSession.mockResolvedValue({ ...HR, role: "EINRICHTUNGSLEITUNG" });
+    const res = await aufruf(onboarding, "/api/onboarding", "?organizationId=org-fremd");
+    expect(res.status).toBe(200);
+    expect(listenWhere().organizationId).toEqual({ in: [] });
+    expect(zaehlWhere().organizationId).toEqual({ in: [] });
+  });
+
+  it("erlaubte Einrichtung: engt ein", async () => {
+    await aufruf(onboarding, "/api/onboarding", "?organizationId=org-1");
+    expect(listenWhere().organizationId).toBe("org-1");
+  });
+
+  it("ohne Auswahl: der Mandantenfilter unverändert", async () => {
+    await aufruf(onboarding, "/api/onboarding", "");
+    expect(listenWhere().organizationId).toEqual(ERLAUBT.organizationId);
+  });
+
+  it("ohne Mandantenbeschränkung: die gewählte Einrichtung", async () => {
+    mockOrgFilter.mockResolvedValue({});
+    await aufruf(onboarding, "/api/onboarding", "?organizationId=org-9");
+    expect(listenWhere().organizationId).toBe("org-9");
   });
 });
 

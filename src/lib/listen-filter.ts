@@ -2,6 +2,9 @@
  * Filter der Vorgangslisten (Offboarding, Verbeamtung, Vertragsende,
  * Mutterschutz, Elternzeit und ihre CSV-Exporte) — rein, ohne Prisma.
  *
+ * Die Onboarding-Liste (`GET /api/onboarding`) nimmt nur `mandantBedingung`
+ * (seit 28.12.2026) — einen Zeitraum kennt sie nicht.
+ *
  * Neben `status-filter.ts`; beide lesen Parameter der Liste. Entstanden nach
  * dem Review vom 10.12.2026 (Übergabe UX-Umbau, Punkt 6):
  *
