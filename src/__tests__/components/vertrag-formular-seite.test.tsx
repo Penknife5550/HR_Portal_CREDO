@@ -743,6 +743,14 @@ describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
     const feld = screen.getByRole("textbox", { name: "Stellenbezeichnung" });
     expect(feld.getAttribute("aria-invalid")).toBe("true");
     expect(feld).toHaveAccessibleDescription("250 / 200 Zeichen – bitte kürzen Sie die Angabe.");
+    // Der Zaehler steht schon beim Laden und aendert sich mit jedem Zeichen —
+    // als Ansage hoerte man ihn bei jedem Tastendruck.
+    expect(screen.queryByRole("alert")).toBeNull();
+    await tippe(feld, "x".repeat(230));
+    expect(feld).toHaveAccessibleDescription("230 / 200 Zeichen – bitte kürzen Sie die Angabe.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await tippe(feld, "x".repeat(200));
+    expect(feld.hasAttribute("aria-invalid")).toBe(false);
   });
 
   it("Fehler angesagt über den Knöpfen; „Zwischengespeichert.“ als Statusmeldung", async () => {
@@ -755,6 +763,20 @@ describe("Bausteine und Barrierefreiheit (U5d.3)", () => {
     await klick(knopf("Zwischenspeichern"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Zwischengespeichert.");
+  });
+
+  it("derselbe Fehler bei einem zweiten Absenden wird erneut angesagt (neues Element)", async () => {
+    await zeigeSeite();
+    await waehle(UEBERNAHME);
+    await klick(knopf("Verbindlich absenden"));
+    const erste = screen.getByRole("alert");
+    expect(erste.textContent).toContain("Bitte beantworten Sie die Frage zur Abstimmung mit Vorstand/Geschäftsführung.");
+    await klick(knopf("Verbindlich absenden"));
+    const zweite = screen.getByRole("alert");
+    expect(zweite.textContent).toContain("Bitte beantworten Sie die Frage zur Abstimmung mit Vorstand/Geschäftsführung.");
+    // Angesagt wird eine Meldung, wenn sie erscheint — bliebe das Element
+    // stehen, hoerte beim zweiten Versuch niemand etwas.
+    expect(zweite).not.toBe(erste);
   });
 
   it("während des Zwischenspeicherns lädt der Knopf, Absenden ist gesperrt", async () => {

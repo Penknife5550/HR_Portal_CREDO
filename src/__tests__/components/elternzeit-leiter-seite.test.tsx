@@ -317,6 +317,20 @@ describe("Bausteine und Barrierefreiheit (U5d.2)", () => {
     expect(screen.queryByText("Das hat nicht geklappt")).toBeNull();
   });
 
+  it("derselbe Hinweis bei einem zweiten Ablehnen wird erneut angesagt (neues Element)", async () => {
+    await zeigeSeite();
+    await klick(knopf("Ablehnen"));
+    const erste = screen.getByRole("alert");
+    await tippe(anmerkung(), "kurz");
+    await klick(knopf("Ablehnen"));
+    const zweite = screen.getByRole("alert");
+    expect(zweite.textContent).toBe("Bitte mind. 10 Zeichen Begründung angeben.");
+    // Angesagt wird eine Meldung, wenn sie erscheint — bliebe das Element
+    // stehen, hoerte beim zweiten Versuch niemand etwas.
+    expect(zweite).not.toBe(erste);
+    expect(postAnfragen()).toHaveLength(0);
+  });
+
   it("während des Absendens lädt der gewählte Knopf, der andere ist gesperrt", async () => {
     let freigeben: (() => void) | undefined;
     await zeigeSeite();

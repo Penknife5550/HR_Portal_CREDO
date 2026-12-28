@@ -1,27 +1,41 @@
 /**
  * AuditView — Read-Only-Sicht der Verify-Page (Phase 6).
  *
- * Server-Component, kein Client-Bundle. Wird mobil, im Inkognito-Browser
+ * Server-Component, kein eigener Client-Code. Wird mobil, im Inkognito-Browser
  * und via QR-Code-Scan aus dem PDF aufgerufen — entsprechend leichtgewichtig.
  *
- * CREDO CI: Theme-Variablen, Montserrat, keine Hex-Hartcodes.
+ * Seit U5d.4 (Feinplan U5, 4.8) im `FormularRahmen` der oeffentlichen Seiten
+ * (der Rahmen ist eine Client-Komponente, bekommt aber nur Text): Die
+ * Ueberschrift ist die `h1` im Inhalt, die Abschnitte sind `Gruppe`/`Zeile`.
+ *   - Stand in Worten statt des Steppers (Entscheidung F12): Der Stepper
+ *     zeigte den aktuellen Schritt nur ueber Farbe und Abkuerzungen.
+ *   - Noten neutral, mit dem Wort der Skala sichtbar (F9) — frueher Ampelfarben
+ *     und das Wort nur im Tooltip. Ja/Nein/Teilweise und das Gesamturteil
+ *     ebenfalls neutral als Text (E1): eine Bewertung ist kein Zustand.
+ *   - Rechtsgrundlagen mit voller Bezeichnung sichtbar (frueher nur Tooltip).
+ *   - Nichts wird abgeschnitten (frueher `truncate` an Namen und Hinweisen).
+ *   - Der Fussvermerk steht AUSSERHALB von `main` (contentinfo).
+ * Wortlaut, Datenzuschnitt und Rechenweg der Schnitte sind unveraendert.
  */
 
-import { BeurteilungStatusStepper } from "@/components/beurteilung-status-stepper";
-import { CredoLinie } from "@/components/credo-linie";
-import { deriveBeurteilungStatus } from "@/lib/beurteilung-status";
+import type { ReactNode } from "react";
+import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
+import { Gruppe, Zeile } from "@/components/ui/gruppe";
+import { beurteilungStandText, deriveBeurteilungStatus } from "@/lib/beurteilung-status";
 import { formatDatumDE, formatZeitpunktDE } from "@/lib/format";
 import {
   BRL_SCALE_LABELS,
   SCHULNOTEN_SCALE_LABELS,
 } from "@/lib/beurteilung-defaults";
-import { LEGAL_REFERENCES } from "@/lib/legal-references";
+import { getLegalReferences } from "@/lib/legal-references";
 import { REFERENZ_LABELS } from "@/lib/referenz-labels";
 import {
   AUDIT_ACTION_LABELS,
   buildVerifyHash,
   type VerifyAssessmentData,
 } from "@/lib/verify-assessment";
+import { NoteMarke } from "@/components/oeffentlich/note-marke";
+import { PRUEFSEITE_TITEL } from "./texte";
 
 interface SnapshotCriterion {
   id: string;
@@ -59,6 +73,9 @@ function formatDate(iso: string | null | undefined): string {
   return formatDatumDE(iso) || "—";
 }
 
+/** Klassen einer kleinen Beschriftung ueber einem Freitext in einer Zeile. */
+const KLEINE_BESCHRIFTUNG = "text-xs font-medium text-ink-2";
+
 export function AuditView({ data }: { data: VerifyAssessmentData }) {
   const { process, assessment, auditLog } = data;
   const isBeurteilung = assessment.assessmentType === "BEURTEILUNG";
@@ -92,136 +109,75 @@ export function AuditView({ data }: { data: VerifyAssessmentData }) {
       )
     : [];
 
-  function gradeColor(grade: number): string {
-    const isBest = scaleType === "BRL_1_5" ? grade === 5 : grade === 1;
-    const isGood = scaleType === "BRL_1_5" ? grade === 4 : grade === 2;
-    const isMid = grade === 3;
-    const isBelow = scaleType === "BRL_1_5" ? grade === 2 : grade === 4;
-    if (isBest || isGood) return "bg-credo-gruen text-white";
-    if (isMid) return "bg-credo-gelb text-white";
-    if (isBelow) return "bg-orange-500 text-white";
-    return "bg-credo-rot text-white";
-  }
-
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto max-w-3xl px-4 py-5 sm:px-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
-                CREDO HR-Portal
-              </p>
-              <h1 className="mt-1 text-xl font-bold text-gray-900 sm:text-2xl">
-                Verifikation Dienstliche Beurteilung
-              </h1>
-              <p className="mt-1 text-xs text-gray-500">
-                Read-Only-Audit-Sicht für Bezirksregierung und unabhängige
-                Auditoren
-              </p>
-            </div>
+    <>
+      <FormularRahmen titel={PRUEFSEITE_TITEL} unterzeile={process.organizationName}>
+        <h1 className="text-xl font-semibold text-ink wrap-break-word sm:text-2xl">
+          Verifikation Dienstliche Beurteilung
+        </h1>
+        <p className="mt-1 text-sm text-ink-2">
+          Read-Only-Audit-Sicht für Bezirksregierung und unabhängige Auditoren
+        </p>
+
+        <div className="mt-6 space-y-6">
+          {/* Pruefcode (wie im PDF) und Stand in Worten (F12); Gruppe ohne Titel, kein eigener Bereich */}
+          <Gruppe>
             {verifyHash && (
-              <div className="shrink-0 text-right">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-credo-gruen">
-                  Verifikations-Code
-                </p>
-                <p className="font-mono text-sm font-bold text-gray-900 sm:text-base">
-                  {verifyHash}
-                </p>
-              </div>
+              <Zeile label="Verifikations-Code">
+                <span className="font-mono text-base font-semibold">{verifyHash}</span>
+              </Zeile>
             )}
-          </div>
-        </div>
-        <CredoLinie />
-      </header>
+            <Zeile label="Workflow-Status">{beurteilungStandText(status)}</Zeile>
+          </Gruppe>
 
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
-        {/* Status-Stepper */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <p className="mb-3 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
-            Workflow-Status
-          </p>
-          <BeurteilungStatusStepper status={status} variant="full" />
-        </section>
+          {/* Stammdaten */}
+          <Gruppe titel="Stammdaten">
+            <Zeile label="Vorgang">{process.displayId}</Zeile>
+            <Zeile label="Beurteilung">
+              {`${assessment.assessmentNumber}. ${isBeurteilung ? "Unterrichtsbesuch" : "Referenz"}`}
+            </Zeile>
+            <Zeile label="Lehrkraft">{`${process.employeeFirstName} ${process.employeeLastName}`}</Zeile>
+            <Zeile label="Personal-Nr.">{process.employeePersonalNr ?? "—"}</Zeile>
+            <Zeile label="Schulträger / Mandant">
+              {`${process.mandantNumber} — ${process.organizationName}`}
+            </Zeile>
+            <Zeile label="Schulleitung">
+              {assessment.recipientName
+                ? `${assessment.recipientName} (${assessment.recipientEmail})`
+                : assessment.recipientEmail}
+            </Zeile>
+          </Gruppe>
 
-        {/* Stammdaten */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-bold text-gray-900">Stammdaten</h2>
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-            <Row label="Vorgang" value={process.displayId} />
-            <Row
-              label="Beurteilung"
-              value={`${assessment.assessmentNumber}. ${
-                isBeurteilung ? "Unterrichtsbesuch" : "Referenz"
-              }`}
-            />
-            <Row
-              label="Lehrkraft"
-              value={`${process.employeeFirstName} ${process.employeeLastName}`}
-            />
-            <Row
-              label="Personal-Nr."
-              value={process.employeePersonalNr ?? "—"}
-            />
-            <Row
-              label="Schulträger / Mandant"
-              value={`${process.mandantNumber} — ${process.organizationName}`}
-            />
-            <Row
-              label="Schulleitung"
-              value={
-                assessment.recipientName
-                  ? `${assessment.recipientName} (${assessment.recipientEmail})`
-                  : assessment.recipientEmail
-              }
-            />
-          </dl>
-        </section>
+          {isBeurteilung && (
+            <>
+              {/* Vorbereitung */}
+              <Gruppe titel="Vorbereitung">
+                <Zeile label="Termin">{formatDateTime(assessment.scheduledDate)}</Zeile>
+                <Zeile label="Angekündigt am">{formatDateTime(assessment.announcedAt)}</Zeile>
+                <Zeile label="Fach">{assessment.fach ?? "—"}</Zeile>
+                <Zeile label="Klasse / Lerngruppe">{assessment.klasse ?? "—"}</Zeile>
+                <Zeile label="Vertrauenslehrkraft">{assessment.vertrauenslehrkraft ?? "—"}</Zeile>
+                <Zeile label="Befangenheit">
+                  {assessment.unbiasedConfirmed
+                    ? `Keine bestätigt (${formatDateTime(assessment.unbiasedConfirmedAt)})`
+                    : "Nicht bestätigt"}
+                </Zeile>
+                <Rechtsgrundlage keys={["BRL_4_10", "BRL_8_3"]} />
+              </Gruppe>
 
-        {isBeurteilung && (
-          <>
-            {/* Vorbereitung */}
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <h2 className="text-sm font-bold text-gray-900">Vorbereitung</h2>
-                <LegalBadge keys={["BRL_4_10", "BRL_8_3"]} />
-              </div>
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                <Row label="Termin" value={formatDateTime(assessment.scheduledDate)} />
-                <Row label="Angekündigt am" value={formatDateTime(assessment.announcedAt)} />
-                <Row label="Fach" value={assessment.fach ?? "—"} />
-                <Row label="Klasse / Lerngruppe" value={assessment.klasse ?? "—"} />
-                <Row
-                  label="Vertrauenslehrkraft"
-                  value={assessment.vertrauenslehrkraft ?? "—"}
-                />
-                <Row
-                  label="Befangenheit"
-                  value={
-                    assessment.unbiasedConfirmed
-                      ? `✓ Keine bestätigt (${formatDateTime(assessment.unbiasedConfirmedAt)})`
-                      : "Nicht bestätigt"
+              {/* Bewertungen */}
+              {snapshot && sortedCategories.length > 0 && (
+                <Gruppe
+                  titel="Bewertungen"
+                  beschreibung={`Skala-Snapshot zum Zeitpunkt der Beurteilung — ${
+                    scaleType === "BRL_1_5" ? "5 = beste Note" : "1 = beste Note"
+                  }`}
+                  aktion={
+                    <span className="inline-flex rounded-md bg-neutral-soft px-2 py-0.5 text-xs font-semibold text-ink">
+                      {scaleType === "BRL_1_5" ? "BRL 1–5" : "Schulnoten 1–6"}
+                    </span>
                   }
-                  positive={Boolean(assessment.unbiasedConfirmed)}
-                />
-              </dl>
-            </section>
-
-            {/* Bewertungen */}
-            {snapshot && sortedCategories.length > 0 && (
-              <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-bold text-gray-900">Bewertungen</h2>
-                  <span className="inline-flex rounded-full bg-credo-blau/10 px-2.5 py-0.5 text-[10px] font-semibold text-credo-blau">
-                    {scaleType === "BRL_1_5" ? "BRL 1–5" : "Schulnoten 1–6"}
-                  </span>
-                </div>
-                <p className="mb-3 text-[11px] text-gray-500">
-                  Skala-Snapshot zum Zeitpunkt der Beurteilung —{" "}
-                  {scaleType === "BRL_1_5" ? "5 = beste Note" : "1 = beste Note"}
-                </p>
-                <div className="space-y-3">
+                >
                   {sortedCategories.map((cat) => {
                     const sortedCriteria = [...cat.criteria].sort(
                       (a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0),
@@ -243,297 +199,165 @@ export function AuditView({ data }: { data: VerifyAssessmentData }) {
                         : null;
 
                     return (
-                      <div
-                        key={cat.id}
-                        className="overflow-hidden rounded-xl border border-gray-100"
-                      >
-                        <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50 px-4 py-2.5">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-gray-900">
-                              {cat.name}
-                            </p>
-                            {cat.legalReference && (
-                              <span className="mt-1 inline-flex rounded bg-credo-blau/10 px-1.5 py-0.5 text-[9px] font-semibold text-credo-blau">
-                                {cat.legalReference}
-                              </span>
-                            )}
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <p className="text-xs text-gray-500">
-                              {countRated}/{sortedCriteria.length}
-                            </p>
-                            {avg !== null && (
-                              <p className="text-sm font-bold text-gray-900">
-                                Ø {avg.toFixed(2)}
+                      <div key={cat.id} className="divide-y divide-hairline">
+                        {/* Kopf der Kategorie: Name, Rechtsgrundlage, Zaehler, Schnitt */}
+                        <Zeile>
+                          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                            <div className="min-w-0 flex-1 basis-48 wrap-break-word">
+                              <h3 className="font-semibold text-ink">{cat.name}</h3>
+                              {cat.legalReference && (
+                                <p className="mt-0.5 text-xs text-ink-2">{cat.legalReference}</p>
+                              )}
+                            </div>
+                            <div className="text-right wrap-break-word">
+                              <p className="text-xs text-ink-2">
+                                <span className="sr-only">bewertet </span>
+                                {countRated}/{sortedCriteria.length}
                               </p>
-                            )}
+                              {avg !== null && (
+                                <p className="font-semibold text-ink">
+                                  <Schnitt wert={avg} />
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                        <div className="divide-y divide-gray-100">
-                          {sortedCriteria.map((cr) => {
-                            const grade = ratings[cr.id];
-                            return (
-                              <div
-                                key={cr.id}
-                                className="flex items-center justify-between gap-3 px-4 py-2.5"
-                              >
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm text-gray-800">
-                                    {cr.name}
-                                  </p>
-                                  {cr.description && (
-                                    <p className="truncate text-[11px] text-gray-400">
-                                      {cr.description}
-                                    </p>
-                                  )}
-                                </div>
-                                {typeof grade === "number" ? (
-                                  <span
-                                    className={`inline-flex h-7 min-w-7 items-center justify-center rounded px-2 text-xs font-bold ${gradeColor(grade)}`}
-                                    title={scaleLabels[String(grade)]}
-                                  >
-                                    {grade}
-                                  </span>
-                                ) : (
-                                  <span className="text-xs text-gray-300">—</span>
+                        </Zeile>
+                        {sortedCriteria.map((cr) => (
+                          <Zeile key={cr.id}>
+                            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                              <div className="min-w-0 flex-1 basis-48 wrap-break-word">
+                                <p className="text-ink">{cr.name}</p>
+                                {cr.description && (
+                                  <p className="mt-0.5 text-xs text-ink-2">{cr.description}</p>
                                 )}
                               </div>
-                            );
-                          })}
-                        </div>
+                              <NoteMarke
+                                note={ratings[cr.id]}
+                                wort={typeof ratings[cr.id] === "number" ? scaleLabels[String(ratings[cr.id])] : undefined}
+                              />
+                            </div>
+                          </Zeile>
+                        ))}
                       </div>
                     );
                   })}
-                </div>
-              </section>
-            )}
+                </Gruppe>
+              )}
 
-            {/* Gesamturteil */}
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <h2 className="text-sm font-bold text-gray-900">Gesamturteil</h2>
-                <LegalBadge keys={["BRL_7_5"]} />
-              </div>
-              <div className="space-y-3 rounded-xl border border-gray-100 bg-gray-50 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-500">
-                    Erfüllt die Anforderungen?
-                  </span>
-                  {assessment.meetsRequirementsManual === true ? (
-                    <span className="inline-flex rounded-full bg-credo-gruen/15 px-3 py-1 text-xs font-bold text-credo-gruen">
-                      ✓ Ja, erfüllt
-                    </span>
-                  ) : assessment.meetsRequirementsManual === false ? (
-                    <span className="inline-flex rounded-full bg-credo-rot/15 px-3 py-1 text-xs font-bold text-credo-rot">
-                      ✗ Nein, erfüllt nicht
-                    </span>
-                  ) : (
-                    <span className="text-xs text-gray-400">
-                      Keine Entscheidung
-                    </span>
-                  )}
-                </div>
+              {/* Gesamturteil */}
+              <Gruppe titel="Gesamturteil">
+                <Zeile label="Erfüllt die Anforderungen?">
+                  {assessment.meetsRequirementsManual === true
+                    ? "Ja, erfüllt"
+                    : assessment.meetsRequirementsManual === false
+                      ? "Nein, erfüllt nicht"
+                      : "Keine Entscheidung"}
+                </Zeile>
                 {assessment.overallGrade !== null && (
-                  <div className="flex items-center justify-between text-xs text-gray-400">
-                    <span>Hilfsvisualisierung — Gesamtschnitt</span>
-                    <span>Ø {assessment.overallGrade.toFixed(2)}</span>
-                  </div>
+                  <Zeile label="Hilfsvisualisierung — Gesamtschnitt" className="text-xs">
+                    <Schnitt wert={assessment.overallGrade} />
+                  </Zeile>
                 )}
                 {assessment.overallReasoning && (
-                  <div className="border-t border-gray-200 pt-3">
-                    <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
-                      Begründung
-                    </p>
-                    <p className="whitespace-pre-line text-sm text-gray-800">
-                      {assessment.overallReasoning}
-                    </p>
-                  </div>
+                  <Freitext beschriftung="Begründung">{assessment.overallReasoning}</Freitext>
                 )}
-              </div>
-            </section>
+                <Rechtsgrundlage keys={["BRL_7_5"]} />
+              </Gruppe>
 
-            {/* Gespraeche */}
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <h2 className="text-sm font-bold text-gray-900">Gespräche</h2>
-                <LegalBadge keys={["BRL_9_1", "BRL_10_1"]} />
-              </div>
-              <div className="space-y-3">
-                <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-xs font-semibold text-gray-700">
-                      Nachbesprechung
-                    </p>
-                    <span className="text-xs text-gray-500">
-                      {formatDateTime(assessment.postReviewAt)}
-                    </span>
-                  </div>
-                  {assessment.postReviewNotes && (
-                    <p className="whitespace-pre-line text-sm text-gray-800">
-                      {assessment.postReviewNotes}
-                    </p>
-                  )}
-                </div>
-                <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-xs font-semibold text-gray-700">
-                      Beurteilungsgespräch
-                    </p>
-                    <span className="text-xs text-gray-500">
-                      {formatDateTime(assessment.beurteilungsgespraechAt)}
-                    </span>
-                  </div>
-                  {assessment.beurteilungsgespraechNotes && (
-                    <p className="whitespace-pre-line text-sm text-gray-800">
-                      {assessment.beurteilungsgespraechNotes}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            {/* Bekanntgabe + Gegenaeusserung */}
-            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <h2 className="text-sm font-bold text-gray-900">
-                  Bekanntgabe & Gegenäußerung
-                </h2>
-                <LegalBadge keys={["LBG_92_1", "LBG_92_1_S6"]} />
-              </div>
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-                <Row
-                  label="Bekanntgabe-Link erstellt"
-                  value={formatDateTime(assessment.releasedToEmployeeAt)}
+              {/* Gespraeche */}
+              <Gruppe titel="Gespräche">
+                <Gespraech
+                  beschriftung="Nachbesprechung"
+                  zeitpunkt={assessment.postReviewAt}
+                  notiz={assessment.postReviewNotes}
                 />
-                <Row
-                  label="Quittiert am"
-                  value={formatDateTime(assessment.acknowledgedByEmployeeAt)}
-                  positive={Boolean(assessment.acknowledgedByEmployeeAt)}
+                <Gespraech
+                  beschriftung="Beurteilungsgespräch"
+                  zeitpunkt={assessment.beurteilungsgespraechAt}
+                  notiz={assessment.beurteilungsgespraechNotes}
                 />
-              </dl>
-              {assessment.rebuttalText && (
-                <div className="mt-4 rounded-xl border border-credo-gelb/40 bg-credo-gelb/5 p-4">
-                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-credo-gelb">
-                    Gegenäußerung der Lehrkraft
-                  </p>
-                  {assessment.rebuttalAt && (
-                    <p className="mb-2 text-[11px] text-gray-500">
-                      eingegangen {formatDateTime(assessment.rebuttalAt)}
-                    </p>
-                  )}
-                  <p className="whitespace-pre-line text-sm text-gray-800">
-                    {assessment.rebuttalText}
-                  </p>
-                </div>
-              )}
-            </section>
-          </>
-        )}
+                <Rechtsgrundlage keys={["BRL_9_1", "BRL_10_1"]} />
+              </Gruppe>
 
-        {/* REFERENZ */}
-        {!isBeurteilung && assessment.referenceData && (
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-bold text-gray-900">Prüfpunkte</h2>
-            <div className="overflow-hidden rounded-xl border border-gray-100 divide-y divide-gray-100">
-              {Object.keys(REFERENZ_LABELS).map((key) => {
-                const value = assessment.referenceData?.[key];
-                if (!value) return null;
-                const colorClass =
-                  value === "Ja"
-                    ? "bg-credo-gruen/15 text-credo-gruen"
-                    : value === "Nein"
-                      ? "bg-credo-rot/15 text-credo-rot"
-                      : "bg-credo-gelb/15 text-credo-gelb";
-                return (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5"
-                  >
-                    <p className="text-sm text-gray-800">
-                      {REFERENZ_LABELS[key]}
-                    </p>
-                    <span
-                      className={`inline-flex rounded px-2.5 py-0.5 text-[11px] font-semibold ${colorClass}`}
-                    >
-                      {value}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            {assessment.gemeindeReferenz && (
-              <div className="mt-4 rounded-xl border border-gray-100 bg-gray-50 p-4">
-                <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-500">
-                  Gemeinde-Referenz
-                </p>
-                <p className="whitespace-pre-line text-sm text-gray-800">
-                  {assessment.gemeindeReferenz}
-                </p>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Audit-Trail */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <h2 className="text-sm font-bold text-gray-900">Audit-Trail</h2>
-            <LegalBadge keys={["BRL_14"]} />
-          </div>
-          {auditLog.length === 0 ? (
-            <p className="text-sm text-gray-400">
-              Keine protokollierten Aktionen.
-            </p>
-          ) : (
-            <ol className="space-y-2">
-              {auditLog.map((log) => (
-                <li
-                  key={log.id}
-                  className="flex items-start justify-between gap-4 rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-gray-900">
-                      {AUDIT_ACTION_LABELS[log.action] ?? log.action}
-                    </p>
-                    {log.actorName && (
-                      <p className="text-[11px] text-gray-500">
-                        durch {log.actorName}
+              {/* Bekanntgabe + Gegenaeusserung */}
+              <Gruppe titel="Bekanntgabe & Gegenäußerung">
+                <Zeile label="Bekanntgabe-Link erstellt">
+                  {formatDateTime(assessment.releasedToEmployeeAt)}
+                </Zeile>
+                <Zeile label="Quittiert am">{formatDateTime(assessment.acknowledgedByEmployeeAt)}</Zeile>
+                {assessment.rebuttalText && (
+                  <Zeile>
+                    <p className={KLEINE_BESCHRIFTUNG}>Gegenäußerung der Lehrkraft</p>
+                    {assessment.rebuttalAt && (
+                      <p className="mt-0.5 text-xs text-ink-2">
+                        eingegangen {formatDateTime(assessment.rebuttalAt)}
                       </p>
                     )}
-                  </div>
-                  <span className="shrink-0 text-[11px] text-gray-500">
-                    {formatDateTime(log.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ol>
+                    <p className="mt-1 whitespace-pre-line wrap-break-word">{assessment.rebuttalText}</p>
+                  </Zeile>
+                )}
+                <Rechtsgrundlage keys={["LBG_92_1", "LBG_92_1_S6"]} />
+              </Gruppe>
+            </>
           )}
-        </section>
 
-        {/* Status-Daten */}
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-bold text-gray-900">Schlüsseldaten</h2>
-          <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
-            <Row label="Eingereicht am" value={formatDate(assessment.submittedAt)} />
-            <Row label="Bekanntgegeben am" value={formatDate(assessment.releasedToEmployeeAt)} />
-            <Row label="Quittiert am" value={formatDate(assessment.acknowledgedByEmployeeAt)} />
-            <Row label="In Personalakte" value={formatDate(assessment.archivedAt)} />
-          </dl>
-        </section>
+          {/* REFERENZ */}
+          {!isBeurteilung && assessment.referenceData && (
+            <ReferenzPruefpunkte
+              antworten={assessment.referenceData}
+              gemeindeReferenz={assessment.gemeindeReferenz}
+            />
+          )}
 
-        {/* Footer */}
-        <footer className="pt-2 pb-8">
-          <CredoLinie />
-          <div className="mt-3 text-center">
-            <p className="text-[11px] text-gray-500">
-              Verifiziert durch das CREDO HR-Portal — diese Sicht ist nicht
-              indiziert und kann nur mit dem vollständigen Verifikations-Token
-              aufgerufen werden.
-            </p>
-          </div>
-        </footer>
-      </main>
-    </div>
+          {/* Audit-Trail */}
+          <Gruppe titel="Audit-Trail">
+            {auditLog.length === 0 ? (
+              <Zeile className="text-ink-2">Keine protokollierten Aktionen.</Zeile>
+            ) : (
+              // Ausdruecklich `role="list"`: Ohne Listenzeichen sagt Safari/VoiceOver die Liste sonst nicht an.
+              <ol role="list" className="divide-y divide-hairline">
+                {auditLog.map((log) => (
+                  <li
+                    key={log.id}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1 basis-48 wrap-break-word">
+                      <p className="font-medium text-ink">
+                        {AUDIT_ACTION_LABELS[log.action] ?? log.action}
+                      </p>
+                      {log.actorName && (
+                        <p className="text-xs text-ink-2">durch {log.actorName}</p>
+                      )}
+                    </div>
+                    <span className="text-xs text-ink-2">{formatDateTime(log.createdAt)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <Rechtsgrundlage keys={["BRL_14"]} />
+          </Gruppe>
+
+          {/* Status-Daten */}
+          <Gruppe titel="Schlüsseldaten">
+            <Zeile label="Eingereicht am">{formatDate(assessment.submittedAt)}</Zeile>
+            <Zeile label="Bekanntgegeben am">{formatDate(assessment.releasedToEmployeeAt)}</Zeile>
+            <Zeile label="Quittiert am">{formatDate(assessment.acknowledgedByEmployeeAt)}</Zeile>
+            <Zeile label="In Personalakte">{formatDate(assessment.archivedAt)}</Zeile>
+          </Gruppe>
+        </div>
+      </FormularRahmen>
+
+      {/* Fussvermerk ausserhalb von main: eigener Bereich (contentinfo) */}
+      <footer className="bg-surface">
+        <div className="mx-auto max-w-3xl px-4 pb-10">
+          <p className="border-t border-hairline pt-4 text-center text-xs text-ink-2">
+            Verifiziert durch das CREDO HR-Portal — diese Sicht ist nicht
+            indiziert und kann nur mit dem vollständigen Verifikations-Token
+            aufgerufen werden.
+          </p>
+        </div>
+      </footer>
+    </>
   );
 }
 
@@ -541,45 +365,95 @@ export function AuditView({ data }: { data: VerifyAssessmentData }) {
 // Hilfs-Komponenten
 // =============================================
 
-function Row({
-  label,
-  value,
-  positive,
-}: {
-  label: string;
-  value: string;
-  positive?: boolean;
-}) {
+/**
+ * Ein Schnitt wie bisher als „Ø 3.67“; ein Screenreader hoert „Schnitt“ statt
+ * des Zeichens.
+ */
+function Schnitt({ wert }: { wert: number }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <dt className="shrink-0 text-xs text-gray-500">{label}</dt>
-      <dd
-        className={`min-w-0 text-right text-sm font-medium ${
-          positive ? "text-credo-gruen" : "text-gray-900"
-        }`}
-      >
-        {value}
-      </dd>
-    </div>
+    <>
+      <span aria-hidden="true">Ø</span>
+      <span className="sr-only">Schnitt</span> {wert.toFixed(2)}
+    </>
   );
 }
 
-function LegalBadge({ keys }: { keys: string[] }) {
-  const refs = keys
-    .map((k) => LEGAL_REFERENCES[k])
-    .filter((r): r is (typeof LEGAL_REFERENCES)[string] => Boolean(r));
+/** Freitext mit kleiner Beschriftung darueber (Begruendung, Gemeinde-Referenz). */
+function Freitext({ beschriftung, children }: { beschriftung: string; children: ReactNode }) {
+  return (
+    <Zeile>
+      <p className={KLEINE_BESCHRIFTUNG}>{beschriftung}</p>
+      <p className="mt-1 whitespace-pre-line wrap-break-word">{children}</p>
+    </Zeile>
+  );
+}
+
+/** Ein Gespraech: Zeitpunkt in der Zeile, die Notiz darunter. */
+function Gespraech({
+  beschriftung,
+  zeitpunkt,
+  notiz,
+}: {
+  beschriftung: string;
+  zeitpunkt: string | null;
+  notiz: string | null;
+}) {
+  return (
+    <Zeile>
+      <div className="flex items-baseline justify-between gap-4">
+        <span className="max-w-[50%] text-ink-2 wrap-break-word">{beschriftung}</span>
+        <span className="min-w-0 text-right font-medium text-ink wrap-anywhere">{formatDateTime(zeitpunkt)}</span>
+      </div>
+      {notiz && <p className="mt-2 whitespace-pre-line wrap-break-word">{notiz}</p>}
+    </Zeile>
+  );
+}
+
+/**
+ * Pruefpunkte der Referenz: Antwort neutral als Text (E1), feste Reihenfolge.
+ * Ohne beantworteten Pruefpunkt und ohne Gemeinde-Referenz bleibt die Gruppe
+ * leer wie bisher (Bestand, Wortlaut unveraendert — kein neuer Satz in U5d.4).
+ */
+function ReferenzPruefpunkte({
+  antworten,
+  gemeindeReferenz,
+}: {
+  antworten: Record<string, string>;
+  gemeindeReferenz: string | null;
+}) {
+  return (
+    <Gruppe titel="Prüfpunkte">
+      {Object.keys(REFERENZ_LABELS)
+        .filter((key) => antworten[key])
+        .map((key) => (
+          <Zeile key={key} label={REFERENZ_LABELS[key]}>
+            {antworten[key]}
+          </Zeile>
+        ))}
+      {gemeindeReferenz && <Freitext beschriftung="Gemeinde-Referenz">{gemeindeReferenz}</Freitext>}
+    </Gruppe>
+  );
+}
+
+/**
+ * Rechtsgrundlagen eines Abschnitts: Kurzform und volle Bezeichnung sichtbar
+ * (wie die Rechtsgrundlage-Box der Beurteilung) — frueher stand die volle
+ * Bezeichnung nur im Tooltip, den es auf dem Handy nicht gibt.
+ */
+function Rechtsgrundlage({ keys }: { keys: string[] }) {
+  const refs = getLegalReferences(...keys);
   if (refs.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      {refs.map((r) => (
-        <span
-          key={r.key}
-          className="inline-flex rounded bg-credo-blau/10 px-1.5 py-0.5 text-[9px] font-semibold text-credo-blau"
-          title={r.title}
-        >
-          {r.shortLabel}
-        </span>
-      ))}
-    </div>
+    <Zeile>
+      <p className={KLEINE_BESCHRIFTUNG}>Rechtsgrundlage</p>
+      <ul role="list" className="mt-1 space-y-1">
+        {refs.map((r) => (
+          <li key={r.key} className="flex items-start gap-2 text-xs text-ink">
+            <span className="shrink-0 rounded-md bg-neutral-soft px-1.5 py-0.5 font-semibold">{r.shortLabel}</span>
+            <span className="min-w-0 pt-0.5 wrap-break-word">{r.title}</span>
+          </li>
+        ))}
+      </ul>
+    </Zeile>
   );
 }

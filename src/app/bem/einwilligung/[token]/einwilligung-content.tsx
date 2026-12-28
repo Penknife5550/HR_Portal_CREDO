@@ -13,6 +13,7 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { flushSync } from "react-dom";
 import { Feld } from "@/components/oeffentlich/feld";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { Button } from "@/components/ui/button";
@@ -93,14 +94,17 @@ export function BemEinwilligungContent({ token }: { token: string }) {
   }, [load]);
 
   async function submit(entscheidung: Entscheidung) {
-    if (name.trim().length < 2) {
+    // Erst leeren UND zeichnen: Derselbe Hinweis noch einmal waere sonst keine
+    // Aenderung — das Element bliebe stehen, und wer erneut absendet, hoerte nichts.
+    flushSync(() => {
       setMessage("");
+      setNameFehler("");
+    });
+    if (name.trim().length < 2) {
       setNameFehler(NAME_FEHLT);
       return;
     }
     setBusy(entscheidung);
-    setMessage("");
-    setNameFehler("");
     try {
       const res = await fetch(`/api/bem/einwilligung/${token}`, {
         method: "POST",

@@ -15,6 +15,7 @@
 
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
+import { Anzahlstand } from "@/components/oeffentlich/anzahlstand";
 import { Bewertungsskala } from "@/components/oeffentlich/bewertungsskala";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
 import { LinkZustand } from "@/components/oeffentlich/link-zustand";
@@ -98,6 +99,9 @@ export function ZeugnisBewertungForm({
   const [saving, setSaving] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Das letzte Speichern scheiterte — der Kopf sagt „Nicht gespeichert“ statt
+  // des Stands vom letzten Erfolg (Statusmeldung, Befund aus U5d.4).
+  const [speichernFehler, setSpeichernFehler] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -195,6 +199,7 @@ export function ZeugnisBewertungForm({
 
     setSaving(true);
     setErrorMessage(null);
+    setSpeichernFehler(false);
 
     try {
       const res = await fetch(`/api/zeugnis-bewertung/${token}`, {
@@ -214,6 +219,7 @@ export function ZeugnisBewertungForm({
       setErrorMessage(
         err instanceof Error ? err.message : "Fehler beim Speichern."
       );
+      setSpeichernFehler(true);
     } finally {
       setSaving(false);
     }
@@ -416,7 +422,15 @@ export function ZeugnisBewertungForm({
       titel="Zeugnis-Bewertung"
       unterzeile={initialData.employee.organizationName}
       kopfKlebt
-      speicherstand={saving ? { art: "speichert" } : lastSaved ? { art: "gespeichert", um: lastSaved } : null}
+      speicherstand={
+        saving
+          ? { art: "speichert" }
+          : speichernFehler
+            ? { art: "fehler" }
+            : lastSaved
+              ? { art: "gespeichert", um: lastSaved }
+              : null
+      }
     >
       <h1 className="text-xl font-semibold text-ink sm:text-2xl">Zeugnis-Bewertungsbogen</h1>
       {initialData.supervisorName && (
@@ -454,14 +468,11 @@ export function ZeugnisBewertungForm({
       )}
 
       {/* Stand in Worten; der Balken ist Zierde */}
-      <div className="mt-6" data-zaehler="">
-        <p className="text-sm font-medium text-ink">
-          {ratedCriteria} von {totalCriteria} Kriterien bewertet
-        </p>
-        <div aria-hidden="true" className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-soft">
-          <div className="h-full rounded-full bg-action transition-[width] duration-500" style={{ width: `${progressPercent}%` }} />
-        </div>
-      </div>
+      <Anzahlstand
+        className="mt-6"
+        text={`${ratedCriteria} von ${totalCriteria} Kriterien bewertet`}
+        anteil={progressPercent}
+      />
 
       {/* ===== Kategorien ===== */}
       <div className="mt-4 space-y-4">

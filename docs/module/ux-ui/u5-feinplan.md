@@ -544,6 +544,132 @@ Vertragsformular. Alle drei standen schon im `FormularRahmen` (U5a); umgebaut is
 - **Tastaturprobe:** Am Datumsfeld zählt Chrome das Kalendersymbol als eigenen Tab-Halt und zeichnet
   den Ring dort selbst (wie in U5d.2) — die Probe meldet ihn als „ohne Ring“, im Bild ist er da.
 
+**Wie gebaut: U5d.4 (17.12.2026) — Abweichungen von oben.** Verbeamtung: Antrag der Lehrkraft,
+Beurteilung der Schulleitung (fünf Schritte) samt Referenz, Kenntnisnahme durch die Lehrkraft und die
+öffentliche Prüfseite hinter dem QR-Code. Entschieden vor dem Bau: F10–F13 (Abschnitt 10).
+
+- **Stepper ersetzt (F12):** Der `BeurteilungStatusStepper` (neun Stufen, Palettenfarben) entfällt auf
+  den öffentlichen Seiten; im Portal (HR-Reiter) bleibt er unverändert. Den Stand nennt ein Satz aus
+  `beurteilungStandText(status)` (`src/lib/beurteilung-status.ts`: „Bekanntgegeben (Schritt 7 von 9)“)
+  — auf der Kenntnisnahme „Stand: …“ unter der `h1`, auf der Prüfseite in der Zeile „Workflow-Status“.
+  Das Beurteilungsformular zeigt nur „Schritt N von 5 · Titel“ seines eigenen Bogens; ein zweiter Zähler
+  „Schritt 2 von 9“ daneben verwirrte mehr, als er half.
+- **`Fortschritt` mit freier Wahl:** Die Reiter der Beurteilung ließen jeden Schritt direkt öffnen. Der
+  Baustein kennt dafür `freieWahl` (jeder Schritt außer dem aktuellen ist ein Sprungziel, `gesperrt`
+  sperrt alle) und je Schritt `erledigt` — sonst hieße jeder Schritt unter `erreicht` „erledigt“, auch
+  ein leerer; Fragebogen und Modalitäten nutzen beides nicht. Nach einem Sprung liegt der Fokus auf „Alle
+  Schritte“ — in allen Formularen mit `Fortschritt`; vorher fiel er mit der zugeklappten Liste auf
+  `body`.
+- **Neuer Baustein `Anzahlstand`** (`src/components/oeffentlich/anzahlstand.tsx`): Satz „n von m …“ mit
+  Balken und optionaler Unterzeile, Anteil auf 0–100 begrenzt (`anteilBegrenzt`). Zweiter Aufrufer neben
+  der Zeugnis-Bewertung (U5d.1, die ihn jetzt auch nutzt): „5 von 12 Voraussetzungen erfüllt / 4 werden
+  später geprüft“ im Antrag, „x von n Kriterien bewertet“ in Schritt 2 der Beurteilung (die Prozentzahl
+  daneben entfällt; je Kategorie „x von n bewertet“ statt farbigem Zähler).
+- **Neuer Baustein `NoteMarke`** (`src/components/oeffentlich/note-marke.tsx`): eine vergebene Note als
+  Zahl im neutralen Kästchen mit dem Wort der Skala sichtbar daneben (vorher nur im Tooltip, in
+  Ampelfarben, F9); für Screenreader „Note 4: Übertrifft die Anforderungen“, ohne Note der Strich mit
+  „nicht bewertet“. Kenntnisnahme und Prüfseite zeigen Noten nur noch so.
+- **Antrag:** Der feste Fuß über die ganze Breite ist ein klebender Fuß mit `scroll-padding-bottom`
+  (wie U5c); ein eigener Fuß statt `SchrittFuss`, weil dieser als Formular absendet — Enter in einem
+  Textfeld hätte den Antrag unwiderruflich eingereicht. Der Fuß misst seine Höhe neu, sobald sich sein
+  Inhalt ändert (Fehler, Sperrgrund), und rollt ein Feld, das er dabei verdeckt, wieder ins Bild.
+  Datenschutzsatz im Fuß unter dem Knopf, Wortlaut unverändert. Neu: Sperrgrund „Noch offen:
+  Voraussetzungen 7, 8, 10“ (Nummern wie auf den Karten, dieselbe Bedingung wie die Sperre) und an jeder
+  Voraussetzung, die der Server beim Einreichen ablehnt, der Satz „Beim Einreichen als nicht erfüllt
+  gemeldet.“ zusätzlich zum roten Rahmen. Die Nummer im Kreis bleibt immer stehen, den Stand trägt die
+  Pille („erfüllt“ `ok`, „wird geprüft“ `wait`, „offen“ `info`); Voraussetzungen als `h2` in einer
+  geordneten Liste. Gemeinde und Fächer haben eine Beschriftung, die Platzhalter bleiben (nur Umlaute).
+  „Mindestens 75% erforderlich“ steht als Fehler am Feld — erst nach dem Verlassen des Felds bzw. sofort
+  bei einem geladenen Wert unter 75, nicht schon beim Tippen der ersten Ziffer — auch nicht beim Überschreiben eines
+  geladenen Werts; ein stehender Hinweis bleibt beim Tippen unter 75 stehen und verschwindet ab 75. Die sechs
+  Selbsterklärungen bleiben Wort für Wort (F10).
+- **Beurteilung:** Die Schrittüberschrift ist die `h1` (vorher `h2`, keine `h1`) und steht auch, wenn
+  keine Bewertungsvorlage hinterlegt ist; dann darüber ein `Hinweis` `critical` „Kein
+  Beurteilungs-Template hinterlegt — bitte HR kontaktieren.“ (vorher nur in Schritt 2). Die Schrittkarte
+  ist ein Formular: Enter in einem einzeiligen Feld führt zum nächsten Schritt (nach dem Speichern).
+  Noten über die `Bewertungsskala` (F9), Gesamturteil und Antworten der Referenz als Auswahlgruppen ohne
+  Farbknöpfe — ein zweiter Klick auf die gewählte Antwort schickt deshalb keinen PUT mehr. Sperrgrund am
+  Einreichen („Noch offen: Befangenheits-Erklärung, Bewertungen …“) und an „Referenz einreichen“ („Noch
+  offen: 7 Prüfpunkte, Gemeinde-Referenz.“). In Schritt 3 unter der Begründung „Noch n Zeichen bis zum
+  Mindestumfang.“. Zusammenfassung mit Werten in Worten („keine Befangenheit bestätigt“, „nicht
+  bewertet“) statt ✓/✗ und Farbe, Kriterien mit vollem Namen, Zeitpunkte wie im
+  Feld („TT.MM.JJJJ, HH:MM“, ohne Umrechnung).
+  `legal-box.tsx` ist ein `Hinweis` `info` mit Titel „Rechtsgrundlage“ (`h2`), Wortlaut unverändert.
+  Fehler bleiben bis zur nächsten Aktion (F8, das Ausblenden nach 5 s ist entfernt).
+- **Kenntnisnahme:** im `FormularRahmen`; Eckdaten, Gesamturteil, Gespräch und Referenz als
+  `Gruppe`/`Zeile`, Bewertungen je Kategorie mit `h3`. Gesamturteil neutral als Text („Ja, erfüllt“).
+  Die Gegenäußerung hat eine verknüpfte Beschriftung, die Belehrung steht als Hilfe am Feld (Wortlaut
+  unverändert). Sperrgrund „Noch offen: Bestätigung der Kenntnisnahme“; ein Fehler steht als angesagter
+  `Hinweis` über dem Knopf statt über den Eckdaten. Datum in deutscher Zeit (vorher Browserzeit).
+- **Prüfseite (F13):** im `FormularRahmen` (Titel „Verifikation“, Einrichtung als Unterzeile); die
+  `h1` und der Satz „Read-Only-Audit-Sicht …“ unverändert im Inhalt, der Fußvermerk als `footer` nach
+  dem Rahmen. Abschnitte als `Gruppe`, Rechtsgrundlagen mit Kurzform UND voller Bezeichnung (vorher nur
+  im Tooltip), nichts mehr abgeschnitten. Neu im Segment: `layout.tsx` (Antwortadresse), `not-found.tsx`
+  (Status 404, „Dieser Link ist nicht gültig“ mit eigenem Satz für den QR-Code: „Bitte scannen Sie den
+  QR-Code im Beurteilungs-PDF erneut oder öffnen Sie den vollständigen Link. …“), `error.tsx` (`NETZ`
+  mit „Erneut versuchen“, `router.refresh()` und `reset()` in einer Transition), `texte.ts`. Die
+  Sperrseite der Bremse steht im Rahmen, ihr Satz bleibt wörtlich, Status 200.
+- **„Nicht gespeichert“:** Scheiterte ein Speichern, stand im Kopf weiter „Gespeichert HH:MM“ vom
+  letzten Erfolg — Antrag, Beurteilung und dieselbe Lücke in Exit-Interview und Zeugnis-Bewertung
+  (U5d.1). Jetzt zeigt der Kopf „Nicht gespeichert“, bis das nächste Speichern gelingt.
+- **Fehler im Bestand behoben, der nicht zum Umbau gehört:** Die Prüfseite stürzte bei jedem Aufruf mit
+  „kopf.get is not a function“ ab. `getClientIp` (`src/lib/rate-limit.ts`) erkannte einen `Request` an
+  der Eigenschaft `headers` — die hat aber auch der Header-Adapter, den `await headers()` in einer
+  Server-Komponente liefert (ein schlichtes Objekt ohne `get`). Seit `86f632b` (07.09.2026) und damit in
+  jedem ausgerollten Stand; die Tests ahmten `headers()` mit einem echten `Headers` nach und sahen es
+  nicht. Jetzt: `"get" in quelle`, Test mit dem echten Adapter von Next.js, auch im Test der Seite.
+  Eigener Commit `fix(sicherheit)`, derselbe zusätzlich als PR #41 von `main` (Zweig
+  `fix/pruefseite-client-ip`), damit er unabhängig vom Umbau ausgerollt werden kann; ein Rückfall auf ein
+  älteres Image bringt den Absturz zurück.
+- **Bestand, nicht behoben (F11, eigener Fix-PR danach):** Antrag: Der Stellenumfang zählt ab 0 als
+  erfüllt (Sperrgrund und Sperre folgen dieser Bedingung); Einreichen trotz gescheitertem Speichern;
+  Speichern nach dem Einreichen; rohe Browsermeldungen und 410 als Rohtext während der Arbeit.
+  Beurteilung: Das Zwischenspeichern der Referenz schickt den Stand vor der letzten Änderung (veraltete
+  Closure, als „(Bestand)“ im Test); der Satz in Schritt 3 „… bevor Sie zum nächsten Schritt
+  weitergehen können“ stimmt nicht („Weiter“ ist nie gesperrt); Datumsfelder um die UTC-Verschiebung
+  versetzt (`types.ts`: jedes erneute Öffnen und Speichern macht Termin, Nachbesprechung und
+  Beurteilungsgespräch um den Abstand zur UTC früher, im Winter eine, im Sommer zwei Stunden — bis in
+  Prüfseite und PDF; Code-Review 17.12.2026, zuerst
+  beheben); Einreichen trotz gescheitertem Speichern, auch bei der Referenz (die Fehlermeldung
+  verschwindet dabei). Kenntnisnahme: 410 beim Quittieren
+  und „Failed to fetch“ roh; „noch nicht eingereicht“ erscheint als „Link nicht gültig“; die Grenze von
+  10.000 Zeichen prüft erst der Server. Prüfseite: Schnitte mit Punkt statt Komma (wie in der
+  Zeugnis-Bewertung). Zur Kenntnis (DSB): Wer den QR-Code hat, sieht Personalnummer, Adresse der
+  Schulleitung, Begründung, Gesprächsnotizen und Gegenäußerung im Wortlaut.
+- **Tests:** `verbeamtung-antrag-seite.test.tsx`, `verbeamtung-beurteilung-seite.test.tsx`,
+  `verbeamtung-kenntnisnahme-seite.test.tsx` und `verbeamtung-pruefseite.test.tsx` (zusammen 313)
+  beschreiben die alten Seiten vor dem Umbau (eigener Commit) und laufen danach grün; nachgezogen sind
+  nur Strukturprüfungen und die hier genannten Abweichungen (75 %-Hinweis nach dem Verlassen, „Nicht
+  gespeichert“, Überschriften). Dazu je ein Abschnitt „Bausteine und Barrierefreiheit (U5d.4)“ mit axe
+  über alle Zustände. Die Prüfungen der Kenntnisnahme, dass ein Fehler auch nach Minuten stehen bleibt,
+  stellen die falsche Uhr vor dem Zeichnen um (gegengeprüft: mit einem 5-s-Zeitgeber werden sie rot).
+- **Nach dem Code-Review (17.12.2026), behoben:** (1) Die Zusammenfassung der Beurteilung rechnete die
+  getippten Zeitpunkte über `formatZeitpunktDE` in deutsche Zeit um. Ein `datetime-local`-Wert hat
+  aber keine Zone, das Gerät las ihn in seiner eigenen: Außerhalb der deutschen Zeit stand dort eine
+  andere Uhrzeit als im Feld, am Abend ein anderer Tag (Test in UTC: aus 23:30 wurde „16.03.2027,
+  00:30“). Jetzt wird der Wert nur umgestellt („TT.MM.JJJJ, HH:MM“), wie auf der alten Seite. (2)
+  Derselbe Hinweis bei einem zweiten Versuch wird wieder angesagt (Kontoeinrichtung, BEM-Einwilligung,
+  Vertragsformular, Stellungnahme der Elternzeit-Leitung): erst leeren UND zeichnen (`flushSync`), dann setzen — wie in den Dialogen des
+  Vertragsendes; vorher blieb das Element stehen, und niemand hörte den zweiten Versuch. (3) Der
+  Zähler einer zu langen Stellenbezeichnung (Altbestand) wird nicht mehr bei jedem Tastendruck
+  angesagt: `Feld` kennt dafür `ansagen={false}`, der Fehler bleibt am Feld (`aria-describedby`,
+  `aria-invalid`). (4) Der 75-%-Hinweis meldet sich auch beim Überschreiben eines geladenen Werts erst beim
+  Verlassen; ein schon stehender Hinweis bleibt beim Tippen unter 75 stehen (dasselbe Element, keine
+  neue Ansage) und verschwindet ab 75 — spät melden, früh zurücknehmen. Je Befund ein Test, der ohne
+  die Änderung rot ist (Mutationsprobe, auch für die Grenze 75), danach eine unabhängige Gegenprüfung
+  aus drei Blickwinkeln. Fünf Befunde im Bestand gehören zu F11 (Liste oben). Offen, schon auf `main`
+  (U5c), eigener kleiner Fix: Die Upload-Seite „Unterlagen nachreichen“ sagt dieselbe abgewiesene
+  Datei beim zweiten Versuch nicht an (`upload-seite.tsx`, Vorprüfung setzt dieselbe Liste).
+- **Testdaten:** `scripts/verbeamtung-testdaten.js` (neu) legt fünf Vorgänge an (`PSI-<Jahr>-<Kuerzel>-T01`
+  Antrag offen, `T02` Beurteilung in Schritt 2, `T03` Referenz offen, `T04` zur Kenntnisnahme
+  freigegeben, `T05` quittiert mit Gegenäußerung) samt Links. Weil die Prüfseite zeigt, wer angefordert
+  und freigegeben hat, schreibt es diese Protokolleinträge nur mit einem Konto auf `@beispiel.invalid`,
+  sonst ohne Konto — nie mit dem ältesten HR-Konto, das in einer Entwicklungsdatenbank meist eine echte
+  Person ist.
+- **Sperrklinke:** alle Dateien der vier Seiten auf 0 (palette 1049, svg 102). **Tastaturprobe** in 375
+  und 1440 px ohne Befund außer den bekannten (Kalendersymbol am Datumsfeld). Bilder `u5d4-…` in 375,
+  768 und 1440 px, dazu die Sperrseite und die 404 der Prüfseite.
+
 ## 5. Betroffene Dateien (U5a)
 
 - neu: `src/components/oeffentlich/formular-rahmen.tsx`, `link-zustand.tsx`, `fortschritt.tsx`;
@@ -593,7 +719,7 @@ Stand davor ist deshalb ohne Schemaabgleich möglich. Nicht am selben Tag wie Et
 Bekannt machen: Die Seiten gehen an Außenstehende — dem Personalbüro vorher Bilder zeigen, damit
 es Rückfragen einordnen kann.
 
-## 10. Fragen vor dem Bau – entschieden am 02.12.2026 (F1–F4) und 14.12.2026 (F5–F9)
+## 10. Fragen vor dem Bau – entschieden am 02.12.2026 (F1–F4), 14.12.2026 (F5–F9) und 17.12.2026 (F10–F13)
 
 | # | Frage | Entscheidung |
 |---|---|---|
@@ -606,6 +732,10 @@ es Rückfragen einordnen kann.
 | F7 | U5d: Zuschnitt in vier Teilstufen mit eigenem PR (U5d.1 Exit-Interview + Zeugnis, U5d.2 Elternzeit, U5d.3 BEM + Konto + Vertrag, U5d.4 Verbeamtung + Prüfseite)? | **ja**, in dieser Reihenfolge (14.12.2026) |
 | F8 | U5d: Fehler in Exit-Interview, Zeugnis und Beurteilung bleiben bis zur nächsten Aktion stehen (wie F5)? | **ja** (14.12.2026) |
 | F9 | U5d: Bewertungsskalen als Auswahlgruppe, gewählte Stufe in `action`, Wert in Zahl und Wort, ohne Ampelfarben? | **ja** (14.12.2026) |
+| F10 | U5d.4: Die sechs Selbsterklärungen an den Ankreuzfeldern des Antrags („Ich bestaetige …“) — Rechtstext Wort für Wort oder normaler Text mit Umlauten? | **Wort für Wort**, mit Ersatzschreibung (17.12.2026) |
+| F11 | U5d.4: Logikfehler im Bestand der Verbeamtungsseiten (Stellenumfang ab 0 erfüllt, Einreichen trotz gescheitertem Speichern, veraltete Closure der Referenz, UTC-Verschiebung, rohe Fehlertexte) im Umbau beheben? | **nein**, eigener Fix-PR danach (17.12.2026; Liste in 4.8, „Wie gebaut: U5d.4“) |
+| F12 | U5d.4: `BeurteilungStatusStepper` auf den öffentlichen Seiten ersetzen (im Portal bleibt er)? | **ja**, durch einen Satz bzw. den `Fortschritt` (17.12.2026) |
+| F13 | U5d.4: Prüfseite — Sperrseite, unbekannter Code und Ladefehler im Rahmen (`LinkZustand`) mit eigener `not-found.tsx` und `error.tsx`? | **ja** (17.12.2026) |
 
 ## 11. Fortschritt
 
@@ -627,3 +757,5 @@ es Rückfragen einordnen kann.
 | 15.12.2026 | **U5d.2 gebaut** (Zweig `ux-u5d2` auf `ux-u5d1`): Elternzeit — vorläufiger und endgültiger Antrag, Stellungnahme der Leitung — auf den Bausteinen, neuer Baustein `Feld`, `DATEI_KNOPF` geteilt, Sperrgrund unter „Weiter“, Datum über `formatDatumDE`; Charakterisierungstests vor dem Umbau; Testdaten `scripts/elternzeit-testdaten.js`; Bilder `u5d2-…`. |
 | 15.12.2026 | **U5d.2, Befunde aus dem Code-Review:** `DateiAblage` (Ziehen und Ablegen, auch Upload-Seite), `scroll-padding-top` des klebenden Kopfs, hörbare Fragennummer im Exit-Interview, Hochrollen der Elternzeit-Anträge, Sternvorschau, Testdaten-Skript. Offen zur Entscheidung: Enter-Taste in Formularen und sieben Befunde im Bestand (Abschnitt 4.8, „Wie gebaut: U5d.2“). |
 | 15.12.2026 | **U5d.3 gebaut** (Zweig `ux-u5d3` auf `ux-u5d2`): BEM-Einwilligung, Kontoeinrichtung und Vertragsformular auf den Bausteinen, `Feld` mit `hilfe`, `auswahlZeile` geteilt, Fehler am Feld, Entscheidung des Vertrags als Auswahlgruppe; Charakterisierungstests vor dem Umbau; Testdaten `scripts/bem-testdaten.js`; Bilder `u5d3-…`. |
+| 17.12.2026 | **U5d.4 gebaut** (Zweig `ux-u5d4` auf `ux-u5d3`, F10–F13 entschieden): Antrag, Beurteilung samt Referenz, Kenntnisnahme und Prüfseite auf den Bausteinen; Stepper durch `beurteilungStandText` bzw. `Fortschritt` mit `freieWahl` ersetzt; neue Bausteine `Anzahlstand` und `NoteMarke`; Prüfseite mit `not-found.tsx`/`error.tsx`; „Nicht gespeichert“ auch in den U5d.1-Seiten; Absturz der Prüfseite im Bestand behoben (`getClientIp`, seit `86f632b`); Charakterisierungstests vor dem Umbau; Testdaten `scripts/verbeamtung-testdaten.js`; Bilder `u5d4-…`. Durchsicht mit sechs Blickwinkeln, bestätigte Befunde behoben. `npm run pruefen` grün (301 Suiten, 9620 Tests). Damit ist U5d gebaut. |
+| 17.12.2026 | **U5d.4, Befunde aus dem Code-Review:** Zeitpunkte der Zusammenfassung wie im Feld (ohne Umrechnung), derselbe Hinweis bei einem zweiten Versuch wieder angesagt (`flushSync`, auch Elternzeit-Leitung), mitzählender Fehler ohne Ansage (`Feld` mit `ansagen={false}`), 75-%-Hinweis spät melden, früh zurücknehmen. Fünf Befunde im Bestand zu F11 (Abschnitt 4.8); offen die Upload-Seite (U5c, auf `main`). |

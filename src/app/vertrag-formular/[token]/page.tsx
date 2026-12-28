@@ -20,6 +20,7 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useParams } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { ContractEndFieldHelper, type ContractEndFieldConfig } from "@/lib/contract-end-fields";
@@ -308,6 +309,9 @@ export default function VertragFormularPage() {
   }
 
   async function absenden() {
+    // Erst leeren UND zeichnen: Derselbe Hinweis noch einmal waere sonst keine
+    // Aenderung — das Element bliebe stehen, und wer erneut absendet, hoerte nichts.
+    flushSync(() => setMsg(null));
     if (!decision) {
       setMsg("Bitte treffen Sie zuerst eine Entscheidung (übernehmen ja/nein).");
       return;
@@ -407,7 +411,7 @@ export default function VertragFormularPage() {
   function konfigFeld(
     name: string,
     eingabe: (p: FeldEigenschaften) => ReactNode,
-    zusatz: { hilfe?: ReactNode; fehler?: string | null; className?: string } = {},
+    zusatz: { hilfe?: ReactNode; fehler?: string | null; ansagen?: boolean; className?: string } = {},
   ) {
     return (
       <Feld label={helper.getLabel(name)} pflicht={helper.isRequired(name)} {...zusatz}>
@@ -599,6 +603,10 @@ export default function VertragFormularPage() {
                   fehler: stelleZuLang
                     ? `${form.stellenbeschreibung.length.toLocaleString("de-DE")} / ${STELLENBEZEICHNUNG_MAX_LAENGE} Zeichen – bitte kürzen Sie die Angabe.`
                     : null,
+                  // Steht schon beim Laden (Altbestand, `maxLength` laesst kein
+                  // Zeichen mehr dazu) und zaehlt beim Kuerzen mit — angesagt
+                  // hoerte man ihn bei jedem Tastendruck.
+                  ansagen: false,
                 },
               )}
             {vis("zusatzvereinbarungen") &&

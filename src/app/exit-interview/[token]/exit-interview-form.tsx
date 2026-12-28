@@ -113,6 +113,9 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // Das letzte Speichern scheiterte — der Kopf sagt „Nicht gespeichert“ statt
+  // des Stands vom letzten Erfolg (Statusmeldung, Befund aus U5d.4).
+  const [speichernFehler, setSpeichernFehler] = useState(false);
 
   // Bei jedem Schrittwechsel nach oben
   useEffect(() => {
@@ -123,6 +126,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
   const saveCurrentStep = useCallback(async (stepAnswers?: Record<string, AnswerState>, saveDsgvo?: boolean) => {
     setSaving(true);
     setErrorMessage(null);
+    setSpeichernFehler(false);
     try {
       const answersToSave = stepAnswers || answers;
 
@@ -163,6 +167,7 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
     } catch (err) {
       // Bleibt stehen, bis die naechste Aktion beginnt (F8) — frueher nach 5 s weg.
       setErrorMessage(err instanceof Error ? err.message : "Fehler beim Speichern.");
+      setSpeichernFehler(true);
     } finally {
       setSaving(false);
     }
@@ -272,7 +277,15 @@ export function ExitInterviewForm({ token, initialData }: ExitInterviewFormProps
       titel="Exit-Interview"
       unterzeile={organizationName}
       kopfKlebt
-      speicherstand={saving ? { art: "speichert" } : gespeichertUm ? { art: "gespeichert", um: gespeichertUm } : null}
+      speicherstand={
+        saving
+          ? { art: "speichert" }
+          : speichernFehler
+            ? { art: "fehler" }
+            : gespeichertUm
+              ? { art: "gespeichert", um: gespeichertUm }
+              : null
+      }
     >
       <Fortschritt schritte={schritte} aktuell={currentStep} erreicht={currentStep} />
 
