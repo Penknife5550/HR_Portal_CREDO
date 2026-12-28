@@ -13,6 +13,7 @@ import { triggerWebhooks } from "@/lib/webhooks";
 import { abteilungAusZustaendigkeit, MELDUNGEN } from "@/lib/abteilungsaufgaben";
 import { fuehrungskraftAdresseFreigegeben } from "@/lib/abteilungsaufgaben-dienst";
 import { vorgangsjahrInBerlin } from "@/lib/vorgangsjahr";
+import { mandantBedingung } from "@/lib/listen-filter";
 import { arbeitsortSpeicherwert } from "@/lib/ausstattung";
 import { ausstattungAngebotenIn } from "@/lib/ausstattung-katalog";
 import {
@@ -425,9 +426,12 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(Math.max(isNaN(rawLimit) ? 50 : rawLimit, 1), 200);
     const offset = Math.max(isNaN(rawOffset) ? 0 : rawOffset, 0);
 
-    // Filter zusammenbauen (inkl. Org-Einschraenkung)
+    // Filter zusammenbauen: gewaehlte Einrichtung nur innerhalb der erlaubten
+    // (src/lib/listen-filter.ts). Bis 12/2026 ueberschrieb `?organizationId=`
+    // hier den Mandantenfilter — die Route laesst mit PORTAL_ROLES auch die
+    // mandantenbeschraenkten Rollen zu.
     const where: Record<string, unknown> = {
-      ...(await orgFilter(session)),
+      ...mandantBedingung(await orgFilter(session), organizationId),
     };
     // "OPEN" ist kein echter Status, sondern die Gruppe der offenen Vorgaenge.
     if (status === "OPEN") {
@@ -448,7 +452,6 @@ export async function GET(request: NextRequest) {
       // daran haing die Blaetternavigation.
       where.status = { notIn: ["COMPLETED", "EXPIRED"] };
     }
-    if (organizationId) where.organizationId = organizationId;
     if (search) {
       where.OR = [
         { displayId: { contains: search, mode: "insensitive" } },
