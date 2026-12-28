@@ -757,8 +757,11 @@ describe("Link erneuern …", () => {
     });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onAktion).not.toHaveBeenCalled();
-    // Der Fokus geht zurueck auf den „…“-Knopf der Zeile.
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Weitere Aktionen für IT-Abteilung");
+    // Der Fokus geht zurueck auf den „…“-Knopf der Zeile — erst einen Takt nach
+    // dem Schliessen (Radix gibt ihn in einem Timer zurueck), deshalb warten.
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("aria-label")).toBe("Weitere Aktionen für IT-Abteilung"),
+    );
   });
 
   it("erst die Bestätigung löst „link-erneuern“ aus", async () => {
