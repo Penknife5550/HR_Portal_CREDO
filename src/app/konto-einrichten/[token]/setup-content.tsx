@@ -12,6 +12,7 @@
  */
 
 import { useState, useEffect } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { Feld } from "@/components/oeffentlich/feld";
 import { FormularRahmen } from "@/components/oeffentlich/formular-rahmen";
@@ -74,9 +75,13 @@ export function SetupContent({ token }: { token: string }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setErr("");
-    setPwFehler("");
-    setPw2Fehler("");
+    // Erst leeren UND zeichnen: Derselbe Hinweis noch einmal waere sonst keine
+    // Aenderung — das Element bliebe stehen, und wer erneut absendet, hoerte nichts.
+    flushSync(() => {
+      setErr("");
+      setPwFehler("");
+      setPw2Fehler("");
+    });
     if (pw.length < 12) {
       setPwFehler("Das Passwort muss mindestens 12 Zeichen lang sein.");
       return;

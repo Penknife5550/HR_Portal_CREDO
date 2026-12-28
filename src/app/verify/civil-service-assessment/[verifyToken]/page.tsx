@@ -13,7 +13,9 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { createRateLimiter, getClientIp } from "@/lib/rate-limit";
 import { loadVerifyAssessment } from "@/lib/verify-assessment";
+import { LinkZustand } from "@/components/oeffentlich/link-zustand";
 import { AuditView } from "./audit-view";
+import { PRUEFSEITE_TITEL, SPERRE_SATZ } from "./texte";
 
 const verifyPageLimiter = createRateLimiter("verify-assessment-page", {
   maxRequests: 30,
@@ -54,16 +56,12 @@ export default async function VerifyAssessmentPage({
 
   const rl = verifyPageLimiter.check(ip);
   if (!rl.allowed) {
+    // Seit U5d.4 im Rahmen der Link-Seiten (Entscheidung F13): Titel aus dem
+    // Katalog, der eigene Satz bleibt. Status bleibt 200 wie bisher.
     return (
-      <div className="mx-auto max-w-md p-8 text-center text-sm text-gray-600">
-        <h1 className="mb-2 text-lg font-bold text-gray-900">
-          Zu viele Anfragen
-        </h1>
-        <p>
-          Bitte versuchen Sie es in Kürze erneut. Diese Verifikations-Sicht ist
-          gegen automatisierte Zugriffe geschützt.
-        </p>
-      </div>
+      <LinkZustand titel={PRUEFSEITE_TITEL} art="grund" grund="ZU_VIELE">
+        {SPERRE_SATZ}
+      </LinkZustand>
     );
   }
 

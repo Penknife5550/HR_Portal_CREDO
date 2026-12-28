@@ -134,6 +134,18 @@ export function statusIndex(status: BeurteilungStatus): number {
 }
 
 /**
+ * Stand in Worten fuer die oeffentlichen Seiten (UX-Umbau U5d.4): ersetzt dort
+ * den Stepper, der den aktuellen Schritt nur per Farbe und mit Abkuerzungen
+ * zeigt. Etwa „Bekanntgegeben (Schritt 7 von 9)“. Das Portal behaelt den Stepper.
+ */
+export function beurteilungStandText(status: BeurteilungStatus): string {
+  const index = statusIndex(status);
+  const schritt = ALL_STATUS_STEPS[index];
+  if (!schritt) return "";
+  return `${schritt.label} (Schritt ${index + 1} von ${ALL_STATUS_STEPS.length})`;
+}
+
+/**
  * Alle bisherigen Schritte als "completed" markieren,
  * den aktuellen als "current", die zukünftigen als "pending".
  */

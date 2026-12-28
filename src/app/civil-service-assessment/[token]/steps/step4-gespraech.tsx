@@ -2,12 +2,17 @@
  * Step 4 — Nachbesprechung & Beurteilungsgespräch
  *
  * Datum + Notizen für beide Gespräche. Beurteilungsgespräch ist Pflicht.
+ * Die Umrechnung der Datumsfelder bleibt unveraendert (Bestand, eigener Fix).
  *
  * Rechtsgrundlagen:
  * - BRL Nr. 9.1 — Nachbesprechung in der Probezeit (zeitnah)
  * - BRL Nr. 10.1 — Beurteilungsgespräch zwingend vor Abfassung
  */
 
+import { useId, type ReactNode } from "react";
+import { Feld } from "@/components/oeffentlich/feld";
+import { FELD_KLASSE } from "@/components/ui/textfeld";
+import { cn } from "@/lib/utils";
 import { LegalBox } from "./legal-box";
 import type { StepProps } from "./types";
 
@@ -18,117 +23,135 @@ export function Step4Gespraech({
 }: StepProps) {
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">
-          Schritt 4 — Nachbesprechung & Beurteilungsgespräch
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Dokumentieren Sie die Gespräche mit der Lehrkraft. Das
-          Beurteilungsgespräch ist zwingend vor Abfassung der Beurteilung zu
-          führen.
-        </p>
-      </div>
-
       <LegalBox references={["BRL_9_1", "BRL_10_1"]} />
 
       {/* Nachbesprechung */}
-      <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">
-            Nachbesprechung des Unterrichtsbesuchs
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
+      <Abschnitt
+        titel="Nachbesprechung des Unterrichtsbesuchs"
+        satz={
+          <>
             Bei Probezeit-Beurteilungen ist die Nachbesprechung zeitnah zu
             führen (BRL Nr. 9.1). Optional, aber dringend empfohlen.
-          </p>
-        </div>
+          </>
+        }
+      >
+        <Feld label="Datum der Nachbesprechung">
+          {(p) => (
+            <input
+              {...p}
+              type="datetime-local"
+              value={formState.postReviewAt}
+              onChange={(e) => {
+                setFormState((prev) => ({ ...prev, postReviewAt: e.target.value }));
+                onChange();
+              }}
+              className={FELD_KLASSE}
+            />
+          )}
+        </Feld>
 
-        <div>
-          <label className="block text-sm font-medium text-foreground mb-1">
-            Datum der Nachbesprechung
-          </label>
-          <input
-            type="datetime-local"
-            value={formState.postReviewAt}
-            onChange={(e) => {
-              setFormState((p) => ({ ...p, postReviewAt: e.target.value }));
-              onChange();
-            }}
-            className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none"
-          />
-        </div>
+        <Feld label="Inhalt / Stärken / Entwicklungsfelder">
+          {(p) => (
+            <textarea
+              {...p}
+              value={formState.postReviewNotes}
+              onChange={(e) => {
+                setFormState((prev) => ({
+                  ...prev,
+                  postReviewNotes: e.target.value,
+                }));
+                onChange();
+              }}
+              rows={4}
+              placeholder="Welche Stärken wurden besprochen, welche Entwicklungsfelder wurden vereinbart?"
+              className={cn(FELD_KLASSE, "resize-y py-2.5")}
+            />
+          )}
+        </Feld>
+      </Abschnitt>
 
-        <div>
-          <label className="block text-sm font-medium text-foreground mb-1">
-            Inhalt / Stärken / Entwicklungsfelder
-          </label>
-          <textarea
-            value={formState.postReviewNotes}
-            onChange={(e) => {
-              setFormState((p) => ({
-                ...p,
-                postReviewNotes: e.target.value,
-              }));
-              onChange();
-            }}
-            rows={4}
-            placeholder="Welche Stärken wurden besprochen, welche Entwicklungsfelder wurden vereinbart?"
-            className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none resize-y"
-          />
-        </div>
-      </div>
-
-      {/* Beurteilungsgespräch */}
-      <div className="rounded-xl border-2 border-credo-gelb/40 bg-credo-gelb/5 p-5 space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">
-            Beurteilungsgespräch *
-          </h3>
-          <p className="mt-1 text-xs text-foreground">
+      {/* Beurteilungsgespräch — Pflicht (BRL Nr. 10.1) */}
+      <Abschnitt
+        titel="Beurteilungsgespräch"
+        pflicht
+        satz={
+          <>
             <strong>Pflichtfeld:</strong> Vor Abfassung der Beurteilung ist
             zwingend ein Beurteilungsgespräch mit der Lehrkraft zu führen
             (BRL Nr. 10.1). Auf Wunsch kann eine Vertrauenslehrkraft anwesend
             sein.
-          </p>
-        </div>
+          </>
+        }
+      >
+        <Feld label="Datum des Beurteilungsgesprächs" pflicht>
+          {(p) => (
+            <input
+              {...p}
+              type="datetime-local"
+              value={formState.beurteilungsgespraechAt}
+              onChange={(e) => {
+                setFormState((prev) => ({
+                  ...prev,
+                  beurteilungsgespraechAt: e.target.value,
+                }));
+                onChange();
+              }}
+              className={FELD_KLASSE}
+            />
+          )}
+        </Feld>
 
-        <div>
-          <label className="block text-sm font-medium text-foreground mb-1">
-            Datum des Beurteilungsgesprächs *
-          </label>
-          <input
-            type="datetime-local"
-            value={formState.beurteilungsgespraechAt}
-            onChange={(e) => {
-              setFormState((p) => ({
-                ...p,
-                beurteilungsgespraechAt: e.target.value,
-              }));
-              onChange();
-            }}
-            className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-foreground mb-1">
-            Vergleich Selbsteinschätzung ↔ Fremdeinschätzung
-          </label>
-          <textarea
-            value={formState.beurteilungsgespraechNotes}
-            onChange={(e) => {
-              setFormState((p) => ({
-                ...p,
-                beurteilungsgespraechNotes: e.target.value,
-              }));
-              onChange();
-            }}
-            rows={5}
-            placeholder="Wie hat sich die Lehrkraft selbst eingeschätzt? Wo gab es Übereinstimmungen, wo Unterschiede? Welche konkreten Vereinbarungen wurden getroffen?"
-            className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm focus:border-ring focus:ring-1 focus:ring-ring outline-none resize-y"
-          />
-        </div>
-      </div>
+        <Feld label="Vergleich Selbsteinschätzung ↔ Fremdeinschätzung">
+          {(p) => (
+            <textarea
+              {...p}
+              value={formState.beurteilungsgespraechNotes}
+              onChange={(e) => {
+                setFormState((prev) => ({
+                  ...prev,
+                  beurteilungsgespraechNotes: e.target.value,
+                }));
+                onChange();
+              }}
+              rows={5}
+              placeholder="Wie hat sich die Lehrkraft selbst eingeschätzt? Wo gab es Übereinstimmungen, wo Unterschiede? Welche konkreten Vereinbarungen wurden getroffen?"
+              className={cn(FELD_KLASSE, "resize-y py-2.5")}
+            />
+          )}
+        </Feld>
+      </Abschnitt>
     </div>
+  );
+}
+
+/** Ein Gespraech als Flaeche mit Ueberschrift (h2 unter der h1 des Schritts) und einem Satz. */
+function Abschnitt({
+  titel,
+  pflicht = false,
+  satz,
+  children,
+}: {
+  titel: string;
+  pflicht?: boolean;
+  satz: ReactNode;
+  children: ReactNode;
+}) {
+  const titelId = useId();
+  return (
+    <section aria-labelledby={titelId} className="space-y-4 rounded-xl p-4 ring-1 ring-hairline sm:p-5">
+      <div>
+        <h2 id={titelId} className="text-base font-semibold text-ink wrap-break-word">
+          {titel}
+          {pflicht && (
+            <span className="text-critical" aria-hidden="true">
+              {" "}
+              *
+            </span>
+          )}
+        </h2>
+        <p className="mt-1 text-sm text-ink-2 wrap-break-word">{satz}</p>
+      </div>
+      {children}
+    </section>
   );
 }

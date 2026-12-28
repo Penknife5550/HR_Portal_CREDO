@@ -584,6 +584,15 @@ Jede Stelle, an der die Umsetzung bewusst anders ist als der Plan, mit Grund.
 | Entscheidung im Vertragsformular (U5d.3) | alte Seite: zwei Knöpfe mit „✓“/„✕“, Grün/Rot; Vorstandsfrage mit Ja/Nein-Knöpfen im gelben Kasten | Auswahlgruppe „Ihre Entscheidung“ (`auswahlZeile`), Vorstandsfrage als `fieldset` mit Auswahlknöpfen im neutralen Rahmen | Die Knöpfe trugen ihren Zustand nur als Farbe (kein `aria-pressed`); E1: Grün/Rot/Gelb sind Linie bzw. Zustand, keine Entscheidung. |
 | Überschrift des Vertragsformulars (U5d.3) | alte Seite: keine Überschrift im Inhalt | `h1` „Weiterbeschäftigung nach dem Vertragsende“ | Jede Seite braucht ihre `h1` (U5a); der Kopf trägt weiter „Vertragsdaten erfassen“. |
 | Meldungen des Vertragsformulars (U5d.3) | alte Seite: ein grauer Kasten über der Entscheidung, auch für „Zwischengespeichert.“ | Fehler als `Hinweis` `critical` über den Knöpfen, „Zwischengespeichert.“ als Statusmeldung mit Haken daneben | Wer unten speichert, sah die Meldung oben nicht; Erfolg und Fehler sahen gleich aus. |
+| Status-Stepper der Beurteilung (U5d.4, F12) | U5-Feinplan 4.8: Beurteilung mit `Fortschritt` und `SchrittFuss` | `BeurteilungStatusStepper` auf den öffentlichen Seiten ersetzt: „Stand: Bekanntgegeben (Schritt 7 von 9)“ (`beurteilungStandText`) auf Kenntnisnahme und Prüfseite, im Beurteilungsformular nur „Schritt N von 5“ | Neun Stufen in Palettenfarben über einem Formular mit fünf Schritten; im Portal bleibt der Stepper. |
+| Freie Wahl im `Fortschritt` (U5d.4) | U5b: Sprung nur zu erreichten Schritten, alle darunter „erledigt“ | `freieWahl` und `erledigt` je Schritt; Fokus nach jedem Sprung auf „Alle Schritte“ | Die Reiter der Beurteilung ließen jeden Schritt öffnen; ein Bogen über mehrere Sitzungen bräuchte sonst viermal „Weiter“. „Erledigt“ für einen leeren Schritt wäre falsch. |
+| Prozentanzeige der Beurteilung (U5d.4) | alte Seite: „x/n Kriterien bewertet (y %)“ | „x von n Kriterien bewertet“ als `Anzahlstand` | Zahl und Balken sagen dasselbe; die Prozentzahl war ein dritter Weg, es zu sagen. |
+| Ablehnung durch den Server (U5d.4) | alte Seite: nur roter Rahmen an der Voraussetzung | dazu der Satz „Beim Einreichen als nicht erfüllt gemeldet.“ | Ein Rahmen trägt den Zustand nur als Farbe (E1). |
+| 75-%-Hinweis (U5d.4) | alte Seite: roter Satz unter dem Feld, sobald die Zahl unter 75 liegt | Fehler am Feld nach dem Verlassen bzw. sofort bei einem geladenen Wert unter 75; ein stehender Hinweis bleibt beim Tippen unter 75 stehen, ein neuer kommt erst beim Verlassen | Beim Tippen von „80“ meldete sich nach der „8“ ein Fehler (Durchsicht), beim Überschreiben eines geladenen Werts ebenso (Code-Review). |
+| Speicherstand nach einem Fehler (U5d.4) | alte Seiten und U5d.1: „Gespeichert HH:MM“ vom letzten Erfolg | „Nicht gespeichert“, bis das nächste Speichern gelingt — auch in Exit-Interview und Zeugnis-Bewertung | Der Kopf meldete einen Stand, den es nicht gab (Durchsicht). |
+| Noten auf Kenntnisnahme und Prüfseite (U5d.4, F9) | alte Seiten: Ampelfarbe, Wort nur im Tooltip | `NoteMarke`: Zahl neutral, Wort sichtbar, ohne Note „nicht bewertet“ | E1 und F9; vorher stand die Note auf beiden Seiten verschieden. |
+| Prüfseite (U5d.4, F13) | U5a: Prüfseite ohne Rahmen (h1 im Kopf mit dem Prüfcode) | `FormularRahmen`, eigene `not-found.tsx` mit Satz für den QR-Code, `error.tsx` mit „Erneut versuchen“, volle Rechtsgrundlage sichtbar | Ein unbekannter Code zeigte die allgemeine 404 mit „Zur Startseite“, ein Ladefehler die Fehlerseite von Next.js. |
+| Kein Beurteilungs-Template (U5d.4) | alte Seite: Satz nur in Schritt 2 | `Hinweis` `critical` über jedem Schritt, die `h1` steht trotzdem | Ohne Vorlage hatten die übrigen Schritte keine Überschrift (Durchsicht). |
 
 Die Mockups im Plan zeigen weiter die ursprünglichen Farbwerte; maßgeblich ist `globals.css`.
 
@@ -2738,6 +2747,60 @@ Auf `ux-u5d3` (von `ux-u5d2` `2515965`), Feinplan [u5-feinplan.md](u5-feinplan.m
 
 Offen: PR nach den PRs von `ux-u5d1` und `ux-u5d2`, Bilder ans Personalbüro, danach U5d.4 (Verbeamtung,
 Prüfseite).
+
+### 17.12.2026 – U5d.4: Verbeamtung (Antrag, Beurteilung, Kenntnisnahme, Prüfseite)
+
+Auf `ux-u5d4` (von `ux-u5d3` `c83c558`), Feinplan [u5-feinplan.md](u5-feinplan.md), Abschnitt 4.8
+(„Wie gebaut: U5d.4“), Fragen F10–F13 vor dem Bau entschieden (Abschnitt 10). Stand der Zweige: PR #40
+(`ux-u5d2` samt `ux-u5d1`) offen, `ux-u5d3` gesichert ohne PR.
+
+1. **Tests vor dem Umbau:** vier Charakterisierungstests (Antrag, Beurteilung samt Referenz,
+   Kenntnisnahme, Prüfseite) mit nachgebautem `fetch` bzw. Lader, eigener Commit; nach dem Umbau grün,
+   nachgezogen nur Strukturprüfungen und die Abweichungen aus Abschnitt 5.
+2. **Bausteine:** `Anzahlstand` und `NoteMarke` (neu), `Fortschritt` mit `freieWahl`/`erledigt` und Fokus
+   nach dem Sprung, `beurteilungStandText` (`src/lib/beurteilung-status.ts`, eigener Test).
+3. **Seiten:** Antrag mit klebendem Fuß (eigener, nicht `SchrittFuss`: Enter hätte eingereicht),
+   Sperrgrund und Pillen; Beurteilung mit Schrittüberschrift als `h1`, Noten über die `Bewertungsskala`,
+   Auswahlgruppen ohne Farbknöpfe, Sperrgründe; Kenntnisnahme und Prüfseite als `Gruppe`/`Zeile` ohne
+   Ampel; Prüfseite mit `not-found.tsx`, `error.tsx`, `layout.tsx`. Rechtstexte, Selbsterklärungen (F10),
+   Aufrufe, Entprellung und Datenzuschnitt unverändert (je Seite per Skript gegen `HEAD` verglichen).
+4. **Fehler im Bestand gefunden und behoben:** Die öffentliche Prüfseite (QR-Code im Beurteilungs-PDF)
+   stürzt im Betrieb bei jedem Aufruf ab — `getClientIp` las den Header-Adapter von `await headers()` als
+   `Request` („kopf.get is not a function“). Seit `86f632b` (07.09.2026), also in jedem ausgerollten
+   Stand und in allen Rückfall-Images. Fix in `src/lib/rate-limit.ts` mit Test gegen den echten Adapter;
+   eigener Commit, derselbe als PR #41 von `main` (Gegenprobe an der Seite von `main`: ohne Fix 62 von 69
+   Tests rot, mit Fix grün; unabhängige Gegenprüfung aller 116 Aufrufe). Erst die Browserprobe zeigte es,
+   weil die Tests `headers()` mit einem blossen `Headers` nachbauten.
+5. **Durchsicht** (sechs Blickwinkel, jeder Befund gegengeprüft): bestätigt und behoben — Datenschutzsatz
+   zurück in den Fuß, 75-%-Hinweis erst nach dem Verlassen, „Nicht gespeichert“ nach einem Fehler (auch
+   U5d.1), Fokus nach einem Sprung, verdecktes Feld hinter dem wachsenden Fuß, `h1` ohne Vorlage, eine
+   gemeinsame Notenmarke, Tests für „erledigt“, gesperrte Sprünge, wachsenden Fuß, Zeitablauf und
+   Zustandsfarben; Testdaten ohne echten Namen auf der Prüfseite. Verworfen: vier.
+6. **Prüfung:** Sperrklinke palette 1049, svg 102 (alle Dateien der vier Seiten 0); `npm run pruefen`
+   grün (301 Suiten, 9620 Tests). Im Browser alle Zustände in 375, 768 und 1440 px, Tastaturprobe ohne
+   neuen Befund, Sperrseite der Bremse (Bündel aus dem Browser heraus, weil Node und Chrome `localhost`
+   über verschiedene Adressen erreichen und je Adresse gezählt wird).
+7. **Testdaten und Bilder:** `scripts/verbeamtung-testdaten.js` (`PSI-…-T01` bis `T05`); 36 Bilder
+   `u5d4-…` unter `screenshots/u5/`.
+8. **Code-Review vor dem Push** (17.12.2026, neun Befunde: vier durch den Umbau — ein Fehler, drei
+   Kleinigkeiten —, fünf im Bestand): behoben — die
+   Zusammenfassung der Beurteilung zeigt Zeitpunkte wie im Feld (über `formatZeitpunktDE`
+   umgerechnet stand außerhalb der deutschen Zeit eine andere Uhrzeit da, am Abend ein anderer Tag);
+   derselbe Hinweis bei einem zweiten Versuch wird wieder angesagt (Kontoeinrichtung, BEM-Einwilligung,
+   Vertragsformular, nach der Gegenprüfung auch die Stellungnahme der Elternzeit-Leitung, `flushSync`);
+   der Zähler einer zu langen Stellenbezeichnung wird nicht mehr bei
+   jedem Tastendruck angesagt (`Feld` mit `ansagen={false}`); der 75-%-Hinweis meldet sich
+   erst beim Verlassen, ein stehender bleibt beim Tippen unter 75 stehen (spät melden, früh
+   zurücknehmen). Je Befund ein Test, der ohne die Änderung rot ist (Mutationsprobe), danach eine
+   unabhängige Gegenprüfung aus drei Blickwinkeln; `npm run pruefen` grün (301 Suiten, 9627 Tests). Fünf Befunde im Bestand gehören zu F11 (Liste im
+   Feinplan); zuerst die Datumsfelder der Beurteilung, die bei jedem erneuten Öffnen und Speichern um
+   den Abstand zur UTC früher werden (im Winter eine, im Sommer zwei Stunden). Offen, schon auf `main`:
+   Die Upload-Seite „Unterlagen nachreichen“ (U5c) sagt dieselbe abgewiesene Datei beim zweiten
+   Versuch nicht an — eigener kleiner Fix.
+
+Offen: F11 (Logikfehler im Bestand, Liste im Feinplan) als eigener Fix-PR; PR nach PR #40 und dem von
+`ux-u5d3`; Bilder ans Personalbüro; PR #41 mergen und in den nächsten Deploy (ein Rückfall bringt den
+Absturz zurück).
 
 ## 8. Branches und Commits
 

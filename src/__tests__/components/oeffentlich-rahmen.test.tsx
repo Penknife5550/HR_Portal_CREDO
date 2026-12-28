@@ -13,6 +13,7 @@
  */
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Anzahlstand, anteilBegrenzt } from "@/components/oeffentlich/anzahlstand";
 import { DateiAblage } from "@/components/oeffentlich/datei-ablage";
 import { Feld } from "@/components/oeffentlich/feld";
 import { Fortschritt, fortschrittText } from "@/components/oeffentlich/fortschritt";
@@ -173,6 +174,61 @@ describe("Fortschritt", () => {
     render(<Fortschritt schritte={schritte} aktuell={2} erreicht={2} onSprung={sprung} gesperrt />);
     fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
     expect(screen.getByTitle("Schritt 1: Persönliche Angaben")).toBeDisabled();
+  });
+
+  it("freie Wahl (U5d.4): jeder Schritt anspringbar, das Wort kommt aus „erledigt“ des Schritts", async () => {
+    const sprung = jest.fn();
+    const frei = [
+      { titel: "Vorbereitung", erledigt: true },
+      { titel: "Beobachtung", erledigt: false },
+      { titel: "Gesamturteil" },
+      { titel: "Einreichen", erledigt: false },
+    ];
+    const { container } = render(
+      <main>
+        <h1>x</h1>
+        <Fortschritt schritte={frei} aktuell={1} erreicht={0} onSprung={sprung} freieWahl />
+      </main>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
+    expect(screen.getByTitle("Schritt 1: Vorbereitung")).toHaveTextContent("erledigt");
+    expect(screen.getByTitle("Schritt 2: Beobachtung")).toHaveTextContent("aktuell");
+    expect(screen.getByTitle("Schritt 3: Gesamturteil")).toHaveTextContent("offen");
+    const vorn = screen.getByTitle("Schritt 4: Einreichen");
+    expect(vorn).toHaveTextContent("offen");
+    expect(vorn).toBeEnabled();
+    fireEvent.click(vorn);
+    expect(sprung).toHaveBeenCalledWith(3);
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("freie Wahl: der aktuelle Schritt ist kein Sprungziel, „gesperrt“ sperrt jeden Schritt", () => {
+    const sprung = jest.fn();
+    const frei = [{ titel: "Vorbereitung", erledigt: true }, { titel: "Beobachtung" }, { titel: "Einreichen" }];
+    const { rerender } = render(<Fortschritt schritte={frei} aktuell={1} erreicht={0} onSprung={sprung} freieWahl />);
+    fireEvent.click(screen.getByRole("button", { name: "Alle Schritte" }));
+    fireEvent.click(screen.getByTitle("Schritt 2: Beobachtung"));
+    expect(sprung).not.toHaveBeenCalled();
+    rerender(<Fortschritt schritte={frei} aktuell={1} erreicht={0} onSprung={sprung} freieWahl gesperrt />);
+    for (const titel of ["Schritt 1: Vorbereitung", "Schritt 3: Einreichen"]) {
+      expect(screen.getByTitle(titel)).toBeDisabled();
+      fireEvent.click(screen.getByTitle(titel));
+    }
+    expect(sprung).not.toHaveBeenCalled();
+  });
+
+  it("nach einem Sprung liegt der Fokus auf „Alle Schritte“, nicht auf der Seite (U5d.4)", () => {
+    // Der gewaehlte Knopf verschwindet mit der zugeklappten Liste.
+    const sprung = jest.fn();
+    render(<Fortschritt schritte={schritte} aktuell={2} erreicht={2} onSprung={sprung} />);
+    const umschalter = screen.getByRole("button", { name: "Alle Schritte" });
+    fireEvent.click(umschalter);
+    const ziel = screen.getByTitle("Schritt 1: Persönliche Angaben");
+    ziel.focus();
+    fireEvent.click(ziel);
+    expect(sprung).toHaveBeenCalledWith(0);
+    expect(umschalter).toHaveAttribute("aria-expanded", "false");
+    expect(document.activeElement).toBe(umschalter);
   });
 });
 
@@ -345,5 +401,29 @@ describe("Feld (U5d.2)", () => {
     expect(screen.getByRole("textbox", { name: "Begründung" })).toHaveAccessibleDescription(
       "Diese Begründung sieht nur die Personalabteilung. Bitte ausfüllen.",
     );
+  });
+});
+
+describe("Anzahlstand (U5d.4)", () => {
+  it("nennt den Stand in Worten; der Balken ist Zierde und folgt dem Anteil", async () => {
+    const { container } = render(
+      <main>
+        <Anzahlstand text="7 von 12 Voraussetzungen erfüllt" zusatz="4 werden später geprüft" anteil={58.3} />
+      </main>,
+    );
+    expect(screen.getByText("7 von 12 Voraussetzungen erfüllt")).toBeInTheDocument();
+    expect(screen.getByText("4 werden später geprüft")).toBeInTheDocument();
+    const balken = container.querySelector('[aria-hidden="true"]');
+    expect(balken).not.toBeNull();
+    expect((balken!.firstElementChild as HTMLElement).style.width).toBe("58%");
+    expect(await axeVerstoesse(container)).toEqual([]);
+  });
+
+  it("begrenzt den Anteil auf 0 bis 100; ungültige Werte zählen als 0", () => {
+    expect(anteilBegrenzt(-5)).toBe(0);
+    expect(anteilBegrenzt(140)).toBe(100);
+    expect(anteilBegrenzt(Number.NaN)).toBe(0);
+    expect(anteilBegrenzt(Infinity)).toBe(0);
+    expect(anteilBegrenzt(66.6)).toBe(67);
   });
 });

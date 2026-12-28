@@ -503,6 +503,20 @@ describe("Bausteine und Barrierefreiheit (U5d.1)", () => {
     expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert \d{2}:\d{2}$/);
   });
 
+  it("nach einem gescheiterten Speichern sagt der Kopf „Nicht gespeichert“, bis das nächste Speichern gelingt (Befund U5d.4)", async () => {
+    await zeigeSeite();
+    await klick(note(1, 1));
+    await warte(800);
+    sonderfall = (a) => (a.method === "PUT" ? { status: 500, body: {} } : undefined);
+    await klick(note(1, 2));
+    await warte(800);
+    expect(screen.getByRole("status").textContent).toBe("Nicht gespeichert");
+    sonderfall = null;
+    await klick(note(1, 3));
+    await warte(800);
+    expect(screen.getByRole("status").textContent).toMatch(/^Gespeichert/);
+  });
+
   it("F8: ein Fehler bleibt stehen, bis das nächste Speichern beginnt", async () => {
     let scheitern = true;
     sonderfall = (a) => (a.method === "PUT" && scheitern ? { status: 400, body: { error: "Gerade nicht möglich" } } : undefined);
